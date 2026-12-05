@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Print the dotted path of every leaf key in a YAML mapping.
 
 Usage: yaml_leaf_keys.py <file.yaml>
