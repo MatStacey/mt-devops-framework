@@ -47,10 +47,16 @@ alias gcl-ps-subs='gcloud pubsub subscriptions list'
 #######################################
 alias gcl-ps-topics='gcloud pubsub topics list'
 
+# Drop the alias form left in a shell that loaded an older version
+unalias gcp-crf-ls gcl-crf-ls 2> /dev/null || true
+
 #######################################
 # GCP: Cloud Run Functions - List functions
+# Usage: gcl-crf-ls [any gcloud functions list argument]
 #######################################
-alias gcp-crf-ls='gcloud functions list'
+gcl-crf-ls() {
+  gcloud functions list "$@"
+}
 
 GCP_IAM_MATRIX_AWK="$HOME/.bash.d/lib/awk/kv_matrix.awk"
 GCP_IAM_MATRIX_MARK="✅"
@@ -81,7 +87,7 @@ __mt_gcp_normalize_member() {
 #######################################
 # GCP: View IAM policy for one or more projects, or the roles one member
 # holds in them (a role x project matrix when several projects are given)
-# Usage: gcp-iam-show [-p <project>]... [-m <member>]
+# Usage: gcl-iam-show [-p <project>]... [-m <member>]
 # Options:
 #   -p, --project <id>     Project to inspect; repeatable (default: the active gcloud project)
 #   -m, --member <member>  Only this member's roles; a type: prefix is kept, *.gserviceaccount.com
@@ -94,11 +100,11 @@ __mt_gcp_normalize_member() {
 #   With --member: "role<TAB>condition" rows for one project, otherwise a
 #   role x project matrix.
 # Example:
-#   gcp-iam-show -m sa@proj.iam.gserviceaccount.com -p dev -p stage -p prod
+#   gcl-iam-show -m sa@proj.iam.gserviceaccount.com -p dev -p stage -p prod
 # Globals:
 #   gcl-get-project (Framework Function)
 #######################################
-gcp-iam-show() {
+gcl-iam-show() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -117,7 +123,7 @@ gcp-iam-show() {
         shift 2 || shift
         ;;
       *)
-        echo "Usage: gcp-iam-show [-p <project>]... [-m <member>]" >&2
+        echo "Usage: gcl-iam-show [-p <project>]... [-m <member>]" >&2
         return 1
         ;;
     esac
@@ -168,12 +174,13 @@ gcp-iam-show() {
 
 #######################################
 # GCP: Read the latest payload of a secret
+# Usage: gcl-get-secret <secret_name>
 # Arguments:
 #   $1 - Secret Name
 # Outputs:
 #   Prints secret payload string to STDOUT
 #######################################
-gcp-get-secret() {
+gcl-get-secret() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -183,13 +190,14 @@ gcp-get-secret() {
 
 #######################################
 # GCP: Tail logs of a Cloud Run Function
+# Usage: gcl-crf-logs <function_name> [limit]
 # Arguments:
 #   $1 - Function Name
 #   $2 - Limit (default: 50)
 # Outputs:
 #   Prints log stream to STDOUT
 #######################################
-gcp-crf-logs() {
+gcl-crf-logs() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -218,10 +226,11 @@ bq-query() {
 
 #######################################
 # GCP: Configure Docker auth for Artifact Registry
+# Usage: gcl-gar-docker <region>
 # Arguments:
 #   $1 - Region (e.g., us-central1)
 #######################################
-gcp-gar-docker() {
+gcl-gar-docker() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -231,12 +240,13 @@ gcp-gar-docker() {
 
 #######################################
 # GCP: Pull and auto-ack one message from a Pub/Sub subscription
+# Usage: gcl-ps-pull <subscription>
 # Arguments:
 #   $1 - Subscription Name
 # Outputs:
 #   Prints the pulled message to STDOUT
 #######################################
-gcp-ps-pull() {
+gcl-ps-pull() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -260,12 +270,12 @@ gcl-as-json() {
 }
 
 #######################################
-# GCP: Autocompletion for gcp-get-secret
+# GCP: Autocompletion for gcl-get-secret
 #######################################
 _gcp_sec_read_completions() {
   mapfile -t COMPREPLY < <(compgen -W "$(gcloud secrets list --format="value(name)" 2> /dev/null)" -- "${COMP_WORDS[COMP_CWORD]}")
 }
-complete -F _gcp_sec_read_completions gcp-get-secret
+complete -F _gcp_sec_read_completions gcl-get-secret
 
 #######################################
 # GCP: Autocompletion for gce-ssh
@@ -276,9 +286,63 @@ _gce_ssh_completions() {
 complete -F _gce_ssh_completions gce-ssh
 
 #######################################
-# GCP: Autocompletion for gcp-crf-logs
+# GCP: Autocompletion for gcl-crf-logs
 #######################################
 _gcp_crf_logs_completions() {
   mapfile -t COMPREPLY < <(compgen -W "$(gcloud functions list --format="value(name)" 2> /dev/null)" -- "${COMP_WORDS[COMP_CWORD]}")
 }
-complete -F _gcp_crf_logs_completions gcp-crf-logs
+complete -F _gcp_crf_logs_completions gcl-crf-logs
+
+#######################################
+# Deprecated: use gcl-crf-ls. Forwards every argument to gcl-crf-ls.
+# Usage: gcp-crf-ls [any gcloud functions list argument]
+#######################################
+gcp-crf-ls() {
+  __mt_deprecated gcp-crf-ls gcl-crf-ls
+  gcl-crf-ls "$@"
+}
+
+#######################################
+# Deprecated: use gcl-iam-show. Forwards every argument to gcl-iam-show.
+# Usage: gcp-iam-show [-p <project>]... [-m <member>]
+#######################################
+gcp-iam-show() {
+  __mt_deprecated gcp-iam-show gcl-iam-show
+  gcl-iam-show "$@"
+}
+
+#######################################
+# Deprecated: use gcl-get-secret. Forwards every argument to gcl-get-secret.
+# Usage: gcp-get-secret <secret_name>
+#######################################
+gcp-get-secret() {
+  __mt_deprecated gcp-get-secret gcl-get-secret
+  gcl-get-secret "$@"
+}
+
+#######################################
+# Deprecated: use gcl-crf-logs. Forwards every argument to gcl-crf-logs.
+# Usage: gcp-crf-logs <function_name> [limit]
+#######################################
+gcp-crf-logs() {
+  __mt_deprecated gcp-crf-logs gcl-crf-logs
+  gcl-crf-logs "$@"
+}
+
+#######################################
+# Deprecated: use gcl-gar-docker. Forwards every argument to gcl-gar-docker.
+# Usage: gcp-gar-docker <region>
+#######################################
+gcp-gar-docker() {
+  __mt_deprecated gcp-gar-docker gcl-gar-docker
+  gcl-gar-docker "$@"
+}
+
+#######################################
+# Deprecated: use gcl-ps-pull. Forwards every argument to gcl-ps-pull.
+# Usage: gcp-ps-pull <subscription>
+#######################################
+gcp-ps-pull() {
+  __mt_deprecated gcp-ps-pull gcl-ps-pull
+  gcl-ps-pull "$@"
+}

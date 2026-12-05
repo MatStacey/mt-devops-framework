@@ -21,6 +21,15 @@ DEPRECATED_COMMANDS=(
   "mt-setup-docker:mt-wizard-docker:00-system/00-config.sh"
   "shfmtlw:sh-fmt-all:02-utilities/20-aliases.sh"
   "tf-iam:tf-ai-iam:10-infra/47-terraform-ai.sh"
+  "gcp-login:gcl-login:10-infra/30-gcp-config.sh"
+  "gcp-login-adc:gcl-login-adc:10-infra/30-gcp-config.sh"
+  "gcp-set-project:gcl-set-project:10-infra/30-gcp-config.sh"
+  "gcp-crf-ls:gcl-crf-ls:10-infra/31-gcp-services.sh"
+  "gcp-iam-show:gcl-iam-show:10-infra/31-gcp-services.sh"
+  "gcp-get-secret:gcl-get-secret:10-infra/31-gcp-services.sh"
+  "gcp-crf-logs:gcl-crf-logs:10-infra/31-gcp-services.sh"
+  "gcp-gar-docker:gcl-gar-docker:10-infra/31-gcp-services.sh"
+  "gcp-ps-pull:gcl-ps-pull:10-infra/31-gcp-services.sh"
 )
 
 setup() {
@@ -144,4 +153,37 @@ type -t shfmtlw sh-fmt-all' _ "$repo_root/.bash.d/02-utilities/20-aliases.sh"
 
   [ "$status" -eq 0 ]
   [ "$output" = $'function\nfunction' ]
+}
+
+@test "framework code names the old gcp commands only in their shims" {
+  local names='gcp-(iam-show|get-secret|crf-logs|crf-ls|gar-docker|ps-pull|login-adc|login|set-project)'
+  local shim="^[^:]+:(# Deprecated: use gcl-|# Usage: ${names}|${names}\\(\\) \\{|  __mt_deprecated ${names} |unalias gcp-crf-ls )"
+  local leftovers
+  leftovers=$(cd "$repo_root" && git ls-files -z .bash.d | xargs -0 grep -HE "(^|[^A-Za-z0-9_-])${names}([^A-Za-z0-9_-]|\$)" | grep -vE "$shim" || true)
+
+  [ -z "$leftovers" ] || {
+    echo "$leftovers"
+    false
+  }
+}
+
+@test "the renamed gcp commands keep their tab completion" {
+  # shellcheck disable=SC1091
+  source "$repo_root/.bash.d/10-infra/30-gcp-config.sh"
+  # shellcheck disable=SC1091
+  source "$repo_root/.bash.d/10-infra/31-gcp-services.sh"
+  # shellcheck disable=SC2317
+  gcloud() { printf 'alpha-one\nbeta-two\n'; }
+
+  local entry cmd completer
+  for entry in gcl-set-project:_gcp_set_project_completions gcpp:_gcp_set_project_completions \
+    gcl-get-secret:_gcp_sec_read_completions gcl-crf-logs:_gcp_crf_logs_completions; do
+    cmd="${entry%%:*}"
+    completer="${entry#*:}"
+    [[ "$(complete -p "$cmd")" == *"-F $completer"* ]]
+    COMP_WORDS=("$cmd" al)
+    COMP_CWORD=1
+    "$completer"
+    [ "${COMPREPLY[*]}" = "alpha-one" ]
+  done
 }

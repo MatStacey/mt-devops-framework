@@ -4,28 +4,20 @@
 # ------------------------------------------
 # Naming convention for the Google Cloud command family (this file and
 # 31-gcp-services.sh):
-#   gcl-*  Reads or manages local gcloud CLI state — the active
-#          configuration under ~/.config/gcloud/, or the CLI binary itself
-#          (gcl-get, gcl-config, gcl-update). No account-level side effects.
-#   gcp-*  Talks to a live Google Cloud account or service: auth, project
-#          switching, IAM, Secret Manager, Cloud Run logs, Artifact
-#          Registry, Pub/Sub (gcp-login, gcp-set-project, gcp-iam-show...).
+#   gcl-*  Google Cloud commands: local gcloud CLI state (gcl-get,
+#          gcl-config, gcl-update) and live account or service operations
+#          (gcl-login, gcl-set-project, gcl-iam-show...).
 #   gce-*  Thin `gcloud compute ...` aliases (gce-ls, gce-ssh) — mirrors
 #          gcloud's own "gce" shorthand for Compute Engine.
 #   gcs-*  Thin `gcloud storage ...` aliases (gcs-ls) — mirrors gcloud's
 #          own "gcs" shorthand for Cloud Storage.
 #   bq-*   BigQuery-specific operations, kept under its own short prefix
 #          since it is a distinct GCP product with its own CLI (bq).
-# This is a naming convention, not a hard technical boundary — a few
-# functions (e.g. gcl-org-policies, gcl-export-vars) call the live API to
-# resolve local config values, but are still `gcl-` because their purpose
-# is reading/deriving local state rather than performing an account
-# operation.
 
 #######################################
 # GCP: Legacy shortcut to set project
 #######################################
-alias gcpp="gcp-set-project"
+alias gcpp="gcl-set-project"
 
 __get_gcp_config_val() {
   local target_key="$1"
@@ -191,8 +183,9 @@ gcl-org-policies() {
 
 #######################################
 # GCP: Login to user & application default
+# Usage: gcl-login
 #######################################
-gcp-login() {
+gcl-login() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -238,7 +231,7 @@ gcl-auth-check() {
 
   account=$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2> /dev/null)
   if [ -z "$account" ]; then
-    [ "$quiet" = true ] || echo -e "${CB_RED}🚨 No active gcloud account. Run 'gcp-login'.${C_RESET}"
+    [ "$quiet" = true ] || echo -e "${CB_RED}🚨 No active gcloud account. Run 'gcl-login'.${C_RESET}"
     return "$GCL_AUTH_EXIT_NO_ACCOUNT"
   fi
 
@@ -249,7 +242,7 @@ gcl-auth-check() {
   fi
 
   if [[ "$err_output" == *[Rr]eauth* || "$err_output" == *invalid_grant* ]]; then
-    [ "$quiet" = true ] || echo -e "${CB_YELLOW}⚠️  ${account} needs re-authentication. Run 'gcp-login'.${C_RESET}"
+    [ "$quiet" = true ] || echo -e "${CB_YELLOW}⚠️  ${account} needs re-authentication. Run 'gcl-login'.${C_RESET}"
     return "$GCL_AUTH_EXIT_REAUTH"
   fi
   [ "$quiet" = true ] || echo -e "${CB_RED}🚨 Token check failed for ${account}: ${err_output}${C_RESET}"
@@ -258,8 +251,9 @@ gcl-auth-check() {
 
 #######################################
 # GCP: Login to application default only
+# Usage: gcl-login-adc
 #######################################
-gcp-login-adc() {
+gcl-login-adc() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -269,12 +263,13 @@ gcp-login-adc() {
 
 #######################################
 # GCP: Switch active project
+# Usage: gcl-set-project [<project_id>|-ls]
 # Arguments:
 #   $1 - (Optional) <project_id> to switch to.
 #        Pass '-ls' to list available projects.
 #        If left blank, opens an interactive fzf menu.
 #######################################
-gcp-set-project() {
+gcl-set-project() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -340,7 +335,7 @@ gcl-export-vars() {
 _gcp_set_project_completions() {
   mapfile -t COMPREPLY < <(compgen -W "$(gcloud projects list --format="value(projectId)" 2> /dev/null)" -- "${COMP_WORDS[COMP_CWORD]}")
 }
-complete -F _gcp_set_project_completions gcp-set-project gcpp gcl-export-vars
+complete -F _gcp_set_project_completions gcl-set-project gcpp gcl-export-vars
 
 #######################################
 # GCP: Run a command as a service account without touching the active gcloud
@@ -445,4 +440,31 @@ gcl-as-sa() {
   ) || rc=$?
   [ -n "$config_dir" ] && rm -rf "$config_dir"
   return "$rc"
+}
+
+#######################################
+# Deprecated: use gcl-login. Forwards every argument to gcl-login.
+# Usage: gcp-login
+#######################################
+gcp-login() {
+  __mt_deprecated gcp-login gcl-login
+  gcl-login "$@"
+}
+
+#######################################
+# Deprecated: use gcl-login-adc. Forwards every argument to gcl-login-adc.
+# Usage: gcp-login-adc
+#######################################
+gcp-login-adc() {
+  __mt_deprecated gcp-login-adc gcl-login-adc
+  gcl-login-adc "$@"
+}
+
+#######################################
+# Deprecated: use gcl-set-project. Forwards every argument to gcl-set-project.
+# Usage: gcp-set-project [<project_id>|-ls]
+#######################################
+gcp-set-project() {
+  __mt_deprecated gcp-set-project gcl-set-project
+  gcl-set-project "$@"
 }

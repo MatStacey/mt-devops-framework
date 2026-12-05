@@ -293,7 +293,7 @@ __mt_menu_gcl_iam_ls() { gcl-iam-ls; }
 __mt_menu_gcl_ps_subs() { gcl-ps-subs; }
 __mt_menu_gcl_ps_topics() { gcl-ps-topics; }
 __mt_menu_gcl_ps_map() { gcl-pubsub-map; }
-__mt_menu_gcp_crf_ls() { gcp-crf-ls; }
+__mt_menu_gcp_crf_ls() { gcl-crf-ls; }
 __mt_menu_tf_scan() { tf-scan; }
 __mt_menu_cd_bashd() { cd-bashd; }
 __mt_menu_cd_git_home() { cd-git-home; }
@@ -320,10 +320,10 @@ __mt_menu_pick_default_ide() { __mt_menu_pick_enum "💻 Default IDE" mt-set-def
 __mt_menu_pick_cicd() { __mt_menu_pick_enum "⚙️  CI/CD Provider" mt-set-cicd github bitbucket gitlab azure jenkins; }
 __mt_menu_add_sync_url() { __mt_menu_prompt_arg "Git sync repository URL" mt-add-sync-url; }
 
-__mt_menu_gcp_crf_logs() { __mt_menu_prompt_arg "Cloud Run Function name" gcp-crf-logs; }
-__mt_menu_gcp_gar_docker() { __mt_menu_prompt_arg "Artifact Registry region" gcp-gar-docker; }
-__mt_menu_gcp_get_secret() { __mt_menu_prompt_arg "Secret Manager secret name" gcp-get-secret; }
-__mt_menu_gcp_ps_pull() { __mt_menu_prompt_arg "Pub/Sub subscription name" gcp-ps-pull; }
+__mt_menu_gcp_crf_logs() { __mt_menu_prompt_arg "Cloud Run Function name" gcl-crf-logs; }
+__mt_menu_gcp_gar_docker() { __mt_menu_prompt_arg "Artifact Registry region" gcl-gar-docker; }
+__mt_menu_gcp_get_secret() { __mt_menu_prompt_arg "Secret Manager secret name" gcl-get-secret; }
+__mt_menu_gcp_ps_pull() { __mt_menu_prompt_arg "Pub/Sub subscription name" gcl-ps-pull; }
 
 __mt_menu_tf_replace() { __mt_menu_prompt_arg "Terraform resource address" tf-replace; }
 __mt_menu_tf_yaml() { __mt_menu_prompt_arg "YAML var file path" tf-yaml; }
@@ -687,7 +687,7 @@ __mt_menu_minikube() {
 #######################################
 __mt_menu_gcp_project() {
   __mt_menu_submenu "🔑 Project & Auth" \
-    "Switch GCP Project (gcp-set-project)" gcp-set-project \
+    "Switch GCP Project (gcl-set-project)" gcl-set-project \
     "List gcloud Config (gcl-config)" gcl-config \
     "Export Project Vars (gcl-export-vars)" gcl-export-vars \
     "Show Project Number (gcl-get-project-number)" gcl-get-project-number \
@@ -704,8 +704,8 @@ __mt_menu_gcp_project() {
     "List Scheduler Jobs (gcl-scheduler list)" __mt_menu_scheduler_list \
     "Read Firestore Document (gcl-firestore get)" __mt_menu_firestore_get \
     "Describe Scheduler Job (gcl-scheduler describe)" __mt_menu_scheduler_describe \
-    "gcloud Auth Login (gcp-login)" gcp-login \
-    "gcloud ADC Login (gcp-login-adc)" gcp-login-adc \
+    "gcloud Auth Login (gcl-login)" gcl-login \
+    "gcloud ADC Login (gcl-login-adc)" gcl-login-adc \
     "Update gcloud CLI (gcl-update)" gcl-update
 }
 
@@ -714,7 +714,7 @@ __mt_menu_gcp_project() {
 #######################################
 __mt_menu_gcp_iam() {
   __mt_menu_submenu "🛡️  IAM & Org Policies" \
-    "Show IAM Bindings (gcp-iam-show)" gcp-iam-show \
+    "Show IAM Bindings (gcl-iam-show)" gcl-iam-show \
     "List Org Policies (gcl-org-policies)" gcl-org-policies \
     "List Service Accounts (gcl-iam-ls)" __mt_menu_gcl_iam_ls \
     "Audit Service Account Trust (gcl-sa-audit)" gcl-sa-audit
@@ -738,7 +738,7 @@ __mt_menu_gcp_storage() {
   __mt_menu_submenu "📦 Storage & Registry" \
     "List Storage Buckets/Contents (gcs-ls)" __mt_menu_gcs_ls \
     "List Artifact Registry Repos (gcl-gar-ls)" __mt_menu_gcl_gar_ls \
-    "Configure Artifact Registry Auth (gcp-gar-docker)" __mt_menu_gcp_gar_docker
+    "Configure Artifact Registry Auth (gcl-gar-docker)" __mt_menu_gcp_gar_docker
 }
 
 #######################################
@@ -751,7 +751,7 @@ __mt_menu_gcp_data() {
     "List Pub/Sub Topics (gcl-ps-topics)" __mt_menu_gcl_ps_topics \
     "List Pub/Sub Subscriptions (gcl-ps-subs)" __mt_menu_gcl_ps_subs \
     "Map Pub/Sub Topics to Subscriptions (gcl-pubsub-map)" __mt_menu_gcl_ps_map \
-    "Pull a Pub/Sub Message (gcp-ps-pull)" __mt_menu_gcp_ps_pull
+    "Pull a Pub/Sub Message (gcl-ps-pull)" __mt_menu_gcp_ps_pull
 }
 
 #######################################
@@ -759,8 +759,8 @@ __mt_menu_gcp_data() {
 #######################################
 __mt_menu_gcp_functions() {
   __mt_menu_submenu "⚡ Cloud Run Functions" \
-    "List Functions (gcp-crf-ls)" __mt_menu_gcp_crf_ls \
-    "Tail Function Logs (gcp-crf-logs)" __mt_menu_gcp_crf_logs
+    "List Functions (gcl-crf-ls)" __mt_menu_gcp_crf_ls \
+    "Tail Function Logs (gcl-crf-logs)" __mt_menu_gcp_crf_logs
 }
 
 #######################################
@@ -768,7 +768,7 @@ __mt_menu_gcp_functions() {
 #######################################
 __mt_menu_gcp_raw() {
   __mt_menu_submenu "🔧 Secrets & Raw gcloud" \
-    "Read Secret Manager Secret (gcp-get-secret)" __mt_menu_gcp_get_secret \
+    "Read Secret Manager Secret (gcl-get-secret)" __mt_menu_gcp_get_secret \
     "Run gcloud as JSON (gcl-as-json)" __mt_menu_gcl_as_json
 }
 

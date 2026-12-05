@@ -156,7 +156,7 @@ k8s-gke-connect() {
   local project
   project=$(gcl-get-project)
   if [ -z "$project" ]; then
-    echo -e "${CB_RED}🚨 No active gcloud project. Run 'gcp-set-project' first.${C_RESET}"
+    echo -e "${CB_RED}🚨 No active gcloud project. Run 'gcl-set-project' first.${C_RESET}"
     return 1
   fi
 

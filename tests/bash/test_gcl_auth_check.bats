@@ -40,13 +40,13 @@ STUB
 @test "no active account returns 1" {
   run gcl-auth-check
   [ "$status" -eq 1 ]
-  [[ "$output" == *gcp-login* ]]
+  [[ "$output" == *gcl-login* ]]
 }
 
 @test "reauthentication failure returns 2" {
   STUB_ACCOUNT=me@example.com STUB_TOKEN_EXIT=1 STUB_TOKEN_ERR="Reauthentication failed. cannot prompt during non-interactive execution." run gcl-auth-check
   [ "$status" -eq 2 ]
-  [[ "$output" == *gcp-login* ]]
+  [[ "$output" == *gcl-login* ]]
 }
 
 @test "other token failure returns 4 and shows the error" {

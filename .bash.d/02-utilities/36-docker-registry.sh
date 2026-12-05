@@ -74,7 +74,7 @@ __docker_registry_ref() {
       local project
       project=$(gcl-get-project)
       if [ -z "$project" ]; then
-        echo -e "${CB_RED}🚨 No active gcloud project. Run 'gcp-set-project' first.${C_RESET}" >&2
+        echo -e "${CB_RED}🚨 No active gcloud project. Run 'gcl-set-project' first.${C_RESET}" >&2
         return 1
       fi
       echo "${DOCKER_GAR_REGION}-docker.pkg.dev/${project}/${DOCKER_GAR_REPO}/${image}:${version}"
@@ -105,7 +105,7 @@ __docker_registry_login() {
 
   case "$registry" in
     gar)
-      gcp-gar-docker "${DOCKER_GAR_REGION}"
+      gcl-gar-docker "${DOCKER_GAR_REGION}"
       ;;
     dockerhub)
       if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
