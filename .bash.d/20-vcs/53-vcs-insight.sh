@@ -1280,15 +1280,10 @@ mt-radar() {
 }
 
 #######################################
-# Repo Radar: Deprecated name for mt-radar, kept as a thin forwarding
-# shim so anyone with mt-hub memorized, scripted, or aliased elsewhere
-# doesn't hit a hard break -- prints a one-line notice (to stderr, so it
-# never pollutes -j/--json output piped elsewhere) then forwards every
-# argument through unchanged. No fixed removal date; drop it once this
-# has been out long enough that muscle memory has caught up.
+# Deprecated: use mt-radar. Forwards every argument to mt-radar.
 # Usage: mt-hub [any mt-radar argument]
 #######################################
 mt-hub() {
-  echo -e "${CB_YELLOW}⚠️  mt-hub has been renamed to mt-radar -- update your muscle memory (this alias will be removed eventually).${C_RESET}" >&2
+  __mt_deprecated mt-hub mt-radar
   mt-radar "$@"
 }

@@ -14,6 +14,8 @@ setup() {
   ln -s "$repo_root/.bash.d/lib" "$HOME/.bash.d/lib"
   # shellcheck disable=SC1091
   source "$repo_root/.bash.d/03-mytools/05-mytools.sh"
+  # shellcheck disable=SC1091
+  source "$repo_root/.bash.d/02-utilities/99-utils.sh"
 
   cat > "$HOME/.bash.d/02-utilities/10-pub.sh" << 'SRC'
 #######################################

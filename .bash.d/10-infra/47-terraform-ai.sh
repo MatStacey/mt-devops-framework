@@ -67,9 +67,10 @@ tf-ai-iam() {
 }
 
 #######################################
-# AI: Analyze Terraform codebase for IAM requirements and optionally generate script (Alias for tf-ai-iam)
-# Usage: tf-iam [-g] [-m model]
+# Deprecated: use tf-ai-iam. Forwards every argument to tf-ai-iam.
+# Usage: tf-iam [-g] [-m gemini|claude]
 #######################################
 tf-iam() {
+  __mt_deprecated tf-iam tf-ai-iam
   tf-ai-iam "$@"
 }

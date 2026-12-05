@@ -51,9 +51,10 @@ BEGIN {
     }
 }
 
-# 3. Match Functions & Aliases immediately following a block
+# 3. Match Functions & Aliases immediately following a block. A block whose
+# description starts "Deprecated:" is left out of the index.
 /^[a-zA-Z0-9_-]+\(\)[ \t]*\{/ {
-    if (in_doc && doc_desc != "") {
+    if (in_doc && doc_desc != "" && doc_desc !~ /^Deprecated:/) {
         match($1, /^[a-zA-Z0-9_-]+/)
         name = substr($1, 1, RLENGTH)
         # Filters out any function starting with an underscore
@@ -66,7 +67,7 @@ BEGIN {
 }
 
 /^alias [a-zA-Z0-9_-]+=/ {
-    if (in_doc && doc_desc != "") {
+    if (in_doc && doc_desc != "" && doc_desc !~ /^Deprecated:/) {
         match($0, /^alias [a-zA-Z0-9_-]+/)
         name = substr($0, 7, RLENGTH - 6)
         print "alias\t" cat "\t" name "\t" doc_desc "\t" FILENAME

@@ -531,14 +531,10 @@ mt-server-manager() {
 }
 
 #######################################
-# Utilities: Host the current directory over a temporary HTTP server
-# (deprecated alias)
-# Deprecated: use mt-http-server instead.
+# Deprecated: use mt-http-server. Forwards every argument to mt-http-server.
+# Usage: mt-serve [any mt-http-server argument]
 #######################################
 mt-serve() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
+  __mt_deprecated mt-serve mt-http-server
   mt-http-server "$@"
 }

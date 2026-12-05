@@ -824,7 +824,11 @@ mt-dump() {
         export_dir="$2"
         shift
         ;;
-      --internal | --private)
+      --internal)
+        include_internal=true
+        ;;
+      --private)
+        __mt_deprecated --private --internal
         include_internal=true
         ;;
       -h | --help)
@@ -941,6 +945,6 @@ HDR
 
 _mt_dump_completions() {
   local cur="${COMP_WORDS[COMP_CWORD]}"
-  mapfile -t COMPREPLY < <(compgen -W "-d --dir --internal --private -h --help" -- "$cur")
+  mapfile -t COMPREPLY < <(compgen -W "-d --dir --internal -h --help" -- "$cur")
 }
 complete -F _mt_dump_completions mt-dump
