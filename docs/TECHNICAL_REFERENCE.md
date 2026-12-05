@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Wed Nov 11 12:58:54 PM GMT 2026  
+> Generated: Sat Dec  5 16:57:20 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -15,8 +15,6 @@
 - **`pip-load`** *(Development & Build Tools)*: Dev: Python - Install pip requirements
 - **`pip-save`** *(Development & Build Tools)*: Dev: Python - Save pip requirements
 - **`ruff-fmt`** *(Development & Build Tools)*: Dev: Python - Format Python files and imports using Ruff (recursive, rewrites files; see ruff-check)
-- **`sh-fmt-all`** *(Development & Build Tools)*: Dev: Shell - Format all shell scripts in current directory (recursive)
-- **`shfmtlw`** *(Development & Build Tools)*: Dev: Shell - Format all shell scripts in current directory (recursive) (Alias)
 - **`venv-make`** *(Development & Build Tools)*: Dev: Python - Create & active Python venv
 - **`venv-up`** *(Development & Build Tools)*: Dev: Python - Activate existing Python venv
 - **`gcpp`** *(GCP: Configuration & Authentication)*: GCP: Legacy shortcut to set project
@@ -27,7 +25,6 @@
 - **`gcl-iam-ls`** *(GCP: Resources & Services)*: GCP: IAM - List service accounts in active project
 - **`gcl-ps-subs`** *(GCP: Resources & Services)*: GCP: PubSub - List subscriptions
 - **`gcl-ps-topics`** *(GCP: Resources & Services)*: GCP: PubSub - List topics
-- **`gcp-crf-ls`** *(GCP: Resources & Services)*: GCP: Cloud Run Functions - List functions
 - **`gcs-ls`** *(GCP: Resources & Services)*: GCP: Cloud Storage - List buckets or contents
 - **`cat`** *(Modern CLI Replacements)*: CLI: bat - Print file contents with syntax highlighting
 - **`ccat`** *(Modern CLI Replacements)*: CLI: bat - Print file contents with line numbers & Git gutters
@@ -47,7 +44,9 @@
 - **`refresh`** *(System & Navigation Aliases)*: System: Reload Bash profile and caches
 - **`reload`** *(System & Navigation Aliases)*: System: Reload Bash profile and caches
 - **`sys-update-install`** *(System & Navigation Aliases)*: System: Update, Upgrade, Boostrap, and Reload
+- **`tf-scan`** *(Terraform & Kubernetes Wrappers)*: Terraform: Scan local terraform directory (./terraform) with Checkov
 - **`tf`** *(Terraform Aliases)*: Terraform: Core Execution
+- **`tf-refresh`** *(Terraform Aliases)*: Terraform: Refresh state without applying changes (Modern)
 - **`tfa`** *(Terraform Aliases)*: Terraform: Apply changes
 - **`tfap`** *(Terraform Aliases)*: Terraform: Apply the saved plan file
 - **`tfay`** *(Terraform Aliases)*: Terraform: Apply changes (Auto-Approve)
@@ -61,7 +60,6 @@
 - **`tfp`** *(Terraform Aliases)*: Terraform: Generate execution plan
 - **`tfpd`** *(Terraform Aliases)*: Terraform: Generate destruction plan
 - **`tfpo`** *(Terraform Aliases)*: Terraform: Generate a saved plan file (tfplan)
-- **`tf-refresh`** *(Terraform Aliases)*: Terraform: Refresh state without applying changes (Modern)
 - **`tfs`** *(Terraform Aliases)*: Terraform: State management commands
 - **`tfsh`** *(Terraform Aliases)*: Terraform: Show current state or plan
 - **`tfsls`** *(Terraform Aliases)*: Terraform: List resources in state
@@ -76,7 +74,6 @@
 - **`tfwst`** *(Terraform Aliases)*: Terraform: Select an existing workspace
 - **`tfwsw`** *(Terraform Aliases)*: Terraform: Show the current workspace name
 - **`tfy`** *(Terraform Aliases)*: Terraform: Shortcut alias for tf-yaml
-- **`tf-scan`** *(Terraform & Kubernetes Wrappers)*: Terraform: Scan local terraform directory (./terraform) with Checkov
 - **`git-clean-local`** *(Version Control (Git) - Core Helpers)*: Git: Delete local and remote branches merged into default branch
 - **`mt-hard-reload`** *(Zoxide (Smart cd replacement))*: System: Forcefully clear and rebuild all background caches and reload profile
 - **`mtindp`** *(Zoxide (Smart cd replacement))*: MT-Framework: Update the DevOps-MT-Framework with Shellcheck and Backup Creation
@@ -1011,132 +1008,6 @@ mt-setup() {
 }
 ```
 
-#### `mt-setup-ai`
-
-> Config: Interactive AI Setup Menu (deprecated alias)
-
-```bash
-#######################################
-# Config: Interactive AI Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-ai instead.
-#######################################
-mt-setup-ai() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  mt-wizard-ai "$@"
-}
-```
-
-#### `mt-setup-cicd`
-
-> Config: Interactive CI/CD Setup Menu (deprecated alias)
-
-```bash
-#######################################
-# Config: Interactive CI/CD Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-cicd instead.
-#######################################
-mt-setup-cicd() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  mt-wizard-cicd "$@"
-}
-```
-
-#### `mt-setup-docker`
-
-> Config: Interactive Docker Setup Menu (deprecated alias)
-
-```bash
-#######################################
-# Config: Interactive Docker Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-docker instead.
-#######################################
-mt-setup-docker() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  mt-wizard-docker "$@"
-}
-```
-
-#### `mt-setup-exports`
-
-> Config: Interactive Exports Setup Menu (deprecated alias)
-
-```bash
-#######################################
-# Config: Interactive Exports Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-exports instead.
-#######################################
-mt-setup-exports() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  mt-wizard-exports "$@"
-}
-```
-
-#### `mt-setup-git`
-
-> Config: Interactive Git Setup Menu (deprecated alias)
-
-```bash
-#######################################
-# Config: Interactive Git Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-git instead.
-#######################################
-mt-setup-git() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  mt-wizard-git "$@"
-}
-```
-
-#### `mt-setup-paths`
-
-> Config: Interactive Paths Setup Menu (deprecated alias)
-
-```bash
-#######################################
-# Config: Interactive Paths Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-paths instead.
-#######################################
-mt-setup-paths() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  mt-wizard-paths "$@"
-}
-```
-
-#### `mt-setup-system`
-
-> Config: Interactive System Setup Menu (deprecated alias)
-
-```bash
-#######################################
-# Config: Interactive System Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-system instead.
-#######################################
-mt-setup-system() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  mt-wizard-system "$@"
-}
-```
-
 #### `mt-toggle-ai`
 
 > Config: Toggle global AI prompt and workflow integration (true/false)
@@ -1540,6 +1411,9 @@ mt-wizard-exports() {
 # Globals:
 #   GCP_SCAN_REGIONS
 #   GCP_BQ_MAX_BYTES_BILLED
+#   GCL_BILLING_CURRENCY
+#   GCP_WIF_BROAD_CLAIMS
+#   GCP_SA_KEY_MAX_AGE_DAYS
 #######################################
 mt-wizard-gcp() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
@@ -1556,6 +1430,25 @@ mt-wizard-gcp() {
     echo -e "${CB_RED}❌ Not a valid size; keeping the current value.${C_RESET}"
   elif [ -n "$bq_max_bytes" ]; then
     python3 "$CONFIG_MANAGER" update "gcp" "bq_max_bytes_billed" "$bq_max_bytes"
+  fi
+  echo -e "${C_DIM}💡 Currency 'gcl-sku-price' quotes catalogue prices in (three-letter code).${C_RESET}"
+  read -r -p "Billing currency [${GCL_BILLING_CURRENCY:-USD}]: " billing_currency
+  if [ -n "$billing_currency" ] && [[ ! "$billing_currency" =~ ^[A-Z]{3}$ ]]; then
+    echo -e "${CB_RED}❌ Not a valid currency code; keeping the current value.${C_RESET}"
+  elif [ -n "$billing_currency" ]; then
+    python3 "$CONFIG_MANAGER" update "gcp" "billing_currency" "$billing_currency"
+  fi
+  echo -e "${C_DIM}💡 Claims 'gcl-sa-audit' treats as broad (BROAD_ATTRIBUTE). Space-separated.${C_RESET}"
+  local wif_broad_claims
+  read -r -p "WIF broad claims [${GCP_WIF_BROAD_CLAIMS:-$GCL_WIF_DEFAULT_BROAD_CLAIMS}]: " wif_broad_claims
+  [ -n "$wif_broad_claims" ] && python3 "$CONFIG_MANAGER" update "gcp" "wif_broad_claims" "$wif_broad_claims"
+  echo -e "${C_DIM}💡 Age in days after which 'gcl-sa-audit' reports a service account key as OLD_KEY.${C_RESET}"
+  local sa_key_max_age_days
+  read -r -p "Service account key max age (days) [${GCP_SA_KEY_MAX_AGE_DAYS:-$GCL_SA_KEY_DEFAULT_MAX_AGE_DAYS}]: " sa_key_max_age_days
+  if [ -n "$sa_key_max_age_days" ] && [[ ! "$sa_key_max_age_days" =~ ^[1-9][0-9]*$ ]]; then
+    echo -e "${CB_RED}❌ Not a positive whole number; keeping the current value.${C_RESET}"
+  elif [ -n "$sa_key_max_age_days" ]; then
+    python3 "$CONFIG_MANAGER" update "gcp" "sa_key_max_age_days" "$sa_key_max_age_days"
   fi
   echo -e "${CB_GREEN}✅ GCP config updated.${C_RESET}"
 }
@@ -1591,6 +1484,17 @@ mt-wizard-git() {
 
   read -r -p "Bitbucket Workspace [${BITBUCKET_WORKSPACE:-Not set}]: " bb_workspace
   [ -n "$bb_workspace" ] && python3 "$CONFIG_MANAGER" update "git" "bitbucket_workspace" "$bb_workspace"
+
+  echo -e "${C_DIM}💡 Branch names 'mt-branch-audit' treats as retired (extended regex).${C_RESET}"
+  read -r -p "Retired branch regex [${GIT_RETIRED_BRANCH_REGEX:-default}]: " retired_regex
+  [ -n "$retired_regex" ] && python3 "$CONFIG_MANAGER" update "git" "retired_branch_regex" "$retired_regex"
+
+  echo -e "${C_DIM}💡 Used by 'git-publish-check' before a repo is made public (extended regexes).${C_RESET}"
+  read -r -p "Acceptable commit email regex [${GIT_PUBLIC_EMAIL_REGEX:-default}]: " public_email_regex
+  [ -n "$public_email_regex" ] && python3 "$CONFIG_MANAGER" update "git" "public_email_regex" "$public_email_regex"
+
+  read -r -p "AI attribution regex [${GIT_AI_ATTRIBUTION_REGEX:-default}]: " ai_attribution_regex
+  [ -n "$ai_attribution_regex" ] && python3 "$CONFIG_MANAGER" update "git" "ai_attribution_regex" "$ai_attribution_regex"
 
   read -r -p "AI Max Diff Bytes [${AI_MAX_DIFF_BYTES:-4000}]: " bytes
   [ -n "$bytes" ] && python3 "$CONFIG_MANAGER" update "ai" "max_context_bytes" "$bytes"
@@ -1828,7 +1732,7 @@ k8s-gke-connect() {
   local project
   project=$(gcl-get-project)
   if [ -z "$project" ]; then
-    echo -e "${CB_RED}🚨 No active gcloud project. Run 'gcp-set-project' first.${C_RESET}"
+    echo -e "${CB_RED}🚨 No active gcloud project. Run 'gcl-set-project' first.${C_RESET}"
     return 1
   fi
 
@@ -2138,6 +2042,123 @@ k8s-tail() {
 
   wait "${pids[@]}" 2> /dev/null || true
   trap - SIGINT
+}
+```
+
+### 📂 Development & Build Tools
+
+
+#### `sh-fmt-all`
+
+> Dev: Shell - Format all shell scripts in current directory (recursive)
+
+```bash
+#######################################
+# Dev: Shell - Format all shell scripts in current directory (recursive)
+# Usage: sh-fmt-all [any shfmt argument]
+#######################################
+sh-fmt-all() {
+  shfmt -l -w . "$@"
+}
+```
+
+### 📂 Docker -> Kubernetes/Helm/Minikube Bridge
+
+
+#### `docker-deploy`
+
+> Docker->Helm bridge: Run a locally-built image on whichever cluster is
+
+```bash
+#######################################
+# Docker->Helm bridge: Run a locally-built image on whichever cluster is
+# currently active. If the active kubectl context is a local minikube
+# profile, the image is loaded directly via mk-load-image (no registry
+# round-trip needed for local dev); otherwise (e.g. GKE) it's pushed to
+# the configured default registry first via docker-push. Either way, the
+# result is deployed with 'helm upgrade --install'.
+#
+# Assumes the target chart uses the common .Values.image.repository/
+# .Values.image.tag convention (true for helm-create scaffolds and most
+# published charts). A chart with a different values shape needs a
+# plain 'helm upgrade' with custom --set overrides instead.
+# Usage: docker-deploy [image] [chart]
+# Arguments:
+#   $1 - (Optional) Image name, as recorded by docker-build. fzf-picks
+#        from previously built images if omitted.
+#   $2 - (Optional) Path to a Helm chart. Auto-detects ./chart or
+#        ./helm if either contains a Chart.yaml; prompted otherwise.
+# Globals:
+#   DOCKER_DEFAULT_REGISTRY
+#######################################
+docker-deploy() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  __helm_ensure_ready || return 1
+
+  local image="$1"
+  if [ -z "$image" ]; then
+    local version_file="$CACHE_DIR/.docker_image_versions.tsv"
+    image=$([ -f "$version_file" ] && cut -f1 "$version_file" | fzf --prompt="🐳 Select Built Image > " --height=~15 --layout=reverse --border)
+    if [ -z "$image" ]; then
+      echo -e "${CB_YELLOW}⚠️  Selection cancelled.${C_RESET}"
+      return 0
+    fi
+  fi
+
+  local version
+  version=$(__docker_last_version "$image")
+  if [ -z "$version" ]; then
+    echo -e "${CB_RED}🚨 No recorded build for '${image}'. Run 'docker-build' first.${C_RESET}"
+    return 1
+  fi
+
+  local chart="$2"
+  if [ -z "$chart" ]; then
+    if [ -f "./chart/Chart.yaml" ]; then
+      chart="./chart"
+    elif [ -f "./helm/Chart.yaml" ]; then
+      chart="./helm"
+    else
+      read -r -p "Path to Helm chart: " chart < /dev/tty
+    fi
+  fi
+  if [ -z "$chart" ] || [ ! -f "${chart}/Chart.yaml" ]; then
+    echo -e "${CB_RED}🚨 No Chart.yaml found at '${chart}'.${C_RESET}"
+    return 1
+  fi
+
+  local release="$image"
+  local ctx
+  ctx=$(kubectl config current-context 2> /dev/null)
+
+  local -a mk_profiles
+  mapfile -t mk_profiles < <(minikube profile list -o json 2> /dev/null | jq -r '.valid[]?.Name' 2> /dev/null)
+
+  local repository
+  local -a extra_set_args=()
+  if printf '%s\n' "${mk_profiles[@]}" | grep -qx "$ctx" 2> /dev/null; then
+    echo -e "${CB_BLUE}🔄 Active context '${ctx}' is a local minikube profile -- loading the image directly, no registry needed.${C_RESET}"
+    mk-load-image "${image}:${version}" "$ctx" || return 1
+    repository="$image"
+    extra_set_args=(--set "image.pullPolicy=Never")
+  else
+    echo -e "${CB_BLUE}🔄 Active context '${ctx}' looks like a remote cluster -- pushing to ${DOCKER_DEFAULT_REGISTRY} first.${C_RESET}"
+    docker-push "$image" "$DOCKER_DEFAULT_REGISTRY" "$version" || return 1
+    local fq_ref
+    fq_ref=$(__docker_registry_ref "$image" "$version" "$DOCKER_DEFAULT_REGISTRY") || return 1
+    repository="${fq_ref%:*}"
+  fi
+
+  echo -e "${CB_BLUE}🔄 Deploying ${release} (${repository}:${version}) via Helm...${C_RESET}"
+  helm upgrade --install "$release" "$chart" \
+    --set "image.repository=${repository}" \
+    --set "image.tag=${version}" \
+    "${extra_set_args[@]}" &&
+    echo -e "${CB_GREEN}✅ Deployed ${release}.${C_RESET}" &&
+    echo -e "${C_DIM}Run 'helm-list' or 'k8s-status' to check on it.${C_RESET}"
 }
 ```
 
@@ -3532,106 +3553,6 @@ docker-tag() {
 }
 ```
 
-### 📂 Docker -> Kubernetes/Helm/Minikube Bridge
-
-
-#### `docker-deploy`
-
-> Docker->Helm bridge: Run a locally-built image on whichever cluster is
-
-```bash
-#######################################
-# Docker->Helm bridge: Run a locally-built image on whichever cluster is
-# currently active. If the active kubectl context is a local minikube
-# profile, the image is loaded directly via mk-load-image (no registry
-# round-trip needed for local dev); otherwise (e.g. GKE) it's pushed to
-# the configured default registry first via docker-push. Either way, the
-# result is deployed with 'helm upgrade --install'.
-#
-# Assumes the target chart uses the common .Values.image.repository/
-# .Values.image.tag convention (true for helm-create scaffolds and most
-# published charts). A chart with a different values shape needs a
-# plain 'helm upgrade' with custom --set overrides instead.
-# Usage: docker-deploy [image] [chart]
-# Arguments:
-#   $1 - (Optional) Image name, as recorded by docker-build. fzf-picks
-#        from previously built images if omitted.
-#   $2 - (Optional) Path to a Helm chart. Auto-detects ./chart or
-#        ./helm if either contains a Chart.yaml; prompted otherwise.
-# Globals:
-#   DOCKER_DEFAULT_REGISTRY
-#######################################
-docker-deploy() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  __helm_ensure_ready || return 1
-
-  local image="$1"
-  if [ -z "$image" ]; then
-    local version_file="$CACHE_DIR/.docker_image_versions.tsv"
-    image=$([ -f "$version_file" ] && cut -f1 "$version_file" | fzf --prompt="🐳 Select Built Image > " --height=~15 --layout=reverse --border)
-    if [ -z "$image" ]; then
-      echo -e "${CB_YELLOW}⚠️  Selection cancelled.${C_RESET}"
-      return 0
-    fi
-  fi
-
-  local version
-  version=$(__docker_last_version "$image")
-  if [ -z "$version" ]; then
-    echo -e "${CB_RED}🚨 No recorded build for '${image}'. Run 'docker-build' first.${C_RESET}"
-    return 1
-  fi
-
-  local chart="$2"
-  if [ -z "$chart" ]; then
-    if [ -f "./chart/Chart.yaml" ]; then
-      chart="./chart"
-    elif [ -f "./helm/Chart.yaml" ]; then
-      chart="./helm"
-    else
-      read -r -p "Path to Helm chart: " chart < /dev/tty
-    fi
-  fi
-  if [ -z "$chart" ] || [ ! -f "${chart}/Chart.yaml" ]; then
-    echo -e "${CB_RED}🚨 No Chart.yaml found at '${chart}'.${C_RESET}"
-    return 1
-  fi
-
-  local release="$image"
-  local ctx
-  ctx=$(kubectl config current-context 2> /dev/null)
-
-  local -a mk_profiles
-  mapfile -t mk_profiles < <(minikube profile list -o json 2> /dev/null | jq -r '.valid[]?.Name' 2> /dev/null)
-
-  local repository
-  local -a extra_set_args=()
-  if printf '%s\n' "${mk_profiles[@]}" | grep -qx "$ctx" 2> /dev/null; then
-    echo -e "${CB_BLUE}🔄 Active context '${ctx}' is a local minikube profile -- loading the image directly, no registry needed.${C_RESET}"
-    mk-load-image "${image}:${version}" "$ctx" || return 1
-    repository="$image"
-    extra_set_args=(--set "image.pullPolicy=Never")
-  else
-    echo -e "${CB_BLUE}🔄 Active context '${ctx}' looks like a remote cluster -- pushing to ${DOCKER_DEFAULT_REGISTRY} first.${C_RESET}"
-    docker-push "$image" "$DOCKER_DEFAULT_REGISTRY" "$version" || return 1
-    local fq_ref
-    fq_ref=$(__docker_registry_ref "$image" "$version" "$DOCKER_DEFAULT_REGISTRY") || return 1
-    repository="${fq_ref%:*}"
-  fi
-
-  echo -e "${CB_BLUE}🔄 Deploying ${release} (${repository}:${version}) via Helm...${C_RESET}"
-  helm upgrade --install "$release" "$chart" \
-    --set "image.repository=${repository}" \
-    --set "image.tag=${version}" \
-    "${extra_set_args[@]}" &&
-    echo -e "${CB_GREEN}✅ Deployed ${release}.${C_RESET}" &&
-    echo -e "${C_DIM}Run 'helm-list' or 'k8s-status' to check on it.${C_RESET}"
-}
-```
-
 ### 📂 Framework: Repository Scaffolding from Blueprints
 
 
@@ -3844,7 +3765,7 @@ gcl-auth-check() {
 
   account=$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2> /dev/null)
   if [ -z "$account" ]; then
-    [ "$quiet" = true ] || echo -e "${CB_RED}🚨 No active gcloud account. Run 'gcp-login'.${C_RESET}"
+    [ "$quiet" = true ] || echo -e "${CB_RED}🚨 No active gcloud account. Run 'gcl-login'.${C_RESET}"
     return "$GCL_AUTH_EXIT_NO_ACCOUNT"
   fi
 
@@ -3855,7 +3776,7 @@ gcl-auth-check() {
   fi
 
   if [[ "$err_output" == *[Rr]eauth* || "$err_output" == *invalid_grant* ]]; then
-    [ "$quiet" = true ] || echo -e "${CB_YELLOW}⚠️  ${account} needs re-authentication. Run 'gcp-login'.${C_RESET}"
+    [ "$quiet" = true ] || echo -e "${CB_YELLOW}⚠️  ${account} needs re-authentication. Run 'gcl-login'.${C_RESET}"
     return "$GCL_AUTH_EXIT_REAUTH"
   fi
   [ "$quiet" = true ] || echo -e "${CB_RED}🚨 Token check failed for ${account}: ${err_output}${C_RESET}"
@@ -4044,6 +3965,42 @@ gcl-get-zone() {
 }
 ```
 
+#### `gcl-login`
+
+> GCP: Login to user & application default
+
+```bash
+#######################################
+# GCP: Login to user & application default
+# Usage: gcl-login
+#######################################
+gcl-login() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  gcloud auth login && gcloud auth application-default login
+}
+```
+
+#### `gcl-login-adc`
+
+> GCP: Login to application default only
+
+```bash
+#######################################
+# GCP: Login to application default only
+# Usage: gcl-login-adc
+#######################################
+gcl-login-adc() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  gcloud auth application-default login
+}
+```
+
 #### `gcl-org-policies`
 
 > GCP: List org policies for a project
@@ -4081,75 +4038,20 @@ gcl-org-policies() {
 }
 ```
 
-#### `gcl-update`
-
-> GCP: Update Google Cloud CLI tools
-
-```bash
-#######################################
-# GCP: Update Google Cloud CLI tools
-#######################################
-gcl-update() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  echo "Checking for Google Cloud CLI updates..."
-  if command -v apt-get > /dev/null && dpkg -l | grep -q "google-cloud-cli"; then
-    sudo apt-get update && sudo apt-get install --only-upgrade google-cloud-cli
-  else
-    gcloud components update
-  fi
-}
-```
-
-#### `gcp-login`
-
-> GCP: Login to user & application default
-
-```bash
-#######################################
-# GCP: Login to user & application default
-#######################################
-gcp-login() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  gcloud auth login && gcloud auth application-default login
-}
-```
-
-#### `gcp-login-adc`
-
-> GCP: Login to application default only
-
-```bash
-#######################################
-# GCP: Login to application default only
-#######################################
-gcp-login-adc() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  gcloud auth application-default login
-}
-```
-
-#### `gcp-set-project`
+#### `gcl-set-project`
 
 > GCP: Switch active project
 
 ```bash
 #######################################
 # GCP: Switch active project
+# Usage: gcl-set-project [<project_id>|-ls]
 # Arguments:
 #   $1 - (Optional) <project_id> to switch to.
 #        Pass '-ls' to list available projects.
 #        If left blank, opens an interactive fzf menu.
 #######################################
-gcp-set-project() {
+gcl-set-project() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -4171,6 +4073,28 @@ gcp-set-project() {
   fi
 
   gcloud config set project "$project"
+}
+```
+
+#### `gcl-update`
+
+> GCP: Update Google Cloud CLI tools
+
+```bash
+#######################################
+# GCP: Update Google Cloud CLI tools
+#######################################
+gcl-update() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  echo "Checking for Google Cloud CLI updates..."
+  if command -v apt-get > /dev/null && dpkg -l | grep -q "google-cloud-cli"; then
+    sudo apt-get update && sudo apt-get install --only-upgrade google-cloud-cli
+  else
+    gcloud components update
+  fi
 }
 ```
 
@@ -6195,6 +6119,111 @@ gcl-monitoring-inventory() {
 }
 ```
 
+#### `gcl-sku-price`
+
+> GCP: Look up Cloud Billing catalogue prices (list prices, not your
+
+```bash
+#######################################
+# GCP: Look up Cloud Billing catalogue prices (list prices, not your
+# negotiated or committed-use prices) for a service, optionally narrowed by
+# region and by a case-insensitive regex on the SKU description. Read-only.
+# The service is matched case-insensitively against its display name: an exact
+# match wins, otherwise a single substring match is used and several are
+# listed. The service list is cached for 7 days under $CACHE_DIR; delete
+# gcp_billing_services.tsv to force a refresh. Prices are catalogue prices,
+# one row per pricing tier.
+# Usage: gcl-sku-price <service-name-substring> [--region <r>] [--match <regex>] [--currency <ccy>]
+# Arguments:
+#   <service>               Billing service display name, or part of it (e.g. "Cloud Run")
+# Options:
+#   --region <r>            Only SKUs available in this region (e.g. europe-west1)
+#   --match <regex>         Only SKUs whose description matches (case-insensitive extended regex)
+#   --currency <ccy>        Three-letter currency code (default: gcp.billing_currency, USD)
+#   -h, --help              Show this help menu
+# Returns:
+#   0 on success (including no matching SKUs), 1 on failure, bad usage or an unmatched/ambiguous
+#   service, 5 on permission denied
+# Outputs:
+#   "description<TAB>usage unit<TAB>tier start<TAB>unit price" rows, sorted by description then tier
+# Example: gcl-sku-price "Cloud Run" --region europe-west1 --match 'cpu' --currency GBP
+#######################################
+gcl-sku-price() {
+  local service="" region="" match="" currency="${GCL_BILLING_CURRENCY:-$GCL_BILLING_DEFAULT_CURRENCY}"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      --region)
+        region="${2:-}"
+        shift
+        ;;
+      --match)
+        match="${2:-}"
+        shift
+        ;;
+      --currency)
+        currency="${2:-}"
+        shift
+        ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *) service="$1" ;;
+    esac
+    shift
+  done
+  if [ -z "$service" ]; then
+    echo "Usage: gcl-sku-price <service-name-substring> [--region <r>] [--match <regex>] [--currency <ccy>]" >&2
+    return 1
+  fi
+  [[ "$currency" =~ $GCL_BILLING_CURRENCY_REGEX ]] || {
+    echo -e "${CB_RED}❌ --currency must be a three-letter code such as USD.${C_RESET}" >&2
+    return 1
+  }
+  [ -z "$region" ] || [[ "$region" =~ $GCL_BILLING_REGION_REGEX ]] || {
+    echo -e "${CB_RED}❌ Invalid --region: ${region}${C_RESET}" >&2
+    return 1
+  }
+  jq -n --arg re "$match" '"" | test($re; "i")' > /dev/null 2>&1 || {
+    echo -e "${CB_RED}❌ Invalid --match regex.${C_RESET}" >&2
+    return 1
+  }
+
+  __mt_gcl_preflight || return $?
+  local services matches match_count rc=0
+  services=$(__mt_gcl_billing_services) || return $?
+  matches=$(SERVICE_QUERY="$service" awk -f "$GCL_BILLING_MATCH_AWK" <<< "$services")
+  match_count=0
+  [ -n "$matches" ] && match_count=$(wc -l <<< "$matches")
+  if [ "$match_count" -eq 0 ]; then
+    echo -e "${CB_RED}❌ No billing service matches '${service}'.${C_RESET}" >&2
+    return 1
+  fi
+  if [ "$match_count" -gt 1 ]; then
+    echo -e "${CB_RED}❌ '${service}' matches more than one billing service:${C_RESET}" >&2
+    __mt_strip_control_chars <<< "$matches" >&2
+    return 1
+  fi
+  local service_id display_name skus
+  IFS=$'\t' read -r service_id display_name <<< "$matches"
+  skus=$(__mt_gcl_rest_collect "listing SKUs of ${display_name}" skus "${GCL_BILLING_API}/services/${service_id}/skus" \
+    -q "pageSize=${GCL_BILLING_PAGE_SIZE}" -q "currencyCode=${currency}") || rc=$?
+  [ "$rc" -ne 0 ] && return "$rc"
+
+  local rows
+  rows=$(jq -s -r --arg region "$region" --arg match "$match" -f "$GCL_SKU_PRICES_JQ" <<< "$skus" | __mt_strip_control_chars)
+  if [ -z "$rows" ]; then
+    echo -e "ℹ️  No SKUs match." >&2
+    return 0
+  fi
+  echo "$rows"
+}
+```
+
 ### 📂 GCP: Resources & Services
 
 
@@ -6240,20 +6269,21 @@ gcl-as-json() {
 }
 ```
 
-#### `gcp-crf-logs`
+#### `gcl-crf-logs`
 
 > GCP: Tail logs of a Cloud Run Function
 
 ```bash
 #######################################
 # GCP: Tail logs of a Cloud Run Function
+# Usage: gcl-crf-logs <function_name> [limit]
 # Arguments:
 #   $1 - Function Name
 #   $2 - Limit (default: 50)
 # Outputs:
 #   Prints log stream to STDOUT
 #######################################
-gcp-crf-logs() {
+gcl-crf-logs() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -6266,17 +6296,32 @@ gcp-crf-logs() {
 }
 ```
 
-#### `gcp-gar-docker`
+#### `gcl-crf-ls`
+
+> GCP: Cloud Run Functions - List functions
+
+```bash
+#######################################
+# GCP: Cloud Run Functions - List functions
+# Usage: gcl-crf-ls [any gcloud functions list argument]
+#######################################
+gcl-crf-ls() {
+  gcloud functions list "$@"
+}
+```
+
+#### `gcl-gar-docker`
 
 > GCP: Configure Docker auth for Artifact Registry
 
 ```bash
 #######################################
 # GCP: Configure Docker auth for Artifact Registry
+# Usage: gcl-gar-docker <region>
 # Arguments:
 #   $1 - Region (e.g., us-central1)
 #######################################
-gcp-gar-docker() {
+gcl-gar-docker() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -6285,19 +6330,20 @@ gcp-gar-docker() {
 }
 ```
 
-#### `gcp-get-secret`
+#### `gcl-get-secret`
 
 > GCP: Read the latest payload of a secret
 
 ```bash
 #######################################
 # GCP: Read the latest payload of a secret
+# Usage: gcl-get-secret <secret_name>
 # Arguments:
 #   $1 - Secret Name
 # Outputs:
 #   Prints secret payload string to STDOUT
 #######################################
-gcp-get-secret() {
+gcl-get-secret() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -6306,7 +6352,7 @@ gcp-get-secret() {
 }
 ```
 
-#### `gcp-iam-show`
+#### `gcl-iam-show`
 
 > GCP: View IAM policy for one or more projects, or the roles one member
 
@@ -6314,7 +6360,7 @@ gcp-get-secret() {
 #######################################
 # GCP: View IAM policy for one or more projects, or the roles one member
 # holds in them (a role x project matrix when several projects are given)
-# Usage: gcp-iam-show [-p <project>]... [-m <member>]
+# Usage: gcl-iam-show [-p <project>]... [-m <member>]
 # Options:
 #   -p, --project <id>     Project to inspect; repeatable (default: the active gcloud project)
 #   -m, --member <member>  Only this member's roles; a type: prefix is kept, *.gserviceaccount.com
@@ -6327,11 +6373,11 @@ gcp-get-secret() {
 #   With --member: "role<TAB>condition" rows for one project, otherwise a
 #   role x project matrix.
 # Example:
-#   gcp-iam-show -m sa@proj.iam.gserviceaccount.com -p dev -p stage -p prod
+#   gcl-iam-show -m sa@proj.iam.gserviceaccount.com -p dev -p stage -p prod
 # Globals:
 #   gcl-get-project (Framework Function)
 #######################################
-gcp-iam-show() {
+gcl-iam-show() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
@@ -6350,7 +6396,7 @@ gcp-iam-show() {
         shift 2 || shift
         ;;
       *)
-        echo "Usage: gcp-iam-show [-p <project>]... [-m <member>]" >&2
+        echo "Usage: gcl-iam-show [-p <project>]... [-m <member>]" >&2
         return 1
         ;;
     esac
@@ -6400,24 +6446,345 @@ gcp-iam-show() {
 }
 ```
 
-#### `gcp-ps-pull`
+#### `gcl-ps-pull`
 
 > GCP: Pull and auto-ack one message from a Pub/Sub subscription
 
 ```bash
 #######################################
 # GCP: Pull and auto-ack one message from a Pub/Sub subscription
+# Usage: gcl-ps-pull <subscription>
 # Arguments:
 #   $1 - Subscription Name
 # Outputs:
 #   Prints the pulled message to STDOUT
 #######################################
-gcp-ps-pull() {
+gcl-ps-pull() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
     mt-help "${FUNCNAME[0]}"
     return 0
   fi
   gcloud pubsub subscriptions pull "$1" --auto-ack --limit=1
+}
+```
+
+### 📂 GCP: Service Account Trust Audit (read-only)
+
+
+#### `gcl-sa-audit`
+
+> GCP: Audit who can act as each service account and Cloud Run service.
+
+```bash
+#######################################
+# GCP: Audit who can act as each service account and Cloud Run service.
+# Read-only: key material is never requested (no `keys get`, `keys create`
+# or privateKeyData). Checks (all three by default):
+#   wif      Every service account's roles/iam.workloadIdentityUser members,
+#            with each Workload Identity Pool they name described once.
+#            Codes: WILDCARD_POOL, BROAD_ATTRIBUTE (an attribute mapped from
+#            a claim in gcp.wif_broad_claims), PLACEHOLDER_SUBJECT,
+#            NO_CONDITION, POOL_MISSING (missing or deleted), POOL_MISMATCH
+#            (not --expected-pool). "+SECRETS" is appended when the service
+#            account holds a project-level roles/secretmanager.* role.
+#   invoker  Every roles/run.invoker member of every Cloud Run service (an
+#            inventory; "-" when nothing is wrong). Codes: PUBLIC_INVOKER
+#            (allUsers/allAuthenticatedUsers), CROSS_PROJECT (a service
+#            account from a project not given with -p, by ID or by project
+#            number), MISSING_INVOKER (an --expected-invoker that is absent).
+#   keys     Every user-managed key of every service account, by ID and
+#            dates. Codes: NO_EXPIRY, OLD_KEY (older than
+#            gcp.sa_key_max_age_days), UNKNOWN_AGE (creation date
+#            unreadable), DISABLED; "-" when none apply.
+# Usage: gcl-sa-audit [-p <project>]... [--check <wif|invoker|keys>]... [--expected-pool <pool-id>] [--expected-invoker <sa-email>]... [--json]
+# Options:
+#   -p, --project <id>             Project to audit; repeatable (default: the active gcloud project)
+#   --check <list>                 Checks to run: wif, invoker, keys; repeatable or comma-separated (default: all)
+#   --expected-pool <pool-id>      wif: report members that use any other pool (POOL_MISMATCH)
+#   --expected-invoker <sa-email>  invoker: report services this account cannot invoke; repeatable,
+#                                  with or without a serviceAccount: prefix
+#   --json                         Print the findings as a JSON array instead of rows
+#   -h, --help                     Show this help menu
+# Returns:
+#   0 when everything was read (with or without findings), 1 on bad usage
+#   or failure, 5 if any project or resource was permission denied (the
+#   rest is still audited, and no findings is then not an all-clear)
+# Outputs:
+#   "check<TAB>project<TAB>resource<TAB>principal<TAB>detail<TAB>finding" rows
+#   on stdout. wif: resource is the service account and detail is
+#   "pool=<id> attr=<attr><-<claim> condition=<set|none>". invoker: resource
+#   is "<region>/<service>" and detail "roles/run.invoker". keys: resource
+#   is the service account, principal "-" and detail
+#   "key=<id> created=<date> expires=<date|never>". A summary goes to stderr.
+# Globals:
+#   GCP_WIF_BROAD_CLAIMS (gcp.wif_broad_claims in config.yaml, space-separated)
+#   GCP_SA_KEY_MAX_AGE_DAYS (gcp.sa_key_max_age_days in config.yaml, default 90)
+#######################################
+gcl-sa-audit() {
+  local expected_pool="" as_json="" checks="" expected_invokers="" check invoker
+  local -a projects=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -p | --project | --expected-pool | --check | --expected-invoker)
+        if [ -z "${2:-}" ]; then
+          echo "$GCL_SA_AUDIT_USAGE" >&2
+          return 1
+        fi
+        case "$1" in
+          --expected-pool) expected_pool="$2" ;;
+          --check) checks+=" ${2//,/ }" ;;
+          --expected-invoker)
+            invoker="${2#"$GCL_SA_MEMBER_PREFIX"}"
+            if [[ ! "$invoker" =~ $GCL_SA_EMAIL_REGEX ]]; then
+              echo -e "${CB_RED}❌ Invalid service account email: $2${C_RESET}" >&2
+              return 1
+            fi
+            expected_invokers+=" ${GCL_SA_MEMBER_PREFIX}${invoker}"
+            ;;
+          *) projects+=("$2") ;;
+        esac
+        shift
+        ;;
+      --json) as_json="1" ;;
+      *)
+        echo "$GCL_SA_AUDIT_USAGE" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  [ -z "${checks// /}" ] && checks="${GCL_SA_AUDIT_CHECKS[*]}"
+  for check in $checks; do
+    if [[ ! " ${GCL_SA_AUDIT_CHECKS[*]} " == *" ${check} "* ]]; then
+      echo -e "${CB_RED}❌ Unknown check: ${check} (choose from: ${GCL_SA_AUDIT_CHECKS[*]})${C_RESET}" >&2
+      return 1
+    fi
+  done
+  local project
+  for project in "${projects[@]}"; do
+    [[ "$project" =~ $GCL_PROJECT_ID_REGEX ]] || {
+      echo -e "${CB_RED}❌ Invalid project: ${project}${C_RESET}" >&2
+      return 1
+    }
+  done
+  if [ -n "$expected_pool" ] && [[ ! "$expected_pool" =~ $GCL_WIF_POOL_ID_REGEX ]]; then
+    echo -e "${CB_RED}❌ Invalid pool ID: ${expected_pool}${C_RESET}" >&2
+    return 1
+  fi
+  local max_age_days="${GCP_SA_KEY_MAX_AGE_DAYS:-$GCL_SA_KEY_DEFAULT_MAX_AGE_DAYS}"
+  if [[ ! "$max_age_days" =~ ^[1-9][0-9]*$ ]]; then
+    echo -e "${CB_RED}❌ gcp.sa_key_max_age_days must be a positive whole number, not '${max_age_days}'.${C_RESET}" >&2
+    return 1
+  fi
+  __mt_gcl_preflight || return $?
+  [ "${#projects[@]}" -eq 0 ] && projects=("$(gcl-get-project)")
+
+  local work rc=0
+  work=$(mktemp -d) || return 1
+  __mt_gcl_sa_audit_run "$checks" "$expected_pool" "$expected_invokers" "$max_age_days" "$as_json" "$work" "${projects[@]}" || rc=$?
+  rm -rf "$work"
+  return "$rc"
+}
+```
+
+### 📂 GCP: VPC Network Dependency Inventory
+
+
+#### `gcl-lb-tls-audit`
+
+> GCP: Report the certificates behind every HTTPS load balancer: expiry,
+
+```bash
+#######################################
+# GCP: Report the certificates behind every HTTPS load balancer: expiry,
+# managed certificate status and URL-map hosts no certificate covers, from
+# classic SSL certificates and Certificate Manager. By default only gcloud is
+# called. With --probe, a TLS handshake (no HTTP request) is opened to each
+# load balancer IP for each host name, and the name is resolved; PROBE_FAILED
+# is expected for internal load balancers not reachable from this machine.
+# A section that is denied or fails is reported and the rest are still listed.
+# Read-only. Needs compute.viewer, and certificatemanager.viewer where
+# Certificate Manager is used.
+# Usage: gcl-lb-tls-audit [-p <project>]... [--warn-days <n>] [--probe] [--json]
+# Options:
+#   -p, --project <id>   Project to audit, repeatable (default: the active gcloud project)
+#   --warn-days <n>      Flag certificates expiring within n days (default: 30)
+#   --probe              Check the served certificate and DNS (needs openssl, timeout, getent)
+#   --json               Print a JSON array
+#   -h, --help           Show this help
+# Returns:
+#   0 when everything was read (with or without findings), 1 on failure or bad
+#   usage, 5 if anything was permission-denied
+# Outputs:
+#   "project<TAB>forwarding_rule<TAB>ip:port<TAB>certificate<TAB>type<TAB>expires<TAB>days_left<TAB>sans<TAB>flags"
+#   per forwarding rule and certificate (flags "-" when none); a summary on stderr.
+#   Flags: EXPIRED, EXPIRING, NOT_ACTIVE:<detail>, UNCOVERED_HOST:<host>,
+#   UNKNOWN_EXPIRY, UNRESOLVED (certificate could not be read), and with --probe
+#   SERVED_EXPIRED, SERVED_MISMATCH, DNS_ELSEWHERE, PROBE_FAILED (each :<host>)
+# Example: gcl-lb-tls-audit -p my-project --warn-days 14 --probe
+#######################################
+gcl-lb-tls-audit() {
+  local usage="Usage: gcl-lb-tls-audit [-p <project>]... [--warn-days <n>] [--probe] [--json]"
+  local warn_days="$GCL_LB_TLS_WARN_DAYS" probe="" as_json="" project tool
+  local -a projects=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -p | --project)
+        projects+=("${2:-}")
+        shift
+        ;;
+      --warn-days)
+        warn_days="${2:-}"
+        shift
+        ;;
+      --probe) probe="1" ;;
+      --json) as_json="1" ;;
+      *)
+        echo "$usage" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [[ ! "$warn_days" =~ ^[1-9][0-9]*$ ]]; then
+    echo -e "${CB_RED}❌ --warn-days must be a positive whole number.${C_RESET}" >&2
+    return 1
+  fi
+  [ "${#projects[@]}" -eq 0 ] && projects=("$(gcl-get-project)")
+  for project in "${projects[@]}"; do
+    [[ "$project" =~ $GCL_PROJECT_ID_REGEX ]] || {
+      echo -e "${CB_RED}❌ Invalid project: ${project}${C_RESET}" >&2
+      return 1
+    }
+  done
+  if [ -n "$probe" ]; then
+    for tool in "${GCL_LB_TLS_PROBE_TOOLS[@]}"; do
+      command -v "$tool" > /dev/null 2>&1 || {
+        echo -e "${CB_RED}❌ --probe needs ${tool}. Install it with your package manager (apt-get or brew).${C_RESET}" >&2
+        return 1
+      }
+    done
+  fi
+  __mt_gcl_preflight || return $?
+
+  local scratch rc=0
+  scratch=$(mktemp -d) || return 1
+  __mt_gcl_lb_tls_run "$scratch" "$warn_days" "$probe" "$as_json" "${projects[@]}" || rc=$?
+  rm -rf "$scratch"
+  return "$rc"
+}
+```
+
+#### `gcl-network-deps`
+
+> GCP: List everything in a project that still references a VPC network --
+
+```bash
+#######################################
+# GCP: List everything in a project that still references a VPC network --
+# instances, instance groups and NEGs, the whole load-balancer chain,
+# routers/NAT, firewall rules, subnets, reserved addresses, VPC peerings,
+# Memorystore Redis, Cloud SQL private IP, VPC connectors, and the Cloud Run
+# services and jobs, functions and Cloud Scheduler jobs that depend on them. Every
+# match is by exact network path, never a name substring. A section that is
+# denied or fails is reported and the rest are still listed. Read-only. Needs
+# compute.viewer, run.viewer, cloudfunctions.viewer, vpcaccess.viewer,
+# cloudscheduler.viewer, redis.viewer and cloudsql.viewer.
+# With --traffic-days it also reads request counts from Cloud Monitoring (needs
+# monitoring.viewer) and adds a fifth column: the summed requests over the window for
+# forwarding rules and Cloud Run services, "0" when a matched resource served none,
+# "?" when the metric could not be read, and "n/a" for every other kind. Only
+# forwarding rules whose target is an HTTP(S) proxy are counted; every other rule
+# (L4 passthrough, TCP/SSL proxy, Private Service Connect endpoints) is "n/a",
+# because the request-count metrics do not cover them.
+# Usage: gcl-network-deps <network> [-p <project>] [-r <region>]... [--all-regions] [--traffic-days <n>]
+# Options:
+#   -p, --project <id>    Project that owns the network (default: the active gcloud project)
+#   -r, --region <name>   Region to check for VPC connectors and Scheduler jobs, repeatable;
+#                         default: scan regions + the network's subnet regions + the regions of
+#                         every Cloud Run service and function
+#   --all-regions         Check every region (cannot be combined with -r)
+#   --traffic-days <n>    Add a requests_<n>d column (1-42 days; default: no metrics are read)
+#   -h, --help            Show this help
+# Returns:
+#   0 for a complete scan, 1 on a failed section, bad usage or an unknown network,
+#   5 if any section was permission-denied
+# Outputs:
+#   "kind<TAB>name<TAB>location<TAB>detail" per dependent resource on stdout (plus
+#   "<TAB>requests" with --traffic-days); regions checked and a summary on stderr
+# Example: gcl-network-deps legacy-net -p my-project --traffic-days 30
+#######################################
+gcl-network-deps() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  local usage="Usage: gcl-network-deps <network> [-p <project>] [-r <region>]... [--all-regions] [--traffic-days <n>]"
+  local network="" project="" all_regions="" traffic_days="" traffic_set=""
+  local -a regions=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -p | --project)
+        project="${2:-}"
+        shift
+        ;;
+      -r | --region)
+        regions+=("${2:-}")
+        shift
+        ;;
+      --all-regions) all_regions="1" ;;
+      --traffic-days)
+        traffic_days="${2:-}"
+        traffic_set="1"
+        shift
+        ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *) network="$1" ;;
+    esac
+    shift
+  done
+  if [ -z "$network" ] || { [ -n "$all_regions" ] && [ "${#regions[@]}" -gt 0 ]; }; then
+    echo "$usage" >&2
+    return 1
+  fi
+  if [[ ! "$network" =~ $GCL_NETWORK_NAME_REGEX ]]; then
+    echo -e "${CB_RED}❌ Invalid network name: ${network}${C_RESET}" >&2
+    return 1
+  fi
+  if [ -n "$traffic_set" ] && { [[ ! "$traffic_days" =~ ^[1-9][0-9]*$ ]] || [ "$traffic_days" -gt "$GCL_NETWORK_TRAFFIC_MAX_DAYS" ]; }; then
+    echo -e "${CB_RED}❌ --traffic-days must be a whole number from 1 to ${GCL_NETWORK_TRAFFIC_MAX_DAYS}.${C_RESET}" >&2
+    return 1
+  fi
+  local region
+  for region in "${regions[@]}"; do
+    [[ "$region" =~ $GCL_NETWORK_REGION_REGEX ]] || {
+      echo -e "${CB_RED}❌ Invalid region: ${region}${C_RESET}" >&2
+      return 1
+    }
+  done
+  [ -z "$project" ] && project=$(gcl-get-project)
+  if [[ ! "$project" =~ $GCL_PROJECT_ID_REGEX ]]; then
+    echo -e "${CB_RED}❌ Invalid project: ${project}${C_RESET}" >&2
+    return 1
+  fi
+  __mt_gcl_preflight || return $?
+
+  local scratch rc=0
+  scratch=$(mktemp -d) || return 1
+  __mt_gcl_network_scan "$scratch" "$network" "$project" "$all_regions" "$traffic_days" "${regions[@]}" || rc=$?
+  rm -rf "$scratch"
+  return "$rc"
 }
 ```
 
@@ -8113,355 +8480,8 @@ mt-export-cleanup() {
 }
 ```
 
-### 📂 Minikube (Local Kubernetes Cluster) Tools
-
-
-#### `mk-addons`
-
-> Minikube: fzf-pick an addon and toggle it on/off based on its current
-
-```bash
-#######################################
-# Minikube: fzf-pick an addon and toggle it on/off based on its current
-# state.
-# Usage: mk-addons [profile]
-# Arguments:
-#   $1 - (Optional) Profile name. Defaults to "minikube".
-#######################################
-mk-addons() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  __mk_ensure_installed || return 1
-
-  local profile="${1:-minikube}"
-  local selection
-  selection=$(minikube addons list -p "$profile" -o json 2> /dev/null | jq -r '.[] | "\(.AddonName)\t\(.Status)"' 2> /dev/null | awk -F'\t' '{printf "%-25s %s\n", $1, $2}' | fzf --prompt="🧪 Toggle Addon > " --height=~15 --layout=reverse --border)
-  if [ -z "$selection" ]; then
-    echo -e "${CB_YELLOW}⚠️  Selection cancelled.${C_RESET}"
-    return 0
-  fi
-
-  local addon status
-  addon=$(echo "$selection" | awk '{print $1}')
-  status=$(echo "$selection" | awk '{print $2}')
-
-  if [[ "${status,,}" == "enabled" ]]; then
-    minikube addons disable "$addon" -p "$profile" && echo -e "${CB_GREEN}✅ Disabled ${addon}.${C_RESET}"
-  else
-    minikube addons enable "$addon" -p "$profile" && echo -e "${CB_GREEN}✅ Enabled ${addon}.${C_RESET}"
-  fi
-}
-```
-
-#### `mk-dashboard`
-
-> Minikube: Launch the Kubernetes dashboard web UI in the background via
-
-```bash
-#######################################
-# Minikube: Launch the Kubernetes dashboard web UI in the background via
-# the framework's shared job runner (mt-jobs), since 'minikube dashboard'
-# blocks in the foreground running its own proxy.
-# Usage: mk-dashboard [profile]
-# Arguments:
-#   $1 - (Optional) Profile name. Defaults to "minikube".
-#######################################
-mk-dashboard() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  __mk_ensure_installed || return 1
-
-  local profile="${1:-minikube}"
-  local timestamp
-  timestamp=$(date +%Y%m%d-%H%M%S)
-  local log_file="${LOG_DIR}/minikube-dashboard_${timestamp}.log"
-
-  __mt_bg_run "minikube-dashboard: ${profile}" "$log_file" "minikube dashboard -p '${profile}'"
-}
-```
-
-#### `mk-delete`
-
-> Minikube: Permanently delete a local cluster and its profile, always
-
-```bash
-#######################################
-# Minikube: Permanently delete a local cluster and its profile, always
-# confirmed via the destructive-op guard first -- the one genuinely
-# irreversible action in this file.
-# Usage: mk-delete [profile]
-# Arguments:
-#   $1 - (Optional) Profile name. If blank and more than one profile
-#        exists, opens an fzf picker; otherwise defaults to the sole
-#        existing profile (or "minikube").
-#######################################
-mk-delete() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  __mk_ensure_installed || return 1
-
-  local profile="$1"
-  [ -z "$profile" ] && profile=$(__mk_pick_profile "🧪 Select Profile to Delete")
-  if [ -z "$profile" ]; then
-    echo -e "${CB_YELLOW}⚠️  Selection cancelled.${C_RESET}"
-    return 0
-  fi
-
-  __k8s_confirm_destructive "About to delete minikube profile '${profile}' -- this destroys the cluster and cannot be undone." || {
-    echo -e "${CB_YELLOW}🛑 Aborted.${C_RESET}"
-    return 1
-  }
-
-  minikube delete -p "$profile" && echo -e "${CB_GREEN}✅ Deleted '${profile}'.${C_RESET}"
-}
-```
-
-#### `mk-load-image`
-
-> Minikube: Load a locally-built Docker image into the cluster's
-
-```bash
-#######################################
-# Minikube: Load a locally-built Docker image into the cluster's
-# container runtime -- the "use" bridge to the existing docker-* family
-# for local dev loops that skip a registry entirely.
-# Usage: mk-load-image [image] [profile]
-# Arguments:
-#   $1 - (Optional) Image reference (e.g. myapp:latest). If blank, opens
-#        an fzf picker over local 'docker images'.
-#   $2 - (Optional) Profile name. Defaults to "minikube".
-#######################################
-mk-load-image() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  __mk_ensure_installed || return 1
-
-  local image="$1"
-  if [ -z "$image" ]; then
-    image=$(docker images --format '{{.Repository}}:{{.Tag}}' 2> /dev/null | fzf --prompt="🐳 Select Local Image > " --height=~15 --layout=reverse --border)
-    if [ -z "$image" ]; then
-      echo -e "${CB_YELLOW}⚠️  Selection cancelled.${C_RESET}"
-      return 0
-    fi
-  fi
-
-  local profile="${2:-minikube}"
-  echo -e "${CB_BLUE}🔄 Loading ${image} into '${profile}'...${C_RESET}"
-  minikube image load "$image" -p "$profile" && echo -e "${CB_GREEN}✅ Loaded ${image}.${C_RESET}"
-}
-```
-
-#### `mk-ssh`
-
-> Minikube: Open an interactive shell on the cluster's node -- the
-
-```bash
-#######################################
-# Minikube: Open an interactive shell on the cluster's node -- the
-# minikube analogue of k8s-shell's pod-level exec, one layer down.
-# Usage: mk-ssh [profile]
-# Arguments:
-#   $1 - (Optional) Profile name. Defaults to "minikube".
-#######################################
-mk-ssh() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  __mk_ensure_installed || return 1
-
-  minikube ssh -p "${1:-minikube}"
-}
-```
-
-#### `mk-start`
-
-> Minikube: Create (or resume) a local cluster using the configured
-
-```bash
-#######################################
-# Minikube: Create (or resume) a local cluster using the configured
-# driver/CPU/memory defaults from config.yaml (see mt-wizard-minikube),
-# so those values are never hardcoded at the call site.
-# Usage: mk-start [profile]
-# Arguments:
-#   $1 - (Optional) Profile name. Defaults to "minikube".
-# Globals:
-#   MK_DRIVER, MK_CPUS, MK_MEMORY_MB
-#######################################
-mk-start() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  __mk_ensure_installed || return 1
-
-  local profile="${1:-minikube}"
-  echo -e "${CB_BLUE}🔄 Starting minikube profile '${profile}' (driver=${MK_DRIVER:-docker}, cpus=${MK_CPUS:-2}, memory=${MK_MEMORY_MB:-4000}MB)...${C_RESET}"
-  minikube start -p "$profile" --driver="${MK_DRIVER:-docker}" --cpus="${MK_CPUS:-2}" --memory="${MK_MEMORY_MB:-4000}" &&
-    echo -e "${CB_GREEN}✅ Cluster '${profile}' is up.${C_RESET}" &&
-    echo -e "${C_DIM}Run 'k8s-status' to view the new context.${C_RESET}"
-}
-```
-
-#### `mk-status`
-
-> Minikube: Dashboard summarizing a local cluster's lifecycle state --
-
-```bash
-#######################################
-# Minikube: Dashboard summarizing a local cluster's lifecycle state --
-# profile, driver, and Host/Kubelet/APIServer status.
-# Usage: mk-status [profile] [-j|--json]
-# Arguments:
-#   $1 - (Optional) Profile name. Defaults to "minikube".
-# Options:
-#   -j, --json   Print the same fields as one JSON object instead of the
-#                colorized dashboard
-#######################################
-mk-status() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  __mk_ensure_installed || return 1
-
-  local profile="minikube"
-  local json_mode=false
-  for arg in "$@"; do
-    case "$arg" in
-      -j | --json) json_mode=true ;;
-      *) profile="$arg" ;;
-    esac
-  done
-
-  # A non-existent profile doesn't make minikube print nothing -- it
-  # exits non-zero and prints a stream of CloudEvents-shaped error
-  # objects on stdout (one per line), which is non-empty and would
-  # otherwise slip past a plain `[ -z ]` check; jq then runs against
-  # each of those lines as a separate input, silently duplicating every
-  # field ("unknown\nunknown"...) instead of showing the "no cluster"
-  # message. The exit code is the only reliable signal here.
-  local status_json
-  if ! status_json=$(minikube status -p "$profile" -o json 2> /dev/null); then
-    echo -e "${CB_YELLOW}⚠️  No minikube cluster found for profile '${profile}'. Run 'mk-start' first.${C_RESET}"
-    return 1
-  fi
-
-  local host kubelet apiserver driver
-  host=$(echo "$status_json" | jq -r '.Host // "unknown"')
-  kubelet=$(echo "$status_json" | jq -r '.Kubelet // "unknown"')
-  apiserver=$(echo "$status_json" | jq -r '.APIServer // "unknown"')
-  driver=$(minikube profile list -o json 2> /dev/null | jq -r --arg p "$profile" '.valid[]? | select(.Name==$p) | .Config.Driver // "unknown"')
-
-  if [ "$json_mode" = true ]; then
-    jq -n --arg profile "$profile" --arg driver "${driver:-unknown}" --arg host "$host" \
-      --arg kubelet "$kubelet" --arg apiserver "$apiserver" \
-      '{profile: $profile, driver: $driver, host: $host, kubelet: $kubelet, apiserver: $apiserver}'
-    return
-  fi
-
-  echo -e "${CB_BLUE}==========================================================${C_RESET}"
-  echo -e "${CB_BLUE}              MINIKUBE STATUS                              ${C_RESET}"
-  echo -e "${CB_BLUE}==========================================================${C_RESET}"
-  echo -e "${CB_CYAN}Profile   :${C_RESET} ${profile}"
-  echo -e "${CB_CYAN}Driver    :${C_RESET} ${driver:-unknown}"
-  echo -e "${CB_CYAN}Host      :${C_RESET} ${host}"
-  echo -e "${CB_CYAN}Kubelet   :${C_RESET} ${kubelet}"
-  echo -e "${CB_CYAN}APIServer :${C_RESET} ${apiserver}"
-}
-```
-
-#### `mk-stop`
-
-> Minikube: Stop a local cluster without destroying it -- state is
-
-```bash
-#######################################
-# Minikube: Stop a local cluster without destroying it -- state is
-# preserved and 'mk-start' resumes it. Non-destructive, so no
-# confirmation guard is needed.
-# Usage: mk-stop [profile]
-# Arguments:
-#   $1 - (Optional) Profile name. If blank and more than one profile
-#        exists, opens an fzf picker; otherwise defaults to the sole
-#        existing profile (or "minikube").
-#######################################
-mk-stop() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  __mk_ensure_installed || return 1
-
-  local profile="$1"
-  [ -z "$profile" ] && profile=$(__mk_pick_profile "🧪 Select Profile to Stop")
-  if [ -z "$profile" ]; then
-    echo -e "${CB_YELLOW}⚠️  Selection cancelled.${C_RESET}"
-    return 0
-  fi
-
-  minikube stop -p "$profile" && echo -e "${CB_GREEN}✅ Stopped '${profile}'.${C_RESET}"
-}
-```
-
-#### `mk-tunnel`
-
-> Minikube: Open a network tunnel so LoadBalancer-type services get a
-
-```bash
-#######################################
-# Minikube: Open a network tunnel so LoadBalancer-type services get a
-# reachable external IP. Runs in the foreground (not backgrounded) since
-# it needs an attached terminal for the sudo password prompt and is
-# meant to stay running until Ctrl+C, same as k8s-tail.
-# Usage: mk-tunnel [profile]
-# Arguments:
-#   $1 - (Optional) Profile name. Defaults to "minikube".
-#######################################
-mk-tunnel() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  __mk_ensure_installed || return 1
-
-  local profile="${1:-minikube}"
-  echo -e "${CB_BLUE}🔄 Starting tunnel for '${profile}' -- this blocks until Ctrl+C and may prompt for your sudo password.${C_RESET}"
-  minikube tunnel -p "$profile"
-}
-```
-
 ### 📂 MT Repo Radar - AI & Heuristic Metadata Dashboard
 
-
-#### `mt-hub`
-
-> Repo Radar: Deprecated name for mt-radar, kept as a thin forwarding
-
-```bash
-#######################################
-# Repo Radar: Deprecated name for mt-radar, kept as a thin forwarding
-# shim so anyone with mt-hub memorized, scripted, or aliased elsewhere
-# doesn't hit a hard break -- prints a one-line notice (to stderr, so it
-# never pollutes -j/--json output piped elsewhere) then forwards every
-# argument through unchanged. No fixed removal date; drop it once this
-# has been out long enough that muscle memory has caught up.
-# Usage: mt-hub [any mt-radar argument]
-#######################################
-mt-hub() {
-  echo -e "${CB_YELLOW}⚠️  mt-hub has been renamed to mt-radar -- update your muscle memory (this alias will be removed eventually).${C_RESET}" >&2
-  mt-radar "$@"
-}
-```
 
 #### `mt-radar`
 
@@ -8836,6 +8856,333 @@ mt-radar() {
 }
 ```
 
+### 📂 Minikube (Local Kubernetes Cluster) Tools
+
+
+#### `mk-addons`
+
+> Minikube: fzf-pick an addon and toggle it on/off based on its current
+
+```bash
+#######################################
+# Minikube: fzf-pick an addon and toggle it on/off based on its current
+# state.
+# Usage: mk-addons [profile]
+# Arguments:
+#   $1 - (Optional) Profile name. Defaults to "minikube".
+#######################################
+mk-addons() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  __mk_ensure_installed || return 1
+
+  local profile="${1:-minikube}"
+  local selection
+  selection=$(minikube addons list -p "$profile" -o json 2> /dev/null | jq -r '.[] | "\(.AddonName)\t\(.Status)"' 2> /dev/null | awk -F'\t' '{printf "%-25s %s\n", $1, $2}' | fzf --prompt="🧪 Toggle Addon > " --height=~15 --layout=reverse --border)
+  if [ -z "$selection" ]; then
+    echo -e "${CB_YELLOW}⚠️  Selection cancelled.${C_RESET}"
+    return 0
+  fi
+
+  local addon status
+  addon=$(echo "$selection" | awk '{print $1}')
+  status=$(echo "$selection" | awk '{print $2}')
+
+  if [[ "${status,,}" == "enabled" ]]; then
+    minikube addons disable "$addon" -p "$profile" && echo -e "${CB_GREEN}✅ Disabled ${addon}.${C_RESET}"
+  else
+    minikube addons enable "$addon" -p "$profile" && echo -e "${CB_GREEN}✅ Enabled ${addon}.${C_RESET}"
+  fi
+}
+```
+
+#### `mk-dashboard`
+
+> Minikube: Launch the Kubernetes dashboard web UI in the background via
+
+```bash
+#######################################
+# Minikube: Launch the Kubernetes dashboard web UI in the background via
+# the framework's shared job runner (mt-jobs), since 'minikube dashboard'
+# blocks in the foreground running its own proxy.
+# Usage: mk-dashboard [profile]
+# Arguments:
+#   $1 - (Optional) Profile name. Defaults to "minikube".
+#######################################
+mk-dashboard() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  __mk_ensure_installed || return 1
+
+  local profile="${1:-minikube}"
+  local timestamp
+  timestamp=$(date +%Y%m%d-%H%M%S)
+  local log_file="${LOG_DIR}/minikube-dashboard_${timestamp}.log"
+
+  __mt_bg_run "minikube-dashboard: ${profile}" "$log_file" "minikube dashboard -p '${profile}'"
+}
+```
+
+#### `mk-delete`
+
+> Minikube: Permanently delete a local cluster and its profile, always
+
+```bash
+#######################################
+# Minikube: Permanently delete a local cluster and its profile, always
+# confirmed via the destructive-op guard first -- the one genuinely
+# irreversible action in this file.
+# Usage: mk-delete [profile]
+# Arguments:
+#   $1 - (Optional) Profile name. If blank and more than one profile
+#        exists, opens an fzf picker; otherwise defaults to the sole
+#        existing profile (or "minikube").
+#######################################
+mk-delete() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  __mk_ensure_installed || return 1
+
+  local profile="$1"
+  [ -z "$profile" ] && profile=$(__mk_pick_profile "🧪 Select Profile to Delete")
+  if [ -z "$profile" ]; then
+    echo -e "${CB_YELLOW}⚠️  Selection cancelled.${C_RESET}"
+    return 0
+  fi
+
+  __k8s_confirm_destructive "About to delete minikube profile '${profile}' -- this destroys the cluster and cannot be undone." || {
+    echo -e "${CB_YELLOW}🛑 Aborted.${C_RESET}"
+    return 1
+  }
+
+  minikube delete -p "$profile" && echo -e "${CB_GREEN}✅ Deleted '${profile}'.${C_RESET}"
+}
+```
+
+#### `mk-load-image`
+
+> Minikube: Load a locally-built Docker image into the cluster's
+
+```bash
+#######################################
+# Minikube: Load a locally-built Docker image into the cluster's
+# container runtime -- the "use" bridge to the existing docker-* family
+# for local dev loops that skip a registry entirely.
+# Usage: mk-load-image [image] [profile]
+# Arguments:
+#   $1 - (Optional) Image reference (e.g. myapp:latest). If blank, opens
+#        an fzf picker over local 'docker images'.
+#   $2 - (Optional) Profile name. Defaults to "minikube".
+#######################################
+mk-load-image() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  __mk_ensure_installed || return 1
+
+  local image="$1"
+  if [ -z "$image" ]; then
+    image=$(docker images --format '{{.Repository}}:{{.Tag}}' 2> /dev/null | fzf --prompt="🐳 Select Local Image > " --height=~15 --layout=reverse --border)
+    if [ -z "$image" ]; then
+      echo -e "${CB_YELLOW}⚠️  Selection cancelled.${C_RESET}"
+      return 0
+    fi
+  fi
+
+  local profile="${2:-minikube}"
+  echo -e "${CB_BLUE}🔄 Loading ${image} into '${profile}'...${C_RESET}"
+  minikube image load "$image" -p "$profile" && echo -e "${CB_GREEN}✅ Loaded ${image}.${C_RESET}"
+}
+```
+
+#### `mk-ssh`
+
+> Minikube: Open an interactive shell on the cluster's node -- the
+
+```bash
+#######################################
+# Minikube: Open an interactive shell on the cluster's node -- the
+# minikube analogue of k8s-shell's pod-level exec, one layer down.
+# Usage: mk-ssh [profile]
+# Arguments:
+#   $1 - (Optional) Profile name. Defaults to "minikube".
+#######################################
+mk-ssh() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  __mk_ensure_installed || return 1
+
+  minikube ssh -p "${1:-minikube}"
+}
+```
+
+#### `mk-start`
+
+> Minikube: Create (or resume) a local cluster using the configured
+
+```bash
+#######################################
+# Minikube: Create (or resume) a local cluster using the configured
+# driver/CPU/memory defaults from config.yaml (see mt-wizard-minikube),
+# so those values are never hardcoded at the call site.
+# Usage: mk-start [profile]
+# Arguments:
+#   $1 - (Optional) Profile name. Defaults to "minikube".
+# Globals:
+#   MK_DRIVER, MK_CPUS, MK_MEMORY_MB
+#######################################
+mk-start() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  __mk_ensure_installed || return 1
+
+  local profile="${1:-minikube}"
+  echo -e "${CB_BLUE}🔄 Starting minikube profile '${profile}' (driver=${MK_DRIVER:-docker}, cpus=${MK_CPUS:-2}, memory=${MK_MEMORY_MB:-4000}MB)...${C_RESET}"
+  minikube start -p "$profile" --driver="${MK_DRIVER:-docker}" --cpus="${MK_CPUS:-2}" --memory="${MK_MEMORY_MB:-4000}" &&
+    echo -e "${CB_GREEN}✅ Cluster '${profile}' is up.${C_RESET}" &&
+    echo -e "${C_DIM}Run 'k8s-status' to view the new context.${C_RESET}"
+}
+```
+
+#### `mk-status`
+
+> Minikube: Dashboard summarizing a local cluster's lifecycle state --
+
+```bash
+#######################################
+# Minikube: Dashboard summarizing a local cluster's lifecycle state --
+# profile, driver, and Host/Kubelet/APIServer status.
+# Usage: mk-status [profile] [-j|--json]
+# Arguments:
+#   $1 - (Optional) Profile name. Defaults to "minikube".
+# Options:
+#   -j, --json   Print the same fields as one JSON object instead of the
+#                colorized dashboard
+#######################################
+mk-status() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  __mk_ensure_installed || return 1
+
+  local profile="minikube"
+  local json_mode=false
+  for arg in "$@"; do
+    case "$arg" in
+      -j | --json) json_mode=true ;;
+      *) profile="$arg" ;;
+    esac
+  done
+
+  # A non-existent profile doesn't make minikube print nothing -- it
+  # exits non-zero and prints a stream of CloudEvents-shaped error
+  # objects on stdout (one per line), which is non-empty and would
+  # otherwise slip past a plain `[ -z ]` check; jq then runs against
+  # each of those lines as a separate input, silently duplicating every
+  # field ("unknown\nunknown"...) instead of showing the "no cluster"
+  # message. The exit code is the only reliable signal here.
+  local status_json
+  if ! status_json=$(minikube status -p "$profile" -o json 2> /dev/null); then
+    echo -e "${CB_YELLOW}⚠️  No minikube cluster found for profile '${profile}'. Run 'mk-start' first.${C_RESET}"
+    return 1
+  fi
+
+  local host kubelet apiserver driver
+  host=$(echo "$status_json" | jq -r '.Host // "unknown"')
+  kubelet=$(echo "$status_json" | jq -r '.Kubelet // "unknown"')
+  apiserver=$(echo "$status_json" | jq -r '.APIServer // "unknown"')
+  driver=$(minikube profile list -o json 2> /dev/null | jq -r --arg p "$profile" '.valid[]? | select(.Name==$p) | .Config.Driver // "unknown"')
+
+  if [ "$json_mode" = true ]; then
+    jq -n --arg profile "$profile" --arg driver "${driver:-unknown}" --arg host "$host" \
+      --arg kubelet "$kubelet" --arg apiserver "$apiserver" \
+      '{profile: $profile, driver: $driver, host: $host, kubelet: $kubelet, apiserver: $apiserver}'
+    return
+  fi
+
+  echo -e "${CB_BLUE}==========================================================${C_RESET}"
+  echo -e "${CB_BLUE}              MINIKUBE STATUS                              ${C_RESET}"
+  echo -e "${CB_BLUE}==========================================================${C_RESET}"
+  echo -e "${CB_CYAN}Profile   :${C_RESET} ${profile}"
+  echo -e "${CB_CYAN}Driver    :${C_RESET} ${driver:-unknown}"
+  echo -e "${CB_CYAN}Host      :${C_RESET} ${host}"
+  echo -e "${CB_CYAN}Kubelet   :${C_RESET} ${kubelet}"
+  echo -e "${CB_CYAN}APIServer :${C_RESET} ${apiserver}"
+}
+```
+
+#### `mk-stop`
+
+> Minikube: Stop a local cluster without destroying it -- state is
+
+```bash
+#######################################
+# Minikube: Stop a local cluster without destroying it -- state is
+# preserved and 'mk-start' resumes it. Non-destructive, so no
+# confirmation guard is needed.
+# Usage: mk-stop [profile]
+# Arguments:
+#   $1 - (Optional) Profile name. If blank and more than one profile
+#        exists, opens an fzf picker; otherwise defaults to the sole
+#        existing profile (or "minikube").
+#######################################
+mk-stop() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  __mk_ensure_installed || return 1
+
+  local profile="$1"
+  [ -z "$profile" ] && profile=$(__mk_pick_profile "🧪 Select Profile to Stop")
+  if [ -z "$profile" ]; then
+    echo -e "${CB_YELLOW}⚠️  Selection cancelled.${C_RESET}"
+    return 0
+  fi
+
+  minikube stop -p "$profile" && echo -e "${CB_GREEN}✅ Stopped '${profile}'.${C_RESET}"
+}
+```
+
+#### `mk-tunnel`
+
+> Minikube: Open a network tunnel so LoadBalancer-type services get a
+
+```bash
+#######################################
+# Minikube: Open a network tunnel so LoadBalancer-type services get a
+# reachable external IP. Runs in the foreground (not backgrounded) since
+# it needs an attached terminal for the sudo password prompt and is
+# meant to stay running until Ctrl+C, same as k8s-tail.
+# Usage: mk-tunnel [profile]
+# Arguments:
+#   $1 - (Optional) Profile name. Defaults to "minikube".
+#######################################
+mk-tunnel() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  __mk_ensure_installed || return 1
+
+  local profile="${1:-minikube}"
+  echo -e "${CB_BLUE}🔄 Starting tunnel for '${profile}' -- this blocks until Ctrl+C and may prompt for your sudo password.${C_RESET}"
+  minikube tunnel -p "$profile"
+}
+```
+
 ### 📂 MyTools Documentation & Runner
 
 
@@ -9011,7 +9358,11 @@ mt-dump() {
         export_dir="$2"
         shift
         ;;
-      --internal | --private)
+      --internal)
+        include_internal=true
+        ;;
+      --private)
+        __mt_deprecated --private --internal
         include_internal=true
         ;;
       -h | --help)
@@ -10535,7 +10886,7 @@ mt-add-nvd-key() {
 # secrets (currently Gemini, Claude, Bitbucket, Docker Hub) -- add/update, delete,
 # and view metadata (system, features using it, expiry, last used).
 # Secret VALUES are never displayed, only whether each is configured.
-# Usage: mt-secrets [--add <name>] [--delete <name>]
+# Usage: mt-secrets [--add <name>] [--delete <name>] [--check <NAME>...]
 # Options:
 #   --add <name>      Run the real add/update command for one registered
 #                      secret name directly (no fzf picker) -- still
@@ -10544,7 +10895,16 @@ mt-add-nvd-key() {
 #   --delete <name>   Delete one configured secret by name, no fzf
 #                      picker and no confirmation prompt of its own --
 #                      the caller is responsible for confirming first.
+#   --check <NAME>... Report each variable as set, empty or missing after
+#                      sourcing secrets.sh in a subshell, suggesting
+#                      similarly named variables. Non-interactive; takes
+#                      every remaining argument as a name.
 #   -h, --help        Show this help menu
+# Returns:
+#   --check: 0 if every name is set, 1 if any is empty or missing, or on
+#   bad usage
+# Outputs:
+#   --check: name<TAB>set|empty|missing[<TAB>did you mean: A, B]
 #######################################
 mt-secrets() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
@@ -10562,6 +10922,11 @@ mt-secrets() {
       --delete)
         delete_name="$2"
         shift
+        ;;
+      --check)
+        shift
+        __mt_secrets_check "$@"
+        return $?
         ;;
       *)
         echo -e "${CB_RED}🚨 Unknown option: $1${C_RESET}"
@@ -10585,85 +10950,8 @@ mt-secrets() {
     "List Secrets" __mt_secrets_print_table \
     "Add / Update a Secret" __mt_secrets_add_or_update \
     "Delete a Secret" __mt_secrets_delete \
-    "View Secret Info" __mt_secrets_info
-}
-```
-
-### 📂 System Diagnostics ("mt-doctor")
-
-
-#### `mt-doctor`
-
-> System: Diagnostic health-check for the framework's environment --
-
-```bash
-#######################################
-# System: Diagnostic health-check for the framework's environment --
-# framework version, sync configuration (SYNC_REPO_URL, gh auth, clone
-# state), the sync repo's git state (stuck branches, open/stale PRs, an
-# in-progress merge, uncommitted changes), config.yaml schema drift, and
-# whether the active AI provider's configured model is still listed by
-# that provider's API, and whether the active gcloud token is usable.
-# Report-only: never modifies anything, just names
-# the command that would fix each issue found (mt-get-update,
-# mt-push-update, mt-migrate-config, gh auth login, mt-set-claude-model /
-# mt-set-gemini-model, ...).
-# Usage: mt-doctor [-j|--json]
-# Options:
-#   -j, --json   Print every check as one JSON object ({issues, checks:
-#                [{section, status, message}, ...]}) instead of the
-#                colorized report (for scripts/editor integrations)
-#   -h, --help   Show this help menu
-# Returns:
-#   0 if every check passed, 1 if any WARN/FAIL was reported
-# Globals:
-#   CONFIG_MANAGER, SYNC_REPO_URL, DOTFILES_DIR, SYNC_REPO_DIR
-#######################################
-mt-doctor() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  local __mt_doctor_json=false
-  [[ "$1" == "-j" || "$1" == "--json" ]] && __mt_doctor_json=true
-
-  if [ "$__mt_doctor_json" != "true" ]; then
-    echo -e "${CB_BLUE}==========================================================${C_RESET}"
-    echo -e "${CB_BLUE}              MT DEVOPS FRAMEWORK - DOCTOR                 ${C_RESET}"
-    echo -e "${CB_BLUE}==========================================================${C_RESET}\n"
-  fi
-
-  local __mt_doctor_issues=0
-  local __mt_doctor_section=""
-  local -a __mt_doctor_results=()
-
-  __mt_doctor_check_version
-  [ "$__mt_doctor_json" = "true" ] || echo
-  __mt_doctor_check_sync_config
-  [ "$__mt_doctor_json" = "true" ] || echo
-  __mt_doctor_check_sync_repo_state
-  [ "$__mt_doctor_json" = "true" ] || echo
-  __mt_doctor_check_config_schema
-  [ "$__mt_doctor_json" = "true" ] || echo
-  __mt_doctor_check_ai_model
-  [ "$__mt_doctor_json" = "true" ] || echo
-  __mt_doctor_check_gcloud_auth
-
-  if [ "$__mt_doctor_json" = "true" ]; then
-    printf '%s\n' "${__mt_doctor_results[@]}" | jq -s --argjson issues "$__mt_doctor_issues" '{issues: $issues, checks: .}'
-    [ "$__mt_doctor_issues" -eq 0 ]
-    return
-  fi
-
-  echo -e "\n${CB_BLUE}==========================================================${C_RESET}"
-  if [ "$__mt_doctor_issues" -eq 0 ]; then
-    echo -e "${CB_GREEN}✅ No issues found.${C_RESET}"
-  else
-    echo -e "${CB_YELLOW}⚠️  ${__mt_doctor_issues} issue(s) found -- see above for the command to fix each.${C_RESET}"
-  fi
-  echo -e "${CB_BLUE}==========================================================${C_RESET}"
-
-  [ "$__mt_doctor_issues" -eq 0 ]
+    "View Secret Info" __mt_secrets_info \
+    "Check Secret Variables (mt-secrets --check)" __mt_secrets_check_prompt
 }
 ```
 
@@ -10753,88 +11041,6 @@ sys-update() {
 }
 ```
 
-### 📂 System: Interactive Master Menu
-
-
-#### `mt-menu`
-
-> System: Launch the interactive master router for the entire framework.
-
-```bash
-#######################################
-# System: Launch the interactive master router for the entire framework.
-# Categories are matched by exact label text rather than a numbered
-# prefix, since fzf fuzzy-matches the text you type -- a visible number
-# would suggest a quick-jump keystroke that doesn't actually work once
-# more than 9 categories exist (typing "1" would fuzzy-match every label
-# containing that digit, not just category 1).
-# Usage: mt-menu
-#######################################
-mt-menu() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-
-  local -a labels=(
-    "⚙️  Setup & Config"
-    "🤖 AI Workflows"
-    "📦 Code Exports"
-    "🔍 Search & Docs"
-    "🐳 Docker Tools"
-    "⎈  Kubernetes Tools"
-    "⛵ Helm Tools"
-    "🧪 Minikube (Local Cluster)"
-    "☁️  GCP"
-    "🏔️  Terraform"
-    "🌿 Git Workflows"
-    "🛠️  General Utilities"
-    "⚡ System & Bootstrap"
-    "🚀 Launchers"
-    "🔐 Secrets Manager"
-    "🔒 Private Commands"
-  )
-  local -a commands=(
-    __mt_menu_setup
-    __mt_menu_ai
-    __mt_menu_exports
-    __mt_menu_docs
-    __mt_menu_docker
-    __mt_menu_k8s
-    __mt_menu_helm
-    __mt_menu_minikube
-    __mt_menu_gcp
-    __mt_menu_terraform
-    __mt_menu_git
-    __mt_menu_utilities
-    __mt_menu_system
-    __mt_menu_launchers
-    mt-secrets
-    __mt_menu_private
-  )
-
-  while true; do
-    echo -e "${CB_BLUE}==========================================================${C_RESET}"
-    echo -e "${CB_BLUE}              MT DEVOPS FRAMEWORK - MASTER MENU            ${C_RESET}"
-    echo -e "${CB_BLUE}==========================================================${C_RESET}\n"
-
-    local -a options=("${labels[@]}" "🚪 Exit")
-    local choice
-    choice=$(printf '%s\n' "${options[@]}" | fzf --prompt="🚀 Select a category > " --height=~20 --layout=reverse --border)
-    [ -z "$choice" ] && return 0
-    [ "$choice" = "🚪 Exit" ] && return 0
-
-    local i
-    for i in "${!labels[@]}"; do
-      if [ "${labels[$i]}" = "$choice" ]; then
-        "${commands[$i]}"
-        break
-      fi
-    done
-  done
-}
-```
-
 ### 📂 System & Navigation Aliases
 
 
@@ -10919,6 +11125,84 @@ win-vcs() {
     return 0
   fi
   win vcs
+}
+```
+
+### 📂 System Diagnostics ("mt-doctor")
+
+
+#### `mt-doctor`
+
+> System: Diagnostic health-check for the framework's environment --
+
+```bash
+#######################################
+# System: Diagnostic health-check for the framework's environment --
+# framework version, sync configuration (SYNC_REPO_URL, gh auth, clone
+# state), the sync repo's git state (stuck branches, open/stale PRs, an
+# in-progress merge, uncommitted changes), config.yaml schema drift, and
+# whether the active AI provider's configured model is still listed by
+# that provider's API, and whether the active gcloud token is usable.
+# Report-only: never modifies anything, just names
+# the command that would fix each issue found (mt-get-update,
+# mt-push-update, mt-migrate-config, gh auth login, mt-set-claude-model /
+# mt-set-gemini-model, ...).
+# Usage: mt-doctor [-j|--json]
+# Options:
+#   -j, --json   Print every check as one JSON object ({issues, checks:
+#                [{section, status, message}, ...]}) instead of the
+#                colorized report (for scripts/editor integrations)
+#   -h, --help   Show this help menu
+# Returns:
+#   0 if every check passed, 1 if any WARN/FAIL was reported
+# Globals:
+#   CONFIG_MANAGER, SYNC_REPO_URL, DOTFILES_DIR, SYNC_REPO_DIR
+#######################################
+mt-doctor() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  local __mt_doctor_json=false
+  [[ "$1" == "-j" || "$1" == "--json" ]] && __mt_doctor_json=true
+
+  if [ "$__mt_doctor_json" != "true" ]; then
+    echo -e "${CB_BLUE}==========================================================${C_RESET}"
+    echo -e "${CB_BLUE}              MT DEVOPS FRAMEWORK - DOCTOR                 ${C_RESET}"
+    echo -e "${CB_BLUE}==========================================================${C_RESET}\n"
+  fi
+
+  local __mt_doctor_issues=0
+  local __mt_doctor_section=""
+  local -a __mt_doctor_results=()
+
+  __mt_doctor_check_version
+  [ "$__mt_doctor_json" = "true" ] || echo
+  __mt_doctor_check_sync_config
+  [ "$__mt_doctor_json" = "true" ] || echo
+  __mt_doctor_check_sync_repo_state
+  [ "$__mt_doctor_json" = "true" ] || echo
+  __mt_doctor_check_config_schema
+  [ "$__mt_doctor_json" = "true" ] || echo
+  __mt_doctor_check_ai_model
+  [ "$__mt_doctor_json" = "true" ] || echo
+  __mt_doctor_check_gcloud_auth
+
+  if [ "$__mt_doctor_json" = "true" ]; then
+    printf '%s\n' "${__mt_doctor_results[@]}" | jq -s --argjson issues "$__mt_doctor_issues" '{issues: $issues, checks: .}'
+    [ "$__mt_doctor_issues" -eq 0 ]
+    return
+  fi
+
+  echo -e "\n${CB_BLUE}==========================================================${C_RESET}"
+  if [ "$__mt_doctor_issues" -eq 0 ]; then
+    echo -e "${CB_GREEN}✅ No issues found.${C_RESET}"
+  else
+    echo -e "${CB_YELLOW}⚠️  ${__mt_doctor_issues} issue(s) found -- see above for the command to fix each.${C_RESET}"
+  fi
+  echo -e "${CB_BLUE}==========================================================${C_RESET}"
+
+  [ "$__mt_doctor_issues" -eq 0 ]
 }
 ```
 
@@ -11060,6 +11344,88 @@ mt-uninstall() {
 }
 ```
 
+### 📂 System: Interactive Master Menu
+
+
+#### `mt-menu`
+
+> System: Launch the interactive master router for the entire framework.
+
+```bash
+#######################################
+# System: Launch the interactive master router for the entire framework.
+# Categories are matched by exact label text rather than a numbered
+# prefix, since fzf fuzzy-matches the text you type -- a visible number
+# would suggest a quick-jump keystroke that doesn't actually work once
+# more than 9 categories exist (typing "1" would fuzzy-match every label
+# containing that digit, not just category 1).
+# Usage: mt-menu
+#######################################
+mt-menu() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+
+  local -a labels=(
+    "⚙️  Setup & Config"
+    "🤖 AI Workflows"
+    "📦 Code Exports"
+    "🔍 Search & Docs"
+    "🐳 Docker Tools"
+    "⎈  Kubernetes Tools"
+    "⛵ Helm Tools"
+    "🧪 Minikube (Local Cluster)"
+    "☁️  GCP"
+    "🏔️  Terraform"
+    "🌿 Git Workflows"
+    "🛠️  General Utilities"
+    "⚡ System & Bootstrap"
+    "🚀 Launchers"
+    "🔐 Secrets Manager"
+    "🔒 Private Commands"
+  )
+  local -a commands=(
+    __mt_menu_setup
+    __mt_menu_ai
+    __mt_menu_exports
+    __mt_menu_docs
+    __mt_menu_docker
+    __mt_menu_k8s
+    __mt_menu_helm
+    __mt_menu_minikube
+    __mt_menu_gcp
+    __mt_menu_terraform
+    __mt_menu_git
+    __mt_menu_utilities
+    __mt_menu_system
+    __mt_menu_launchers
+    mt-secrets
+    __mt_menu_private
+  )
+
+  while true; do
+    echo -e "${CB_BLUE}==========================================================${C_RESET}"
+    echo -e "${CB_BLUE}              MT DEVOPS FRAMEWORK - MASTER MENU            ${C_RESET}"
+    echo -e "${CB_BLUE}==========================================================${C_RESET}\n"
+
+    local -a options=("${labels[@]}" "🚪 Exit")
+    local choice
+    choice=$(printf '%s\n' "${options[@]}" | fzf --prompt="🚀 Select a category > " --height=~20 --layout=reverse --border)
+    [ -z "$choice" ] && return 0
+    [ "$choice" = "🚪 Exit" ] && return 0
+
+    local i
+    for i in "${!labels[@]}"; do
+      if [ "${labels[$i]}" = "$choice" ]; then
+        "${commands[$i]}"
+        break
+      fi
+    done
+  done
+}
+```
+
 ### 📂 Terraform & AI Integrations
 
 
@@ -11131,17 +11497,22 @@ tf-ai-iam() {
 }
 ```
 
-#### `tf-iam`
+### 📂 Terraform & Kubernetes Wrappers
 
-> AI: Analyze Terraform codebase for IAM requirements and optionally generate script (Alias for tf-ai-iam)
+
+#### `terraform`
+
+> Terraform: Core wrapper (preserves args)
 
 ```bash
 #######################################
-# AI: Analyze Terraform codebase for IAM requirements and optionally generate script (Alias for tf-ai-iam)
-# Usage: tf-iam [-g] [-m model]
+# Terraform: Core wrapper (preserves args)
+# Note: Does NOT intercept --help to preserve native terraform help.
+# Run `mt-help terraform` for framework documentation.
 #######################################
-tf-iam() {
-  tf-ai-iam "$@"
+terraform() {
+  echo "+ terraform $*" >&2
+  command terraform "$@"
 }
 ```
 
@@ -11277,25 +11648,6 @@ tf-yaml() {
 
   rm -f "$tmp_vars"
   return $tf_exit
-}
-```
-
-### 📂 Terraform & Kubernetes Wrappers
-
-
-#### `terraform`
-
-> Terraform: Core wrapper (preserves args)
-
-```bash
-#######################################
-# Terraform: Core wrapper (preserves args)
-# Note: Does NOT intercept --help to preserve native terraform help.
-# Run `mt-help terraform` for framework documentation.
-#######################################
-terraform() {
-  echo "+ terraform $*" >&2
-  command terraform "$@"
 }
 ```
 
@@ -12020,6 +12372,74 @@ mt-html-check() {
 }
 ```
 
+### 📂 Utilities: Local-Network Device Discovery
+
+
+#### `net-lan-devices`
+
+> Network: List the devices on the local network -- the ARP/neighbour table
+
+```bash
+#######################################
+# Network: List the devices on the local network -- the ARP/neighbour table
+# (multicast, broadcast and incomplete entries dropped) and, with --ssdp,
+# the devices that answer an SSDP/UPnP search. On WSL both lookups run
+# through the Windows host, because WSL's own neighbour table and multicast
+# only see its virtual network. Read-only; replies are untrusted, so control
+# characters are stripped.
+# Usage: net-lan-devices [--ssdp] [--timeout <seconds>]
+# Options:
+#   --ssdp               Also send one SSDP M-SEARCH and list the replies
+#   --timeout <seconds>  How long to listen for SSDP replies (default: 3)
+#   -h, --help           Show this help
+# Returns:
+#   0 on success, 1 on bad usage, a missing tool (arp.exe, powershell.exe, ip, arp) or a failed discovery
+# Outputs:
+#   "ip<TAB>mac<TAB>neighbour" rows, then with --ssdp "ip<TAB>server<TAB>st<TAB>location" rows
+# Globals:
+#   OS_FAMILY
+# Example: net-lan-devices --ssdp --timeout 5
+#######################################
+net-lan-devices() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  local use_ssdp="" timeout="$NET_SSDP_DEFAULT_TIMEOUT"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --ssdp) use_ssdp="1" ;;
+      --timeout)
+        timeout="${2:-}"
+        shift
+        ;;
+      *)
+        echo "Usage: net-lan-devices [--ssdp] [--timeout <seconds>]" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [[ ! "$timeout" =~ ^[1-9][0-9]*$ ]]; then
+    echo -e "${CB_RED}❌ --timeout must be a positive whole number of seconds.${C_RESET}" >&2
+    return 1
+  fi
+
+  local neighbours ssdp_replies=""
+  neighbours=$(__mt_lan_neighbours) || return 1
+  if [ -n "$use_ssdp" ]; then
+    ssdp_replies=$(__mt_lan_ssdp "$timeout") || return 1
+  fi
+
+  echo -e "${CB_BLUE}📡 Neighbours${C_RESET}"
+  echo "${neighbours:-ℹ️  none}"
+  if [ -n "$use_ssdp" ]; then
+    echo -e "${CB_BLUE}🔊 SSDP replies${C_RESET}"
+    echo "${ssdp_replies:-ℹ️  none}"
+  fi
+}
+```
+
 ### 📂 Utilities: Temporary HTTP File Server
 
 
@@ -12339,25 +12759,6 @@ mt-http-server() {
 }
 ```
 
-#### `mt-serve`
-
-> Utilities: Host the current directory over a temporary HTTP server
-
-```bash
-#######################################
-# Utilities: Host the current directory over a temporary HTTP server
-# (deprecated alias)
-# Deprecated: use mt-http-server instead.
-#######################################
-mt-serve() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  mt-http-server "$@"
-}
-```
-
 #### `mt-server-manager`
 
 > Utilities: Interactive menu to manage the single mt-http-server
@@ -12388,803 +12789,6 @@ mt-server-manager() {
     "Tail Logs (live)" __mt_server_manager_tail_logs \
     "Server Options (wizard)" __mt_server_manager_options \
     "Manage via mt-jobs" __mt_server_manager_jobs
-}
-```
-
-### 📂 Version Control: Bitbucket Cloud API Helpers
-
-
-#### `bb-pr`
-
-> Bitbucket: Show a pull request's metadata, diff, diffstat or comments
-
-```bash
-#######################################
-# Bitbucket: Show a pull request's metadata, diff, diffstat or comments
-# Usage: bb-pr [-r <workspace/repo>] [--diff|--diffstat|--comments] <pr-number>
-# Arguments:
-#   <pr-number>          Pull request number
-# Options:
-#   -r, --repo <w/r>     Repository (default: the current directory's Bitbucket remote)
-#   --diff               Print the full unified diff
-#   --diffstat           Print status, lines added/removed and path per file
-#   --comments           Print every comment with its file and line
-#   -h, --help           Show this help menu
-# Returns:
-#   0 on success, 1 on bad usage or missing credentials, mt-http's code on API failure
-# Outputs:
-#   Summary, diff, diffstat or comments on stdout, with terminal control
-#   characters removed
-#######################################
-bb-pr() {
-  local repo="" mode="summary" pr_number=""
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      -h | --help)
-        mt-help "${FUNCNAME[0]}"
-        return 0
-        ;;
-      -r | --repo)
-        repo="${2:-}"
-        shift
-        ;;
-      --diff) mode="diff" ;;
-      --diffstat) mode="diffstat" ;;
-      --comments) mode="comments" ;;
-      -*)
-        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
-        return 1
-        ;;
-      *) pr_number="$1" ;;
-    esac
-    shift
-  done
-
-  if [[ ! "$pr_number" =~ ^[0-9]+$ ]]; then
-    echo "Usage: bb-pr [-r <workspace/repo>] [--diff|--diffstat|--comments] <pr-number>" >&2
-    return 1
-  fi
-  repo=$(__mt_bb_resolve_repo "$repo") || return 1
-  local pr_path="repositories/${repo}/pullrequests/${pr_number}"
-
-  local data
-  case "$mode" in
-    summary)
-      data=$(__mt_bb_api "$pr_path" --raw) || return $?
-      jq -r -f "$BITBUCKET_JQ_DIR/bb_pr_summary.jq" <<< "$data" | __mt_strip_control_chars
-      ;;
-    diff)
-      data=$(__mt_bb_api "${pr_path}/diff" --raw) || return $?
-      __mt_strip_control_chars <<< "$data"
-      ;;
-    diffstat)
-      data=$(__mt_bb_collect "${pr_path}/diffstat") || return $?
-      jq -r -f "$BITBUCKET_JQ_DIR/bb_pr_diffstat.jq" <<< "$data" | __mt_strip_control_chars
-      ;;
-    comments)
-      data=$(__mt_bb_collect "${pr_path}/comments") || return $?
-      jq -r -f "$BITBUCKET_JQ_DIR/bb_pr_comments.jq" <<< "$data" | __mt_strip_control_chars
-      ;;
-  esac
-}
-```
-
-### 📂 Version Control: Bitbucket Pipelines, Environments and Variables
-
-
-#### `bb-deployments`
-
-> Bitbucket: Show deployment history -- the latest deployment of every
-
-```bash
-#######################################
-# Bitbucket: Show deployment history -- the latest deployment of every
-# environment, or the last N deployments to one environment -- with the
-# commit, branch, build number and who triggered it. The branch, build and
-# creator come from one pipeline lookup per printed row.
-# Usage: bb-deployments [-r <workspace/repo>] [-e <environment>] [-n <count>]
-# Options:
-#   -r, --repo <w/r>        Repository (default: the current directory's Bitbucket remote)
-#   -e, --env <name>        Only this environment (case-insensitive), newest first
-#   -n, --count <n>         With -e, how many deployments to list (default: 10)
-#   -h, --help              Show this help menu
-# Returns:
-#   0 on success, 1 on bad usage or an unknown environment, mt-http's code on API failure
-# Outputs:
-#   "env<TAB>state/status<TAB>started_on<TAB>commit<TAB>branch<TAB>build<TAB>triggered-by" lines
-#######################################
-bb-deployments() {
-  local repo="" env_name="" count="$BITBUCKET_PIPELINES_DEFAULT_COUNT"
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      -h | --help)
-        mt-help "${FUNCNAME[0]}"
-        return 0
-        ;;
-      -r | --repo)
-        repo="${2:-}"
-        shift
-        ;;
-      -e | --env)
-        env_name="${2:-}"
-        shift
-        ;;
-      -n | --count)
-        count="${2:-}"
-        shift
-        ;;
-      *)
-        echo "Usage: bb-deployments [-r <workspace/repo>] [-e <environment>] [-n <count>]" >&2
-        return 1
-        ;;
-    esac
-    shift
-  done
-  if [[ ! "$count" =~ ^[1-9][0-9]*$ ]]; then
-    echo -e "${CB_RED}❌ --count must be a positive number.${C_RESET}" >&2
-    return 1
-  fi
-  repo=$(__mt_bb_resolve_repo "$repo") || return 1
-
-  local environments env_uuid=""
-  environments=$(__mt_bb_collect "repositories/${repo}/environments/") || return $?
-  if [ -n "$env_name" ]; then
-    env_uuid=$(jq -r --arg n "$env_name" '[.[] | select(.name | ascii_downcase == ($n | ascii_downcase))][0].uuid // empty' <<< "$environments")
-    if [ -z "$env_uuid" ]; then
-      echo -e "${CB_RED}🚨 No environment named '${env_name}'.${C_RESET}" >&2
-      return 1
-    fi
-  fi
-
-  local deployments selected
-  deployments=$(__mt_bb_collect "repositories/${repo}/deployments/") || return $?
-  selected=$(jq -c --argjson environments "$environments" --arg env_uuid "$env_uuid" --argjson count "$count" \
-    -f "$BITBUCKET_JQ_DIR/bb_deployments.jq" <<< "$deployments") || return 1
-
-  local row pipeline_uuid pipeline
-  while IFS= read -r row; do
-    [ -z "$row" ] && continue
-    pipeline="{}"
-    pipeline_uuid=$(jq -r '.pipeline_uuid' <<< "$row")
-    if [ -n "$pipeline_uuid" ]; then
-      pipeline=$(__mt_bb_api "repositories/${repo}/pipelines/$(__mt_bb_encode_uuid "$pipeline_uuid")" --raw 2> /dev/null) || pipeline="{}"
-    fi
-    jq -r --argjson pipeline "$pipeline" -f "$BITBUCKET_JQ_DIR/bb_deployment_row.jq" <<< "$row"
-  done < <(jq -c '.[]' <<< "$selected") | __mt_strip_control_chars
-}
-```
-
-#### `bb-env`
-
-> Bitbucket: List or create deployment environments
-
-```bash
-#######################################
-# Bitbucket: List or create deployment environments
-# Usage: bb-env [-r <workspace/repo>] list | create <name> [--type Test|Staging|Production]
-# Arguments:
-#   list                 List environments
-#   create <name>        Create an environment
-# Options:
-#   -r, --repo <w/r>     Repository (default: the current directory's Bitbucket remote)
-#   --type <type>        Environment type for create: Test, Staging or Production (default: Test)
-#   -h, --help           Show this help menu
-# Returns:
-#   0 on success, 1 on bad usage or missing credentials, mt-http's code on API failure
-# Outputs:
-#   "name<TAB>type<TAB>uuid" per environment for list
-#######################################
-bb-env() {
-  local repo="" action="" env_name="" env_type="${BITBUCKET_ENV_TYPES[0]}"
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      -h | --help)
-        mt-help "${FUNCNAME[0]}"
-        return 0
-        ;;
-      -r | --repo)
-        repo="${2:-}"
-        shift
-        ;;
-      --type)
-        env_type="${2:-}"
-        shift
-        ;;
-      -*)
-        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
-        return 1
-        ;;
-      list | create)
-        if [ -z "$action" ]; then action="$1"; else env_name="$1"; fi
-        ;;
-      *) env_name="$1" ;;
-    esac
-    shift
-  done
-
-  local valid_type=false candidate
-  for candidate in "${BITBUCKET_ENV_TYPES[@]}"; do
-    [ "$candidate" = "$env_type" ] && valid_type=true
-  done
-  if [ "$valid_type" = false ]; then
-    echo -e "${CB_RED}❌ --type must be one of: ${BITBUCKET_ENV_TYPES[*]}${C_RESET}" >&2
-    return 1
-  fi
-  if [ "$action" != "list" ] && { [ "$action" != "create" ] || [ -z "$env_name" ]; }; then
-    echo "Usage: bb-env [-r <w/r>] list | create <name> [--type Test|Staging|Production]" >&2
-    return 1
-  fi
-  repo=$(__mt_bb_resolve_repo "$repo") || return 1
-
-  local data
-  if [ "$action" = "list" ]; then
-    data=$(__mt_bb_collect "repositories/${repo}/environments/") || return $?
-    jq -r '.[] | "\(.name)\t\(.environment_type.name // "-")\t\(.uuid)"' <<< "$data" | __mt_strip_control_chars
-    return 0
-  fi
-
-  local body body_file rc=0
-  body=$(jq -nc --arg name "$env_name" --arg type "$env_type" '{type: "deployment_environment", name: $name, environment_type: {type: "deployment_environment_type", name: $type}}')
-  body_file=$(__mt_bb_body_file "$body") || return 1
-  __mt_bb_api "repositories/${repo}/environments/" -H "Content-Type: application/json" -d "@${body_file}" --raw > /dev/null || rc=$?
-  rm -rf "$(dirname "$body_file")"
-  [ "$rc" -eq 0 ] && echo -e "${CB_GREEN}✅ Created ${env_type} environment '${env_name}'.${C_RESET}"
-  return "$rc"
-}
-```
-
-#### `bb-pipeline-run`
-
-> Bitbucket: Trigger a pipeline on a branch or commit -- the default pipeline
-
-```bash
-#######################################
-# Bitbucket: Trigger a pipeline on a branch or commit -- the default pipeline
-# or a named custom one -- with optional variables, and optionally wait for it
-# to finish. Starting a pipeline can deploy, so it asks for confirmation (or
-# --yes, required without a terminal). Variable values are never printed; use
-# --secured-var for secrets so they come from the environment, not the command line.
-# Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha>) [--pattern <custom-pipeline>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>]] [--yes]
-# Options:
-#   -r, --repo <w/r>         Repository (default: the current directory's Bitbucket remote)
-#   --branch <name>          Run on this branch
-#   --commit <sha>           Run on this commit (7-40 hex characters)
-#   --pattern <name>         Custom pipeline to run (default: the branch/commit's default pipeline)
-#   --var <K=V>              Pipeline variable, repeatable (value visible in shell history)
-#   --secured-var <K>        Secured variable whose value is read from the environment variable K
-#   --wait                   Poll until the pipeline completes; exit 0 only if it succeeded
-#   --timeout <seconds>      With --wait, give up after this long (default: 1800)
-#   --yes                    Skip the confirmation
-#   -h, --help               Show this help menu
-# Returns:
-#   0 on success (with --wait: the pipeline succeeded), 1 on failure, bad usage or a failed pipeline,
-#   124 if --wait timed out, mt-http's code on API failure (with --wait, after 5 failed status
-#   checks in a row; a single failed check is retried with backoff)
-# Outputs:
-#   The new pipeline's build number and UUID; with --wait, state changes on stderr and the final result
-#######################################
-bb-pipeline-run() {
-  local repo="" branch="" commit="" pattern="" wait_for="" timeout="$BITBUCKET_PIPELINE_WAIT_TIMEOUT" assume_yes=""
-  local -a var_args=() secured_keys=()
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      -h | --help)
-        mt-help "${FUNCNAME[0]}"
-        return 0
-        ;;
-      -r | --repo)
-        repo="${2:-}"
-        shift
-        ;;
-      --branch)
-        branch="${2:-}"
-        shift
-        ;;
-      --commit)
-        commit="${2:-}"
-        shift
-        ;;
-      --pattern)
-        pattern="${2:-}"
-        shift
-        ;;
-      --var)
-        var_args+=("${2:-}")
-        shift
-        ;;
-      --secured-var)
-        secured_keys+=("${2:-}")
-        shift
-        ;;
-      --wait) wait_for="1" ;;
-      --timeout)
-        timeout="${2:-}"
-        shift
-        ;;
-      --yes) assume_yes="1" ;;
-      *)
-        echo -e "${CB_RED}❌ Unknown option or argument: $1${C_RESET}" >&2
-        return 1
-        ;;
-    esac
-    shift
-  done
-
-  local usage="Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>]] [--yes]"
-  if { [ -z "$branch" ] && [ -z "$commit" ]; } || { [ -n "$branch" ] && [ -n "$commit" ]; }; then
-    echo "$usage" >&2
-    return 1
-  fi
-  [ -n "$branch" ] && [[ ! "$branch" =~ $BITBUCKET_BRANCH_REGEX ]] && {
-    echo -e "${CB_RED}❌ Invalid branch name.${C_RESET}" >&2
-    return 1
-  }
-  [ -n "$commit" ] && [[ ! "$commit" =~ $BITBUCKET_COMMIT_REGEX ]] && {
-    echo -e "${CB_RED}❌ --commit must be 7-40 hex characters.${C_RESET}" >&2
-    return 1
-  }
-  [ -n "$pattern" ] && [[ ! "$pattern" =~ $BITBUCKET_PATTERN_REGEX ]] && {
-    echo -e "${CB_RED}❌ Invalid --pattern.${C_RESET}" >&2
-    return 1
-  }
-  [[ "$timeout" =~ ^[1-9][0-9]*$ ]] || {
-    echo -e "${CB_RED}❌ --timeout must be a positive number of seconds.${C_RESET}" >&2
-    return 1
-  }
-
-  local variables="[]" item key
-  for item in "${var_args[@]}"; do
-    key="${item%%=*}"
-    if [[ "$item" != *=* ]] || [[ ! "$key" =~ $BITBUCKET_VAR_KEY_REGEX ]]; then
-      echo -e "${CB_RED}❌ --var needs KEY=VALUE with a valid KEY.${C_RESET}" >&2
-      return 1
-    fi
-    variables=$(jq -c --arg key "$key" --arg value "${item#*=}" '. + [{key: $key, value: $value, secured: false}]' <<< "$variables")
-  done
-  for key in "${secured_keys[@]}"; do
-    if [[ ! "$key" =~ $BITBUCKET_VAR_KEY_REGEX ]] || [ -z "${!key:-}" ]; then
-      echo -e "${CB_RED}❌ --secured-var ${key}: set the environment variable ${key} first.${C_RESET}" >&2
-      return 1
-    fi
-    variables=$(
-      export "${key?}"
-      jq -c --arg key "$key" '. + [{key: $key, value: $ENV[$key], secured: true}]' <<< "$variables"
-    )
-  done
-
-  if [ -z "$assume_yes" ] && [ ! -t 0 ]; then
-    echo -e "${CB_RED}🚫 Starting a pipeline can deploy; pass --yes when there is no terminal to confirm on.${C_RESET}" >&2
-    return 1
-  fi
-  repo=$(__mt_bb_resolve_repo "$repo") || return 1
-
-  local ref_label="${branch:-${commit}}"
-  if [ -z "$assume_yes" ]; then
-    local keys reply
-    keys=$(jq -r 'map(.key) | join(", ")' <<< "$variables")
-    read -r -p "Run ${pattern:-the default pipeline} on ${ref_label} in ${repo}${keys:+ with variables ${keys}}? [y/N] " reply
-    [[ "$reply" =~ ^[Yy] ]] || {
-      echo "Cancelled."
-      return 1
-    }
-  fi
-
-  local body body_file response rc=0
-  body=$(jq -c --arg branch "$branch" --arg commit "$commit" --arg pattern "$pattern" '
-    . as $variables
-    | ((if $branch != "" then {type: "pipeline_ref_target", ref_type: "branch", ref_name: $branch}
-      else {type: "pipeline_commit_target", commit: {type: "commit", hash: $commit}} end)
-     + (if $pattern != "" then {selector: {type: "custom", pattern: $pattern}} else {} end)) as $target
-    | {target: $target} + (if ($variables | length) > 0 then {variables: $variables} else {} end)' <<< "$variables")
-  body_file=$(__mt_bb_body_file "$body") || return 1
-  response=$(__mt_bb_api "repositories/${repo}/pipelines/" -H "Content-Type: application/json" -d "@${body_file}" --raw) || rc=$?
-  rm -rf "$(dirname "$body_file")"
-  [ "$rc" -ne 0 ] && return "$rc"
-
-  local uuid build
-  uuid=$(jq -r '.uuid // empty' <<< "$response")
-  build=$(jq -r '.build_number // "?"' <<< "$response")
-  if [ -z "$uuid" ]; then
-    echo -e "${CB_RED}🚨 Bitbucket did not return a pipeline.${C_RESET}" >&2
-    return 1
-  fi
-  echo -e "${CB_GREEN}✅ Triggered pipeline #${build} ${uuid}${C_RESET}"
-  [ -z "$wait_for" ] && return 0
-
-  local started="$SECONDS" state last_state="" result encoded poll_rc failures=0 delay
-  encoded=$(__mt_bb_encode_uuid "$uuid")
-  while true; do
-    poll_rc=0
-    response=$(__mt_bb_api "repositories/${repo}/pipelines/${encoded}" --raw) || poll_rc=$?
-    if [ "$poll_rc" -ne 0 ]; then
-      failures=$((failures + 1))
-      if [ "$failures" -ge "$BITBUCKET_POLL_MAX_FAILURES" ]; then
-        echo -e "${CB_RED}🚨 ${failures} status checks in a row failed; the state of pipeline #${build} is unknown.${C_RESET}" >&2
-        return "$poll_rc"
-      fi
-      echo -e "${CB_YELLOW}⚠️  Status check failed (${failures}/${BITBUCKET_POLL_MAX_FAILURES}); retrying.${C_RESET}" >&2
-      delay=$((BITBUCKET_PIPELINE_POLL_SECONDS << failures))
-      [ "$delay" -gt "$BITBUCKET_POLL_BACKOFF_MAX_SECONDS" ] && delay="$BITBUCKET_POLL_BACKOFF_MAX_SECONDS"
-    else
-      failures=0
-      delay="$BITBUCKET_PIPELINE_POLL_SECONDS"
-      state=$(jq -r '.state.name // "UNKNOWN"' <<< "$response")
-      if [ "$state" != "$last_state" ]; then
-        echo -e "⏳ #${build}: ${state}" >&2
-        last_state="$state"
-      fi
-      if [ "$state" = "COMPLETED" ]; then
-        result=$(jq -r '.state.result.name // "UNKNOWN"' <<< "$response")
-        echo "#${build} ${result}"
-        [ "$result" = "SUCCESSFUL" ]
-        return $?
-      fi
-    fi
-    if [ $((SECONDS - started)) -ge "$timeout" ]; then
-      echo -e "${CB_YELLOW}⌛ Gave up waiting after ${timeout}s; pipeline #${build} is ${last_state:-unknown}.${C_RESET}" >&2
-      return "$BITBUCKET_EXIT_WAIT_TIMEOUT"
-    fi
-    sleep "$delay"
-  done
-}
-```
-
-#### `bb-pipelines`
-
-> Bitbucket: List recent pipeline runs, show a run's steps, or print a
-
-```bash
-#######################################
-# Bitbucket: List recent pipeline runs, show a run's steps, or print a
-# step's log tail with credentials redacted
-# Usage: bb-pipelines [-r <workspace/repo>] [-n <count>] [<build#|uuid> [--log <step#|uuid>] [--tail <lines>]]
-# Arguments:
-#   <build#|uuid>        Pipeline build number or UUID (omit to list recent runs)
-# Options:
-#   -r, --repo <w/r>     Repository (default: the current directory's Bitbucket remote)
-#   -n, --count <n>      Number of runs to list (default: 10)
-#   --log <step>         Print the log of a step, by 1-based number or UUID
-#   --tail <lines>       Lines of log to keep (default: 100)
-#   -h, --help           Show this help menu
-# Returns:
-#   0 on success, 1 on bad usage or missing credentials, mt-http's code on API failure
-# Outputs:
-#   Runs as "#build<TAB>state<TAB>duration<TAB>branch<TAB>creator<TAB>created" lines,
-#   steps as "n<TAB>result<TAB>name<TAB>duration<TAB>started_on<TAB>completed_on<TAB>uuid"
-#   lines (- when not yet set); logs as redacted text
-#######################################
-bb-pipelines() {
-  local repo="" count="$BITBUCKET_PIPELINES_DEFAULT_COUNT" ref="" log_step="" tail_lines="$BITBUCKET_LOG_DEFAULT_TAIL"
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      -h | --help)
-        mt-help "${FUNCNAME[0]}"
-        return 0
-        ;;
-      -r | --repo)
-        repo="${2:-}"
-        shift
-        ;;
-      -n | --count)
-        count="${2:-}"
-        shift
-        ;;
-      --log)
-        log_step="${2:-}"
-        shift
-        ;;
-      --tail)
-        tail_lines="${2:-}"
-        shift
-        ;;
-      -*)
-        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
-        return 1
-        ;;
-      *) ref="$1" ;;
-    esac
-    shift
-  done
-  if [[ ! "$count" =~ ^[0-9]+$ ]] || [[ ! "$tail_lines" =~ ^[0-9]+$ ]]; then
-    echo -e "${CB_RED}❌ --count and --tail must be whole numbers.${C_RESET}" >&2
-    return 1
-  fi
-  if [ -n "$log_step" ] && [ -z "$ref" ]; then
-    echo "Usage: bb-pipelines [-r <w/r>] <build#|uuid> --log <step#|uuid>" >&2
-    return 1
-  fi
-  repo=$(__mt_bb_resolve_repo "$repo") || return 1
-
-  local data
-  if [ -z "$ref" ]; then
-    data=$(__mt_bb_api "repositories/${repo}/pipelines/" --raw -q "pagelen=${count}" -q "sort=-created_on") || return $?
-    jq -r -f "$BITBUCKET_JQ_DIR/bb_pipelines_list.jq" <<< "$data" | __mt_strip_control_chars
-    return 0
-  fi
-
-  local pipeline_uuid steps
-  pipeline_uuid=$(__mt_bb_resolve_pipeline "$repo" "$ref") || return $?
-  steps=$(__mt_bb_collect "repositories/${repo}/pipelines/${pipeline_uuid}/steps/") || return $?
-
-  if [ "$steps" = "[]" ]; then
-    data=$(__mt_bb_api "repositories/${repo}/pipelines/${pipeline_uuid}" --raw) || return $?
-    jq -r -f "$BITBUCKET_JQ_DIR/bb_pipeline_no_steps.jq" <<< "$data" | __mt_strip_control_chars
-    return 0
-  fi
-  if [ -z "$log_step" ]; then
-    jq -r -f "$BITBUCKET_JQ_DIR/bb_pipeline_steps.jq" <<< "$steps" | __mt_strip_control_chars
-    return 0
-  fi
-
-  local step_uuid="$log_step"
-  if [[ "$log_step" =~ ^[0-9]+$ ]]; then
-    step_uuid=$(jq -r --argjson n "$log_step" '.[$n - 1].uuid // empty' <<< "$steps")
-    if [ -z "$step_uuid" ]; then
-      echo -e "${CB_RED}🚨 Pipeline has no step number ${log_step}.${C_RESET}" >&2
-      return 1
-    fi
-  fi
-  step_uuid=$(__mt_bb_encode_uuid "$step_uuid")
-  data=$(__mt_bb_api "repositories/${repo}/pipelines/${pipeline_uuid}/steps/${step_uuid}/log" --raw) || return $?
-  tail -n "$tail_lines" <<< "$data" | sed -E -f "$BITBUCKET_REDACT_SED" | __mt_strip_control_chars
-}
-```
-
-#### `bb-var`
-
-> Bitbucket: List or add pipeline variables, repository-wide or per environment.
-
-```bash
-#######################################
-# Bitbucket: List or add pipeline variables, repository-wide or per environment.
-# Secured values are never shown, and new values are read from stdin or a
-# silent prompt -- never taken from the command line.
-# Usage: bb-var [-r <workspace/repo>] [-e <environment>] list | add [--secured] <KEY>
-# Arguments:
-#   list                 List variables
-#   add <KEY>            Add a variable; the value is read from stdin, or prompted
-# Options:
-#   -r, --repo <w/r>     Repository (default: the current directory's Bitbucket remote)
-#   -e, --env <name>     Use the variables of this deployment environment
-#   --secured            Mark the new variable as secured
-#   -h, --help           Show this help menu
-# Returns:
-#   0 on success, 1 on bad usage or missing credentials, mt-http's code on API failure
-# Outputs:
-#   "key<TAB>value<TAB>uuid" per variable for list; secured values print as (secured)
-#######################################
-bb-var() {
-  local repo="" env_name="" action="" key="" secured=false
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      -h | --help)
-        mt-help "${FUNCNAME[0]}"
-        return 0
-        ;;
-      -r | --repo)
-        repo="${2:-}"
-        shift
-        ;;
-      -e | --env)
-        env_name="${2:-}"
-        shift
-        ;;
-      --secured) secured=true ;;
-      -*)
-        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
-        return 1
-        ;;
-      list | add)
-        if [ -z "$action" ]; then action="$1"; else key="$1"; fi
-        ;;
-      *) key="$1" ;;
-    esac
-    shift
-  done
-  if [ "$action" != "list" ] && { [ "$action" != "add" ] || [ -z "$key" ]; }; then
-    echo "Usage: bb-var [-r <w/r>] [-e <env>] list | add [--secured] <KEY>" >&2
-    return 1
-  fi
-  repo=$(__mt_bb_resolve_repo "$repo") || return 1
-
-  local variables_path="repositories/${repo}/pipelines_config/variables"
-  if [ -n "$env_name" ]; then
-    local env_uuid
-    env_uuid=$(__mt_bb_environment_uuid "$repo" "$env_name") || return $?
-    variables_path="repositories/${repo}/deployments_config/environments/${env_uuid}/variables"
-  fi
-
-  local data
-  if [ "$action" = "list" ]; then
-    data=$(__mt_bb_collect "${variables_path}") || return $?
-    jq -r '.[] | "\(.key)\t\(if .secured then "(secured)" else (.value // "") end)\t\(.uuid)"' <<< "$data" | __mt_strip_control_chars
-    return 0
-  fi
-
-  local value
-  if [ -t 0 ]; then
-    read -r -s -p "Value for ${key}: " value < /dev/tty
-    echo
-  else
-    IFS= read -r value
-  fi
-
-  local body body_file rc=0
-  body=$(
-    export value
-    jq -nc --arg key "$key" --argjson secured "$secured" '{key: $key, value: $ENV.value, secured: $secured}'
-  )
-  body_file=$(__mt_bb_body_file "$body") || return 1
-  __mt_bb_api "${variables_path}" -H "Content-Type: application/json" -d "@${body_file}" --raw > /dev/null || rc=$?
-  rm -rf "$(dirname "$body_file")"
-  [ "$rc" -eq 0 ] && echo -e "${CB_GREEN}✅ Added variable ${key}${C_RESET}"
-  return "$rc"
-}
-```
-
-### 📂 Version Control: Confluence Cloud Read Helpers
-
-
-#### `conf-folder`
-
-> Confluence: List a folder's direct children (pages, folders, ...)
-
-```bash
-#######################################
-# Confluence: List a folder's direct children (pages, folders, ...)
-# Usage: conf-folder <folder-id|folder-url>
-# Arguments:
-#   <folder-id|folder-url>   Numeric folder ID or a URL containing /folder/<id>
-# Options:
-#   -h, --help               Show this help menu
-# Returns:
-#   0 on success, 1 on bad usage or missing configuration, mt-http's code on API failure
-# Outputs:
-#   One "type<TAB>id<TAB>title" line per child on stdout
-#######################################
-conf-folder() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
-  if [ -z "$1" ]; then
-    echo "Usage: conf-folder <folder-id|folder-url>" >&2
-    return 1
-  fi
-
-  local folder_id next page children="[]" pages=0
-  folder_id=$(__mt_conf_extract_id "$1") || return 1
-  __mt_conf_prepare || return 1
-  next="/wiki/api/v2/folders/${folder_id}/direct-children?limit=${CONFLUENCE_PAGE_LIMIT}"
-
-  while [ -n "$next" ] && [ "$pages" -lt "$CONFLUENCE_MAX_PAGES" ]; do
-    page=$(__mt_conf_api "$next" --raw) || return $?
-    children=$(jq -c --argjson more "$(jq -c '.results // []' <<< "$page")" '. + $more' <<< "$children")
-    next=$(jq -r '._links.next // empty' <<< "$page")
-    pages=$((pages + 1))
-  done
-  if [ -n "$next" ]; then
-    echo -e "${CB_YELLOW}⚠️  Results truncated after ${CONFLUENCE_MAX_PAGES} pages.${C_RESET}" >&2
-  fi
-  jq -r -f "$CONFLUENCE_JQ_DIR/conf_children.jq" <<< "$children" | __mt_strip_control_chars
-}
-```
-
-#### `conf-get`
-
-> Confluence: Read a page as plain text (or raw storage-format HTML)
-
-```bash
-#######################################
-# Confluence: Read a page as plain text (or raw storage-format HTML)
-# Usage: conf-get [--storage] <page-id|page-url>
-# Arguments:
-#   <page-id|page-url>   Numeric page ID or a URL containing /pages/<id>
-# Options:
-#   --storage            Print the raw storage-format body instead of text
-#   -h, --help           Show this help menu
-# Returns:
-#   0 on success, 1 on bad usage or missing configuration, mt-http's code on API failure
-# Outputs:
-#   Page title followed by the body on stdout, with terminal control
-#   characters removed
-#######################################
-conf-get() {
-  local raw_storage=false target=""
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      -h | --help)
-        mt-help "${FUNCNAME[0]}"
-        return 0
-        ;;
-      --storage) raw_storage=true ;;
-      -*)
-        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
-        return 1
-        ;;
-      *) target="$1" ;;
-    esac
-    shift
-  done
-  if [ -z "$target" ]; then
-    echo "Usage: conf-get [--storage] <page-id|page-url>" >&2
-    return 1
-  fi
-
-  local page_id page title body
-  page_id=$(__mt_conf_extract_id "$target") || return 1
-  __mt_conf_prepare || return 1
-  page=$(__mt_conf_api "/wiki/api/v2/pages/${page_id}" --raw -q "body-format=storage") || return $?
-  title=$(jq -r '.title' <<< "$page")
-  body=$(jq -r '.body.storage.value // ""' <<< "$page")
-
-  echo "# ${title}" | __mt_strip_control_chars
-  echo
-  if [ "$raw_storage" = true ]; then
-    __mt_strip_control_chars <<< "$body"
-  else
-    python3 "$CONFLUENCE_TEXT_SCRIPT" <<< "$body" | __mt_strip_control_chars
-  fi
-}
-```
-
-#### `conf-search`
-
-> Confluence: Search with a text term or a raw CQL query
-
-```bash
-#######################################
-# Confluence: Search with a text term or a raw CQL query
-# Usage: conf-search [-s <space-key>] [--cql] <text|cql>
-# Arguments:
-#   <text|cql>           Text to search for, or a CQL query with --cql
-# Options:
-#   -s, --space <key>    Restrict a text search to one space
-#   --cql                Treat the argument as a CQL query
-#   -h, --help           Show this help menu
-# Returns:
-#   0 on success, 1 on bad usage or missing configuration, mt-http's code on API failure
-# Outputs:
-#   One "type<TAB>id<TAB>title<TAB>space" line per hit on stdout
-#######################################
-conf-search() {
-  local space="" use_cql=false query=""
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      -h | --help)
-        mt-help "${FUNCNAME[0]}"
-        return 0
-        ;;
-      -s | --space)
-        space="${2:-}"
-        shift
-        ;;
-      --cql) use_cql=true ;;
-      -*)
-        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
-        return 1
-        ;;
-      *) query="$1" ;;
-    esac
-    shift
-  done
-  if [ -z "$query" ]; then
-    echo "Usage: conf-search [-s <space-key>] [--cql] <text|cql>" >&2
-    return 1
-  fi
-
-  local cql="$query" escaped
-  if [ "$use_cql" = false ]; then
-    escaped="${query//\\/\\\\}"
-    escaped="${escaped//\"/\\\"}"
-    cql="text ~ \"${escaped}\""
-    [ -n "$space" ] && cql="space = \"${space}\" AND ${cql}"
-  fi
-
-  local result
-  __mt_conf_prepare || return 1
-  result=$(__mt_conf_api "/wiki/rest/api/search" --raw -q "cql=${cql}" -q "limit=${CONFLUENCE_SEARCH_LIMIT}") || return $?
-  jq -r -f "$CONFLUENCE_JQ_DIR/conf_search.jq" <<< "$result" | __mt_strip_control_chars
 }
 ```
 
@@ -13793,11 +13397,13 @@ git-push-all() {
 # Git: Push current branch and raise a Pull Request (GitHub/GitLab/Bitbucket).
 # GitHub uses the gh CLI; Bitbucket uses the API when credentials are set
 # (reusing an already-open PR for the branch); everything else opens the browser.
-# Usage: git-raise-pr [-b target_branch] [-t pr_title] [-m pr_body]
+# Usage: git-raise-pr [-b target_branch] [-t pr_title] [-m pr_body] [-k]
 # Options:
 #   -b <branch>   Target branch to merge into (defaults to default branch)
 #   -t <title>    Pull Request title
 #   -m <message>  Pull Request body or description
+#   -k            Bitbucket only: keep the source branch after merge (default: close it).
+#                 Ignored on GitHub, where branch deletion is a repository setting
 #######################################
 git-raise-pr() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
@@ -13805,16 +13411,17 @@ git-raise-pr() {
     return 0
   fi
 
-  local target_branch="" pr_title="" pr_body=""
+  local target_branch="" pr_title="" pr_body="" pr_close_source=true
 
   local OPTIND opt
-  while getopts "b:t:m:" opt; do
+  while getopts "b:t:m:k" opt; do
     case ${opt} in
       b) target_branch="$OPTARG" ;;
       t) pr_title="$OPTARG" ;;
       m) pr_body="$OPTARG" ;;
+      k) pr_close_source=false ;;
       \?)
-        echo "Usage: git-raise-pr [-b <target_branch>] [-t <pr_title>] [-m <pr_body>]" >&2
+        echo "Usage: git-raise-pr [-b <target_branch>] [-t <pr_title>] [-m <pr_body>] [-k]" >&2
         return 1
         ;;
     esac
@@ -13866,12 +13473,13 @@ git-raise-pr() {
 # review companion to git-review-start.
 # Usage: git-review-prs [-n <pr>] [-b [<base>]] [-s]
 # Options:
-#   -n, --pr <number>    Show this pull request's diff (via gh)
+#   -n, --pr <number>    Show this pull request's diff (via gh, or bb-pr on Bitbucket Cloud remotes)
 #   -b, --base <branch>  Show HEAD's diff against this branch (merge-base diff);
 #                        defaults to the repo's default branch when omitted
 #   -s, --stat           Show a diffstat instead of the full diff
 #   -h, --help           Show this help
 # With no -n or -b, lists open pull requests.
+# Supports both GitHub (gh) and Bitbucket Cloud (bb-pr) origin remotes.
 # Returns:
 #   0 on success, 1 on usage errors or when not in a git repository
 #######################################
@@ -13912,8 +13520,17 @@ git-review-prs() {
     return 1
   fi
 
+  local is_bitbucket=0
+  [[ "$(git remote get-url origin 2> /dev/null)" == *bitbucket.org* ]] && is_bitbucket=1
+
   if [ -n "$pr_number" ]; then
-    if [ "$stat_only" -eq 1 ]; then
+    if [ "$is_bitbucket" -eq 1 ]; then
+      if [ "$stat_only" -eq 1 ]; then
+        bb-pr --diffstat "$pr_number"
+      else
+        bb-pr --diff "$pr_number"
+      fi
+    elif [ "$stat_only" -eq 1 ]; then
       gh pr diff "$pr_number" --name-only
     else
       gh pr diff "$pr_number"
@@ -13935,7 +13552,11 @@ git-review-prs() {
   fi
 
   echo -e "${CB_BLUE}🔀 Open Pull Requests${C_RESET}"
-  gh pr list
+  if [ "$is_bitbucket" -eq 1 ]; then
+    bb-pr --list
+  else
+    gh pr list
+  fi
 }
 ```
 
@@ -14534,6 +14155,78 @@ mt-repos-run() {
 }
 ```
 
+### 📂 Version Control (Git) - Pre-Publication Check
+
+
+#### `git-publish-check`
+
+> Git: Check a repository's whole history before it is made public --
+
+```bash
+#######################################
+# Git: Check a repository's whole history before it is made public --
+# remote-only refs (such as refs/pull/N/head) missing from local history,
+# secrets (gitleaks), personal email addresses in author/committer fields,
+# and AI-attribution trailers in commit messages -- and optionally make it
+# public. Fail-closed: a missing gitleaks counts as a blocking result.
+# Rewriting history is never done here; findings name the tool to use
+# (git filter-repo) and rewriting stays a manual step.
+# Usage: git-publish-check [--make-public] [--yes]
+# Options:
+#   --make-public   After clean checks, make the GitHub repository public (asks first)
+#   --yes           Skip the --make-public confirmation (required without a terminal)
+#   -h, --help      Show this help
+# Returns:
+#   0 when every check ran and found nothing (and the visibility change, if requested,
+#   succeeded), 1 on any finding, a skipped secrets check, bad usage or a gh failure
+# Outputs:
+#   One section per check; findings as tab-separated rows (secret values are never printed)
+# Globals:
+#   GIT_PUBLIC_EMAIL_REGEX, GIT_AI_ATTRIBUTION_REGEX
+# Example: git-publish-check --make-public
+#######################################
+git-publish-check() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+
+  local make_public="" assume_yes=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --make-public) make_public="1" ;;
+      --yes) assume_yes="1" ;;
+      *)
+        echo "Usage: git-publish-check [--make-public] [--yes]" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+
+  if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+    echo -e "${CB_RED}🚨 Not inside a git repository.${C_RESET}"
+    return 1
+  fi
+  local repo_root exit_code=0
+  repo_root=$(git rev-parse --show-toplevel)
+
+  __mt_publish_check_remote_refs "$repo_root" || exit_code=1
+  __mt_publish_check_secrets "$repo_root" || exit_code=1
+  __mt_publish_check_emails "$repo_root" "${GIT_PUBLIC_EMAIL_REGEX:-$MT_PUBLISH_CHECK_DEFAULT_EMAIL_REGEX}" || exit_code=1
+  __mt_publish_check_ai_attribution "$repo_root" "${GIT_AI_ATTRIBUTION_REGEX:-$MT_PUBLISH_CHECK_DEFAULT_AI_REGEX}" || exit_code=1
+
+  if [ -z "$make_public" ]; then
+    return "$exit_code"
+  fi
+  if [ "$exit_code" -ne 0 ]; then
+    echo -e "${CB_RED}🚫 Not changing visibility: resolve the findings above first.${C_RESET}"
+    return 1
+  fi
+  __mt_publish_make_public "$repo_root" "$assume_yes"
+}
+```
+
 ### 📂 Version Control (Git) - Profile Synchronization
 
 
@@ -15031,6 +14724,1146 @@ git-remote-show() {
   fi
 
   git show "$1"
+}
+```
+
+### 📂 Version Control (Git) - Retired-Branch Audit
+
+
+#### `mt-branch-audit`
+
+> Git: Audit branches with retired names (master, develop, qa, ...) across
+
+```bash
+#######################################
+# Git: Audit branches with retired names (master, develop, qa, ...) across
+# every local repo matching mt-repos' scope/provider/workspace/project
+# filters, before they are deleted. For each repo it asks the remote for the
+# live default branch ('git ls-remote --symref'), then counts the commits on
+# each matching branch that the default branch cannot reach. Never deletes or
+# changes anything (apart from the 'git fetch --prune' of origin, which
+# --no-fetch skips). Shallow clones are reported as errors. UNSAFE means the
+# branch has commits unreachable from the default branch; a squash- or
+# rebase-merged branch also shows as UNSAFE even though its changes landed, so
+# treat UNSAFE as "review before deleting", not as proof of unmerged work.
+# Usage: mt-branch-audit [-s work|personal] [-p provider] [-w workspace] [-pr project] [--pattern <regex>] [--no-fetch]
+# Options:
+#   -s, --scope <work|personal>   Only audit repos under this scope
+#   -p, --provider <name>         Only audit repos under this provider (work scope only)
+#   -w, --workspace <name>        Only audit repos under this workspace (work scope only)
+#   -pr, --project <name>         Only audit repos under this project (work scope) or this exact repo (personal scope)
+#   --pattern <regex>             Extended regex of branch names to audit (default: git.retired_branch_regex)
+#   --no-fetch                    Use the remote-tracking refs as they are; do not fetch first
+#   -h, --help                    Show this help
+# Returns:
+#   0 when every repo was audited, 1 on bad usage, a missing VCS root, an invalid
+#   regex or any ERROR row
+# Outputs:
+#   "repo<TAB>default<TAB>branch<TAB>unique commits<TAB>last commit date<TAB>SAFE|UNSAFE" per branch;
+#   "repo<TAB>default<TAB>-<TAB>0<TAB>-<TAB>CLEAN" when nothing matches;
+#   "repo<TAB>default or -<TAB>branch or -<TAB>-<TAB>-<TAB>ERROR (reason)" when a repo or branch could not
+#   be audited. Reasons: fetch failed, ls-remote failed, shallow clone, default branch not fetched,
+#   not fetched (--no-fetch and a live branch with no local remote-tracking ref)
+# Globals:
+#   VCS_ROOT, GIT_RETIRED_BRANCH_REGEX
+# Example: mt-branch-audit -s work -w platform --pattern '^(develop|qa)$'
+#######################################
+mt-branch-audit() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+
+  local usage="Usage: mt-branch-audit [-s work|personal] [-p provider] [-w workspace] [-pr project] [--pattern <regex>] [--no-fetch]"
+  local scope="" provider="" workspace="" project="" fetch_mode="fetch"
+  local branch_regex="${GIT_RETIRED_BRANCH_REGEX:-$MT_BRANCH_AUDIT_DEFAULT_REGEX}"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -s | --scope)
+        scope="${2,,}"
+        if [[ "$scope" != "work" && "$scope" != "personal" ]]; then
+          echo "mt-branch-audit: --scope must be 'work' or 'personal'" >&2
+          return 1
+        fi
+        shift 2 || shift
+        ;;
+      -p | --provider)
+        provider="${2:-}"
+        shift 2 || shift
+        ;;
+      -w | --workspace)
+        workspace="${2:-}"
+        shift 2 || shift
+        ;;
+      -pr | --project)
+        project="${2:-}"
+        shift 2 || shift
+        ;;
+      --pattern)
+        branch_regex="${2:-}"
+        shift 2 || shift
+        ;;
+      --no-fetch)
+        fetch_mode="skip"
+        shift
+        ;;
+      *)
+        echo "$usage" >&2
+        return 1
+        ;;
+    esac
+  done
+
+  local regex_status=0
+  grep -qE -- "$branch_regex" <<< "" 2> /dev/null || regex_status=$?
+  if [ -z "$branch_regex" ] || [ "$regex_status" -eq "$MT_BRANCH_AUDIT_REGEX_INVALID_STATUS" ]; then
+    echo -e "${CB_RED}❌ Invalid --pattern regex: '${branch_regex}'${C_RESET}" >&2
+    return 1
+  fi
+
+  local search_dir="${VCS_ROOT:-$HOME/vcs}"
+  if [ ! -d "$search_dir" ]; then
+    echo -e "${CB_RED}🚨 Error: VCS root directory '$search_dir' not found.${C_RESET}" >&2
+    return 1
+  fi
+
+  local repo_path matched=0 exit_code=0
+  while IFS= read -r repo_path; do
+    [ -z "$repo_path" ] && continue
+    __mt_vcs_matches_filter "$repo_path" "$scope" "$provider" "$workspace" "$project" || continue
+    ((++matched))
+    __mt_branch_audit_repo "$repo_path" "${repo_path#"$search_dir"/}" "$branch_regex" "$fetch_mode" || exit_code=1
+  done < <(__mt_vcs_find_repos "$search_dir")
+
+  if [ "$matched" -eq 0 ]; then
+    echo -e "${CB_YELLOW}⚠️  No repositories matched the given filters.${C_RESET}"
+  fi
+  return "$exit_code"
+}
+```
+
+### 📂 Version Control: Bitbucket Cloud API Helpers
+
+
+#### `bb-pr`
+
+> Bitbucket: List a repository's pull requests, show one pull request's
+
+```bash
+#######################################
+# Bitbucket: List a repository's pull requests, show one pull request's
+# metadata, diff, diffstat, comments or checks, edit its title/description, or merge it
+# Usage: bb-pr [-r <workspace/repo>] (--list [--state OPEN|MERGED|DECLINED|SUPERSEDED] | [--diff|--diffstat|--comments|--checks] <pr-number>)
+# Usage: bb-pr [-r <workspace/repo>] <pr-number> [--set-title <text>] [--set-description <@file|->]
+# Usage: bb-pr [-r <workspace/repo>] --merge <pr-number> [--strategy merge_commit|squash|fast_forward] [--keep-branch] [--yes]
+# Arguments:
+#   <pr-number>          Pull request number (not accepted with --list)
+# Options:
+#   -r, --repo <w/r>     Repository (default: the current directory's Bitbucket remote)
+#   --list               List pull requests, one per line
+#   --state <state>      With --list: OPEN (default), MERGED, DECLINED or SUPERSEDED (case-insensitive)
+#   --diff               Print the full unified diff
+#   --diffstat           Print status, lines added/removed and path per file
+#   --comments           Print every comment with its file and line
+#   --checks             Print build statuses and Code Insights reports, with the annotations
+#                        of failed reports (at most 50 each, most severe first); only one of
+#                        --diff, --diffstat, --comments and --checks is accepted
+#   --set-title <text>   Set the title of an open pull request (max 250 characters)
+#   --set-description <@file|->
+#                        Set the description from a file (@path) or stdin (-); literal text is
+#                        rejected and an empty description is refused
+#   --merge              Merge an open pull request whose build statuses are all successful
+#   --strategy <s>       With --merge: merge_commit, squash or fast_forward (default: the repository's)
+#   --keep-branch        With --merge: keep the source branch (default: delete it)
+#   --yes                With --merge: skip the confirmation (required without a terminal)
+#   -h, --help           Show this help menu
+# Returns:
+#   0 on success, 1 on bad usage, missing credentials or a refusal (PR not open, build statuses
+#   not all successful, no confirmation), mt-http's code on API failure. --checks returns 0
+#   whenever everything was read, whatever the check states (--merge is the gate)
+# Outputs:
+#   Summary, diff, diffstat, comments, checks or list on stdout, with terminal control
+#   characters removed. --list prints: #<id> <title> <source -> destination>
+#   <author> <updated date>, tab-separated; an empty result is reported on stderr.
+#   --checks prints "status<TAB>state<TAB>name<TAB>description<TAB>url" rows, then
+#   "report<TAB>result<TAB>title<TAB>type<TAB>link" rows, each failed report followed by
+#   "  severity<TAB>path:line<TAB>summary" rows and "  … +<n> more" past the cap; URLs
+#   lose any user:password@. With no checks at all, a note goes to stderr.
+#   --set-* and --merge print a one-line result.
+#######################################
+bb-pr() {
+  local repo="" mode="summary" read_modes=0 pr_number="" list_mode=0 state=""
+  local merge_mode=0 strategy="" keep_branch="" assume_yes="" set_title="" set_description=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --repo)
+        repo="${2:-}"
+        shift
+        ;;
+      --diff | --diffstat | --comments | --checks)
+        mode="${1#--}"
+        read_modes=$((read_modes + 1))
+        ;;
+      --list) list_mode=1 ;;
+      --merge) merge_mode=1 ;;
+      --keep-branch) keep_branch="1" ;;
+      --yes) assume_yes="1" ;;
+      --state | --strategy | --set-title | --set-description)
+        if [ -z "${2:-}" ]; then
+          echo "$BITBUCKET_PR_USAGE" >&2
+          return 1
+        fi
+        case "$1" in
+          --state) state="$2" ;;
+          --strategy) strategy="$2" ;;
+          --set-title) set_title="$2" ;;
+          --set-description) set_description="$2" ;;
+        esac
+        shift
+        ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *) pr_number="$1" ;;
+    esac
+    shift
+  done
+
+  if [ "$read_modes" -gt 1 ]; then
+    echo "$BITBUCKET_PR_USAGE" >&2
+    return 1
+  fi
+  local edit_mode=0 read_mode_given=0
+  { [ -n "$set_title" ] || [ -n "$set_description" ]; } && edit_mode=1
+  [ "$mode" != "summary" ] && read_mode_given=1
+  if [ "$list_mode" -eq 1 ]; then
+    if [ -n "$pr_number" ] || [ "$read_mode_given" -eq 1 ] || [ "$merge_mode" -eq 1 ] || [ "$edit_mode" -eq 1 ]; then
+      echo "$BITBUCKET_PR_USAGE" >&2
+      return 1
+    fi
+    __mt_bb_list_prs "$repo" "$state"
+    return $?
+  fi
+  if [ -n "$state" ] || [[ ! "$pr_number" =~ ^[0-9]+$ ]]; then
+    echo "$BITBUCKET_PR_USAGE" >&2
+    return 1
+  fi
+  if [ "$merge_mode" -eq 1 ] && { [ "$edit_mode" -eq 1 ] || [ "$read_mode_given" -eq 1 ]; }; then
+    echo "$BITBUCKET_PR_USAGE" >&2
+    return 1
+  fi
+  if [ "$edit_mode" -eq 1 ] && [ "$read_mode_given" -eq 1 ]; then
+    echo "$BITBUCKET_PR_USAGE" >&2
+    return 1
+  fi
+  if [ "$merge_mode" -eq 0 ] && { [ -n "$strategy" ] || [ -n "$keep_branch" ] || [ -n "$assume_yes" ]; }; then
+    echo "$BITBUCKET_PR_USAGE" >&2
+    return 1
+  fi
+  if [ -n "$strategy" ]; then
+    local valid=false candidate
+    for candidate in "${BITBUCKET_MERGE_STRATEGIES[@]}"; do
+      [ "$candidate" = "$strategy" ] && valid=true
+    done
+    if [ "$valid" = false ]; then
+      echo -e "${CB_RED}❌ Invalid strategy '$strategy'. Allowed: ${BITBUCKET_MERGE_STRATEGIES[*]}${C_RESET}" >&2
+      return 1
+    fi
+  fi
+  if [ "$merge_mode" -eq 1 ]; then
+    __mt_bb_merge_pr "$repo" "$pr_number" "$strategy" "$keep_branch" "$assume_yes"
+    return $?
+  fi
+  if [ "$edit_mode" -eq 1 ]; then
+    __mt_bb_edit_pr "$repo" "$pr_number" "$set_title" "$set_description"
+    return $?
+  fi
+
+  repo=$(__mt_bb_resolve_repo "$repo") || return 1
+  local pr_path="repositories/${repo}/pullrequests/${pr_number}"
+
+  local data
+  case "$mode" in
+    summary)
+      data=$(__mt_bb_api "$pr_path" --raw) || return $?
+      jq -r -f "$BITBUCKET_JQ_DIR/bb_pr_summary.jq" <<< "$data" | __mt_strip_control_chars
+      ;;
+    diff)
+      data=$(__mt_bb_api "${pr_path}/diff" --raw) || return $?
+      __mt_strip_control_chars <<< "$data"
+      ;;
+    diffstat)
+      data=$(__mt_bb_collect "${pr_path}/diffstat") || return $?
+      jq -r -f "$BITBUCKET_JQ_DIR/bb_pr_diffstat.jq" <<< "$data" | __mt_strip_control_chars
+      ;;
+    comments)
+      data=$(__mt_bb_collect "${pr_path}/comments") || return $?
+      jq -r -f "$BITBUCKET_JQ_DIR/bb_pr_comments.jq" <<< "$data" | __mt_strip_control_chars
+      ;;
+    checks)
+      __mt_bb_pr_checks "$repo" "$pr_number"
+      ;;
+  esac
+}
+```
+
+### 📂 Version Control: Bitbucket Pipelines, Environments and Variables
+
+
+#### `bb-deployments`
+
+> Bitbucket: Show deployment history -- the latest deployment of every
+
+```bash
+#######################################
+# Bitbucket: Show deployment history -- the latest deployment of every
+# environment, or the last N deployments to one environment -- with the
+# commit, branch, build number and who triggered it. The branch, build and
+# creator come from one pipeline lookup per printed row.
+# Usage: bb-deployments [-r <workspace/repo>] [-e <environment>] [-n <count>]
+# Options:
+#   -r, --repo <w/r>        Repository (default: the current directory's Bitbucket remote)
+#   -e, --env <name>        Only this environment (case-insensitive), newest first
+#   -n, --count <n>         With -e, how many deployments to list (default: 10)
+#   -h, --help              Show this help menu
+# Returns:
+#   0 on success, 1 on bad usage or an unknown environment, mt-http's code on API failure
+# Outputs:
+#   "env<TAB>state/status<TAB>started_on<TAB>commit<TAB>branch<TAB>build<TAB>triggered-by" lines
+#######################################
+bb-deployments() {
+  local repo="" env_name="" count="$BITBUCKET_PIPELINES_DEFAULT_COUNT"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --repo)
+        repo="${2:-}"
+        shift
+        ;;
+      -e | --env)
+        env_name="${2:-}"
+        shift
+        ;;
+      -n | --count)
+        count="${2:-}"
+        shift
+        ;;
+      *)
+        echo "Usage: bb-deployments [-r <workspace/repo>] [-e <environment>] [-n <count>]" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [[ ! "$count" =~ ^[1-9][0-9]*$ ]]; then
+    echo -e "${CB_RED}❌ --count must be a positive number.${C_RESET}" >&2
+    return 1
+  fi
+  repo=$(__mt_bb_resolve_repo "$repo") || return 1
+
+  local environments env_uuid=""
+  environments=$(__mt_bb_collect "repositories/${repo}/environments/") || return $?
+  if [ -n "$env_name" ]; then
+    env_uuid=$(jq -r --arg n "$env_name" '[.[] | select(.name | ascii_downcase == ($n | ascii_downcase))][0].uuid // empty' <<< "$environments")
+    if [ -z "$env_uuid" ]; then
+      echo -e "${CB_RED}🚨 No environment named '${env_name}'.${C_RESET}" >&2
+      return 1
+    fi
+  fi
+
+  local deployments selected
+  deployments=$(__mt_bb_collect "repositories/${repo}/deployments/") || return $?
+  selected=$(jq -c --argjson environments "$environments" --arg env_uuid "$env_uuid" --argjson count "$count" \
+    -f "$BITBUCKET_JQ_DIR/bb_deployments.jq" <<< "$deployments") || return 1
+
+  local row pipeline_uuid pipeline
+  while IFS= read -r row; do
+    [ -z "$row" ] && continue
+    pipeline="{}"
+    pipeline_uuid=$(jq -r '.pipeline_uuid' <<< "$row")
+    if [ -n "$pipeline_uuid" ]; then
+      pipeline=$(__mt_bb_api "repositories/${repo}/pipelines/$(__mt_bb_encode_uuid "$pipeline_uuid")" --raw 2> /dev/null) || pipeline="{}"
+    fi
+    jq -r --argjson pipeline "$pipeline" -f "$BITBUCKET_JQ_DIR/bb_deployment_row.jq" <<< "$row"
+  done < <(jq -c '.[]' <<< "$selected") | __mt_strip_control_chars
+}
+```
+
+#### `bb-env`
+
+> Bitbucket: List or create deployment environments
+
+```bash
+#######################################
+# Bitbucket: List or create deployment environments
+# Usage: bb-env [-r <workspace/repo>] list | create <name> [--type Test|Staging|Production]
+# Arguments:
+#   list                 List environments
+#   create <name>        Create an environment
+# Options:
+#   -r, --repo <w/r>     Repository (default: the current directory's Bitbucket remote)
+#   --type <type>        Environment type for create: Test, Staging or Production (default: Test)
+#   -h, --help           Show this help menu
+# Returns:
+#   0 on success, 1 on bad usage or missing credentials, mt-http's code on API failure
+# Outputs:
+#   "name<TAB>type<TAB>uuid" per environment for list
+#######################################
+bb-env() {
+  local repo="" action="" env_name="" env_type="${BITBUCKET_ENV_TYPES[0]}"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --repo)
+        repo="${2:-}"
+        shift
+        ;;
+      --type)
+        env_type="${2:-}"
+        shift
+        ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      list | create)
+        if [ -z "$action" ]; then action="$1"; else env_name="$1"; fi
+        ;;
+      *) env_name="$1" ;;
+    esac
+    shift
+  done
+
+  local valid_type=false candidate
+  for candidate in "${BITBUCKET_ENV_TYPES[@]}"; do
+    [ "$candidate" = "$env_type" ] && valid_type=true
+  done
+  if [ "$valid_type" = false ]; then
+    echo -e "${CB_RED}❌ --type must be one of: ${BITBUCKET_ENV_TYPES[*]}${C_RESET}" >&2
+    return 1
+  fi
+  if [ "$action" != "list" ] && { [ "$action" != "create" ] || [ -z "$env_name" ]; }; then
+    echo "Usage: bb-env [-r <w/r>] list | create <name> [--type Test|Staging|Production]" >&2
+    return 1
+  fi
+  repo=$(__mt_bb_resolve_repo "$repo") || return 1
+
+  local data
+  if [ "$action" = "list" ]; then
+    data=$(__mt_bb_collect "repositories/${repo}/environments/") || return $?
+    jq -r '.[] | "\(.name)\t\(.environment_type.name // "-")\t\(.uuid)"' <<< "$data" | __mt_strip_control_chars
+    return 0
+  fi
+
+  local body body_file rc=0
+  body=$(jq -nc --arg name "$env_name" --arg type "$env_type" '{type: "deployment_environment", name: $name, environment_type: {type: "deployment_environment_type", name: $type}}')
+  body_file=$(__mt_bb_body_file "$body") || return 1
+  __mt_bb_api "repositories/${repo}/environments/" -H "Content-Type: application/json" -d "@${body_file}" --raw > /dev/null || rc=$?
+  rm -rf "$(dirname "$body_file")"
+  [ "$rc" -eq 0 ] && echo -e "${CB_GREEN}✅ Created ${env_type} environment '${env_name}'.${C_RESET}"
+  return "$rc"
+}
+```
+
+#### `bb-pipeline-run`
+
+> Bitbucket: Trigger a pipeline on a branch or commit -- the default pipeline
+
+```bash
+#######################################
+# Bitbucket: Trigger a pipeline on a branch or commit -- the default pipeline
+# or a named custom one -- with optional variables, and optionally wait for it
+# to finish. Starting a pipeline can deploy, so it asks for confirmation (or
+# --yes, required without a terminal). Variable values are never printed; use
+# --secured-var for secrets so they come from the environment, not the command line.
+# Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha>) [--pattern <custom-pipeline>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>]] [--yes]
+# Options:
+#   -r, --repo <w/r>         Repository (default: the current directory's Bitbucket remote)
+#   --branch <name>          Run on this branch
+#   --commit <sha>           Run on this commit (7-40 hex characters)
+#   --pattern <name>         Custom pipeline to run (default: the branch/commit's default pipeline)
+#   --var <K=V>              Pipeline variable, repeatable (value visible in shell history)
+#   --secured-var <K>        Secured variable whose value is read from the environment variable K
+#   --wait                   Poll until the pipeline completes; exit 0 only if it succeeded
+#   --timeout <seconds>      With --wait, give up after this long (default: 1800)
+#   --yes                    Skip the confirmation
+#   -h, --help               Show this help menu
+# Returns:
+#   0 on success (with --wait: the pipeline succeeded), 1 on failure, bad usage or a failed pipeline,
+#   124 if --wait timed out, mt-http's code on API failure (with --wait, after 5 failed status
+#   checks in a row; a single failed check is retried with backoff)
+# Outputs:
+#   The new pipeline's build number and UUID; with --wait, state changes on stderr and the final result
+#######################################
+bb-pipeline-run() {
+  local repo="" branch="" commit="" pattern="" wait_for="" timeout="$BITBUCKET_PIPELINE_WAIT_TIMEOUT" assume_yes=""
+  local -a var_args=() secured_keys=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --repo)
+        repo="${2:-}"
+        shift
+        ;;
+      --branch)
+        branch="${2:-}"
+        shift
+        ;;
+      --commit)
+        commit="${2:-}"
+        shift
+        ;;
+      --pattern)
+        pattern="${2:-}"
+        shift
+        ;;
+      --var)
+        var_args+=("${2:-}")
+        shift
+        ;;
+      --secured-var)
+        secured_keys+=("${2:-}")
+        shift
+        ;;
+      --wait) wait_for="1" ;;
+      --timeout)
+        timeout="${2:-}"
+        shift
+        ;;
+      --yes) assume_yes="1" ;;
+      *)
+        echo -e "${CB_RED}❌ Unknown option or argument: $1${C_RESET}" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+
+  local usage="Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>]] [--yes]"
+  if { [ -z "$branch" ] && [ -z "$commit" ]; } || { [ -n "$branch" ] && [ -n "$commit" ]; }; then
+    echo "$usage" >&2
+    return 1
+  fi
+  [ -n "$branch" ] && [[ ! "$branch" =~ $BITBUCKET_BRANCH_REGEX ]] && {
+    echo -e "${CB_RED}❌ Invalid branch name.${C_RESET}" >&2
+    return 1
+  }
+  [ -n "$commit" ] && [[ ! "$commit" =~ $BITBUCKET_COMMIT_REGEX ]] && {
+    echo -e "${CB_RED}❌ --commit must be 7-40 hex characters.${C_RESET}" >&2
+    return 1
+  }
+  [ -n "$pattern" ] && [[ ! "$pattern" =~ $BITBUCKET_PATTERN_REGEX ]] && {
+    echo -e "${CB_RED}❌ Invalid --pattern.${C_RESET}" >&2
+    return 1
+  }
+  [[ "$timeout" =~ ^[1-9][0-9]*$ ]] || {
+    echo -e "${CB_RED}❌ --timeout must be a positive number of seconds.${C_RESET}" >&2
+    return 1
+  }
+
+  local variables="[]" item key
+  for item in "${var_args[@]}"; do
+    key="${item%%=*}"
+    if [[ "$item" != *=* ]] || [[ ! "$key" =~ $BITBUCKET_VAR_KEY_REGEX ]]; then
+      echo -e "${CB_RED}❌ --var needs KEY=VALUE with a valid KEY.${C_RESET}" >&2
+      return 1
+    fi
+    variables=$(jq -c --arg key "$key" --arg value "${item#*=}" '. + [{key: $key, value: $value, secured: false}]' <<< "$variables")
+  done
+  for key in "${secured_keys[@]}"; do
+    if [[ ! "$key" =~ $BITBUCKET_VAR_KEY_REGEX ]] || [ -z "${!key:-}" ]; then
+      echo -e "${CB_RED}❌ --secured-var ${key}: set the environment variable ${key} first.${C_RESET}" >&2
+      return 1
+    fi
+    variables=$(
+      export "${key?}"
+      jq -c --arg key "$key" '. + [{key: $key, value: $ENV[$key], secured: true}]' <<< "$variables"
+    )
+  done
+
+  if [ -z "$assume_yes" ] && [ ! -t 0 ]; then
+    echo -e "${CB_RED}🚫 Starting a pipeline can deploy; pass --yes when there is no terminal to confirm on.${C_RESET}" >&2
+    return 1
+  fi
+  repo=$(__mt_bb_resolve_repo "$repo") || return 1
+
+  local ref_label="${branch:-${commit}}"
+  if [ -z "$assume_yes" ]; then
+    local keys reply
+    keys=$(jq -r 'map(.key) | join(", ")' <<< "$variables")
+    read -r -p "Run ${pattern:-the default pipeline} on ${ref_label} in ${repo}${keys:+ with variables ${keys}}? [y/N] " reply
+    [[ "$reply" =~ ^[Yy] ]] || {
+      echo "Cancelled."
+      return 1
+    }
+  fi
+
+  local body body_file response rc=0
+  body=$(jq -c --arg branch "$branch" --arg commit "$commit" --arg pattern "$pattern" '
+    . as $variables
+    | ((if $branch != "" then {type: "pipeline_ref_target", ref_type: "branch", ref_name: $branch}
+      else {type: "pipeline_commit_target", commit: {type: "commit", hash: $commit}} end)
+     + (if $pattern != "" then {selector: {type: "custom", pattern: $pattern}} else {} end)) as $target
+    | {target: $target} + (if ($variables | length) > 0 then {variables: $variables} else {} end)' <<< "$variables")
+  body_file=$(__mt_bb_body_file "$body") || return 1
+  response=$(__mt_bb_api "repositories/${repo}/pipelines/" -H "Content-Type: application/json" -d "@${body_file}" --raw) || rc=$?
+  rm -rf "$(dirname "$body_file")"
+  [ "$rc" -ne 0 ] && return "$rc"
+
+  local uuid build
+  uuid=$(jq -r '.uuid // empty' <<< "$response")
+  build=$(jq -r '.build_number // "?"' <<< "$response")
+  if [ -z "$uuid" ]; then
+    echo -e "${CB_RED}🚨 Bitbucket did not return a pipeline.${C_RESET}" >&2
+    return 1
+  fi
+  echo -e "${CB_GREEN}✅ Triggered pipeline #${build} ${uuid}${C_RESET}"
+  [ -z "$wait_for" ] && return 0
+
+  __mt_bb_wait_pipeline "$repo" "$(__mt_bb_encode_uuid "$uuid")" "$build" "$timeout"
+  return $?
+}
+```
+
+#### `bb-pipelines`
+
+> Bitbucket: List recent pipeline runs, show a run's steps, or print a
+
+```bash
+#######################################
+# Bitbucket: List recent pipeline runs, show a run's steps, or print a
+# step's log tail with credentials redacted
+# Usage: bb-pipelines [-r <workspace/repo>] [-n <count>] [--selector <pattern>] [<build#|uuid> [--log <step#|uuid>] [--tail <lines>]]
+# Usage: bb-pipelines [-r <w/r>] [-n <count>] [--selector <pattern>] --by-selector
+# Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>]
+# Arguments:
+#   <build#|uuid>        Pipeline build number or UUID (omit to list recent runs)
+# Options:
+#   -r, --repo <w/r>     Repository (default: the current directory's Bitbucket remote)
+#   -n, --count <n>      Number of runs to list (default: 10), or with --by-selector,
+#                        the newest runs to scan (default: 300, at most 2000)
+#   --selector <pattern> List only runs whose selector pattern matches exactly (filtered
+#                        by Bitbucket); not with <build#|uuid>
+#   --by-selector        Print the latest run of each selector, stalest first; not with
+#                        <build#|uuid>, --log or --wait
+#   --log <step>         Print the log of a step, by 1-based number or UUID
+#   --tail <lines>       Lines of log to keep (default: 100)
+#   --wait               Wait for the run to finish, then print its step table
+#   --commit <sha>       With --wait: wait for the run triggered by this commit (7-40 hex
+#                        characters), which may not exist yet; replaces <build#|uuid>
+#   --timeout <seconds>  With --wait, give up after this long (default: 1800)
+#   -h, --help           Show this help menu
+# Returns:
+#   0 on success (with --wait: the pipeline succeeded), 1 on bad usage, a failed/stopped/errored
+#   pipeline or missing credentials, 124 if --wait timed out, mt-http's code on API failure
+#   (with --wait, after 5 failed polls in a row)
+# Outputs:
+#   Runs as "#build<TAB>state<TAB>duration<TAB>branch<TAB>creator<TAB>created<TAB>selector"
+#   lines; a selector is "<type>:<pattern>", "default" or "-", plus " (imported: <name>)"
+#   for a pipeline imported from another repository. A run's steps follow a
+#   "#build trigger ref commit selector" header line, as
+#   "n<TAB>result<TAB>name<TAB>duration<TAB>started_on<TAB>completed_on<TAB>uuid<TAB>error"
+#   lines (- when not yet set); logs as redacted text; --by-selector as
+#   "selector<TAB>#build<TAB>state<TAB>created" lines, with a warning on stderr when
+#   older runs exist beyond the scan; with --wait, state changes on stderr, then
+#   "#build RESULT" and the step table on stdout
+# Example: bb-pipelines --commit "$(git rev-parse HEAD)" --wait --timeout 900
+# Example: bb-pipelines --by-selector -n 1000
+#######################################
+bb-pipelines() {
+  local repo="" count="$BITBUCKET_PIPELINES_DEFAULT_COUNT" count_set="" ref="" log_step="" tail_lines="$BITBUCKET_LOG_DEFAULT_TAIL"
+  local wait_for="" commit="" timeout="$BITBUCKET_PIPELINE_WAIT_TIMEOUT" timeout_set="" selector="" by_selector=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --repo)
+        repo="${2:-}"
+        shift
+        ;;
+      -n | --count)
+        count="${2:-}"
+        count_set="1"
+        shift
+        ;;
+      --selector)
+        selector="${2:-}"
+        shift
+        ;;
+      --by-selector) by_selector="1" ;;
+      --log)
+        log_step="${2:-}"
+        shift
+        ;;
+      --tail)
+        tail_lines="${2:-}"
+        shift
+        ;;
+      --wait) wait_for="1" ;;
+      --commit)
+        commit="${2:-}"
+        shift
+        ;;
+      --timeout)
+        timeout="${2:-}"
+        timeout_set="1"
+        shift
+        ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *) ref="$1" ;;
+    esac
+    shift
+  done
+  if [[ ! "$count" =~ ^[0-9]+$ ]] || [[ ! "$tail_lines" =~ ^[0-9]+$ ]]; then
+    echo -e "${CB_RED}❌ --count and --tail must be whole numbers.${C_RESET}" >&2
+    return 1
+  fi
+  if [ -n "$log_step" ] && [ -z "$ref" ]; then
+    echo "Usage: bb-pipelines [-r <w/r>] <build#|uuid> --log <step#|uuid>" >&2
+    return 1
+  fi
+  if [ -z "$wait_for" ] && { [ -n "$commit" ] || [ -n "$timeout_set" ]; }; then
+    echo "Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>]" >&2
+    return 1
+  fi
+  if [ -n "$wait_for" ]; then
+    if { [ -z "$ref" ] && [ -z "$commit" ]; } || { [ -n "$ref" ] && [ -n "$commit" ]; } || [ -n "$log_step" ]; then
+      echo "Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>]" >&2
+      return 1
+    fi
+    if [ -n "$commit" ] && [[ ! "$commit" =~ $BITBUCKET_COMMIT_REGEX ]]; then
+      echo -e "${CB_RED}❌ --commit must be 7-40 hex characters.${C_RESET}" >&2
+      return 1
+    fi
+    if [[ ! "$timeout" =~ ^[1-9][0-9]*$ ]]; then
+      echo -e "${CB_RED}❌ --timeout must be a positive number of seconds.${C_RESET}" >&2
+      return 1
+    fi
+  fi
+  if { [ -n "$selector" ] || [ -n "$by_selector" ]; } && { [ -n "$ref" ] || [ -n "$log_step" ] || [ -n "$wait_for" ]; }; then
+    echo "Usage: bb-pipelines [-r <w/r>] [-n <count>] [--selector <pattern>] [--by-selector] (not with <build#|uuid>, --log or --wait)" >&2
+    return 1
+  fi
+  if [ -n "$selector" ] && [[ ! "$selector" =~ $BITBUCKET_PATTERN_REGEX ]]; then
+    echo -e "${CB_RED}❌ Invalid --selector '${selector}'.${C_RESET}" >&2
+    return 1
+  fi
+  if [ -n "$by_selector" ]; then
+    [ -z "$count_set" ] && count="$BITBUCKET_SELECTOR_SCAN_DEFAULT"
+    if [ "$count" -lt 1 ] || [ "$count" -gt "$BITBUCKET_SELECTOR_SCAN_MAX" ]; then
+      echo -e "${CB_RED}❌ With --by-selector, -n must be 1-${BITBUCKET_SELECTOR_SCAN_MAX}.${C_RESET}" >&2
+      return 1
+    fi
+  fi
+  repo=$(__mt_bb_resolve_repo "$repo") || return 1
+  if [ -n "$wait_for" ]; then
+    __mt_bb_wait_existing_pipeline "$repo" "$ref" "$commit" "$timeout"
+    return $?
+  fi
+
+  local data
+  if [ -n "$by_selector" ]; then
+    data=$(__mt_bb_scan_pipelines "$repo" "$count" "$selector") || return $?
+    jq -r -L "$BITBUCKET_JQ_DIR" -f "$BITBUCKET_JQ_DIR/bb_pipelines_by_selector.jq" <<< "$data" | __mt_strip_control_chars
+    return 0
+  fi
+  if [ -z "$ref" ]; then
+    local -a filter=()
+    [ -n "$selector" ] && filter=(-q "target.selector.pattern=${selector}")
+    data=$(__mt_bb_api "repositories/${repo}/pipelines/" --raw -q "pagelen=${count}" -q "sort=-created_on" "${filter[@]}") || return $?
+    jq -r -L "$BITBUCKET_JQ_DIR" -f "$BITBUCKET_JQ_DIR/bb_pipelines_list.jq" <<< "$data" | __mt_strip_control_chars
+    return 0
+  fi
+
+  local pipeline pipeline_uuid steps
+  pipeline=$(__mt_bb_get_pipeline "$repo" "$ref") || return $?
+  pipeline_uuid=$(__mt_bb_encode_uuid "$(jq -r '.uuid' <<< "$pipeline")")
+  steps=$(__mt_bb_collect "repositories/${repo}/pipelines/${pipeline_uuid}/steps/") || return $?
+
+  [ -z "$log_step" ] && jq -r -L "$BITBUCKET_JQ_DIR" -f "$BITBUCKET_JQ_DIR/bb_pipeline_header.jq" <<< "$pipeline" | __mt_strip_control_chars
+  if [ "$steps" = "[]" ]; then
+    jq -r -f "$BITBUCKET_JQ_DIR/bb_pipeline_no_steps.jq" <<< "$pipeline" | __mt_strip_control_chars
+    return 0
+  fi
+  if [ -z "$log_step" ]; then
+    jq -r -f "$BITBUCKET_JQ_DIR/bb_pipeline_steps.jq" <<< "$steps" | __mt_strip_control_chars
+    return 0
+  fi
+
+  local step_uuid="$log_step"
+  if [[ "$log_step" =~ ^[0-9]+$ ]]; then
+    step_uuid=$(jq -r --argjson n "$log_step" '.[$n - 1].uuid // empty' <<< "$steps")
+    if [ -z "$step_uuid" ]; then
+      echo -e "${CB_RED}🚨 Pipeline has no step number ${log_step}.${C_RESET}" >&2
+      return 1
+    fi
+  fi
+  step_uuid=$(__mt_bb_encode_uuid "$step_uuid")
+  data=$(__mt_bb_api "repositories/${repo}/pipelines/${pipeline_uuid}/steps/${step_uuid}/log" --raw) || return $?
+  tail -n "$tail_lines" <<< "$data" | sed -E -f "$BITBUCKET_REDACT_SED" | __mt_strip_control_chars
+}
+```
+
+#### `bb-var`
+
+> Bitbucket: List or add pipeline variables, repository-wide or per environment.
+
+```bash
+#######################################
+# Bitbucket: List or add pipeline variables, repository-wide or per environment.
+# Secured values are never shown, and new values are read from stdin or a
+# silent prompt -- never taken from the command line.
+# Usage: bb-var [-r <workspace/repo>] [-e <environment>] list | add [--secured] <KEY>
+# Arguments:
+#   list                 List variables
+#   add <KEY>            Add a variable; the value is read from stdin, or prompted
+# Options:
+#   -r, --repo <w/r>     Repository (default: the current directory's Bitbucket remote)
+#   -e, --env <name>     Use the variables of this deployment environment
+#   --secured            Mark the new variable as secured
+#   -h, --help           Show this help menu
+# Returns:
+#   0 on success, 1 on bad usage or missing credentials, mt-http's code on API failure
+# Outputs:
+#   "key<TAB>value<TAB>uuid" per variable for list; secured values print as (secured)
+#######################################
+bb-var() {
+  local repo="" env_name="" action="" key="" secured=false
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --repo)
+        repo="${2:-}"
+        shift
+        ;;
+      -e | --env)
+        env_name="${2:-}"
+        shift
+        ;;
+      --secured) secured=true ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      list | add)
+        if [ -z "$action" ]; then action="$1"; else key="$1"; fi
+        ;;
+      *) key="$1" ;;
+    esac
+    shift
+  done
+  if [ "$action" != "list" ] && { [ "$action" != "add" ] || [ -z "$key" ]; }; then
+    echo "Usage: bb-var [-r <w/r>] [-e <env>] list | add [--secured] <KEY>" >&2
+    return 1
+  fi
+  repo=$(__mt_bb_resolve_repo "$repo") || return 1
+
+  local variables_path="repositories/${repo}/pipelines_config/variables"
+  if [ -n "$env_name" ]; then
+    local env_uuid
+    env_uuid=$(__mt_bb_environment_uuid "$repo" "$env_name") || return $?
+    variables_path="repositories/${repo}/deployments_config/environments/${env_uuid}/variables"
+  fi
+
+  local data
+  if [ "$action" = "list" ]; then
+    data=$(__mt_bb_collect "${variables_path}") || return $?
+    jq -r '.[] | "\(.key)\t\(if .secured then "(secured)" else (.value // "") end)\t\(.uuid)"' <<< "$data" | __mt_strip_control_chars
+    return 0
+  fi
+
+  local value
+  if [ -t 0 ]; then
+    read -r -s -p "Value for ${key}: " value < /dev/tty
+    echo
+  else
+    IFS= read -r value
+  fi
+
+  local body body_file rc=0
+  body=$(
+    export value
+    jq -nc --arg key "$key" --argjson secured "$secured" '{key: $key, value: $ENV.value, secured: $secured}'
+  )
+  body_file=$(__mt_bb_body_file "$body") || return 1
+  __mt_bb_api "${variables_path}" -H "Content-Type: application/json" -d "@${body_file}" --raw > /dev/null || rc=$?
+  rm -rf "$(dirname "$body_file")"
+  [ "$rc" -eq 0 ] && echo -e "${CB_GREEN}✅ Added variable ${key}${C_RESET}"
+  return "$rc"
+}
+```
+
+### 📂 Version Control: Confluence Cloud Read and Write Helpers
+
+
+#### `conf-folder`
+
+> Confluence: List a folder's direct children (pages, folders, ...)
+
+```bash
+#######################################
+# Confluence: List a folder's direct children (pages, folders, ...)
+# Usage: conf-folder <folder-id|folder-url>
+# Arguments:
+#   <folder-id|folder-url>   Numeric folder ID or a URL containing /folder/<id>
+# Options:
+#   -h, --help               Show this help menu
+# Returns:
+#   0 on success, 1 on bad usage or missing configuration, mt-http's code on API failure
+# Outputs:
+#   One "type<TAB>id<TAB>title" line per child on stdout
+#######################################
+conf-folder() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    mt-help "${FUNCNAME[0]}"
+    return 0
+  fi
+  if [ -z "$1" ]; then
+    echo "Usage: conf-folder <folder-id|folder-url>" >&2
+    return 1
+  fi
+
+  local folder_id next page children="[]" pages=0
+  folder_id=$(__mt_conf_extract_id "$1") || return 1
+  __mt_conf_prepare || return 1
+  next="/wiki/api/v2/folders/${folder_id}/direct-children?limit=${CONFLUENCE_PAGE_LIMIT}"
+
+  while [ -n "$next" ] && [ "$pages" -lt "$CONFLUENCE_MAX_PAGES" ]; do
+    page=$(__mt_conf_api "$next" --raw) || return $?
+    children=$(jq -c --argjson more "$(jq -c '.results // []' <<< "$page")" '. + $more' <<< "$children")
+    next=$(jq -r '._links.next // empty' <<< "$page")
+    pages=$((pages + 1))
+  done
+  if [ -n "$next" ]; then
+    echo -e "${CB_YELLOW}⚠️  Results truncated after ${CONFLUENCE_MAX_PAGES} pages.${C_RESET}" >&2
+  fi
+  jq -r -f "$CONFLUENCE_JQ_DIR/conf_children.jq" <<< "$children" | __mt_strip_control_chars
+}
+```
+
+#### `conf-get`
+
+> Confluence: Read a page as plain text (or raw storage-format HTML)
+
+```bash
+#######################################
+# Confluence: Read a page as plain text (or raw storage-format HTML)
+# Usage: conf-get [--storage] <page-id|page-url>
+# Arguments:
+#   <page-id|page-url>   Numeric page ID or a URL containing /pages/<id>
+# Options:
+#   --storage            Print the raw storage-format body instead of text
+#   -h, --help           Show this help menu
+# Returns:
+#   0 on success, 1 on bad usage or missing configuration, mt-http's code on API failure
+# Outputs:
+#   A "# <title> (version <n>)" header followed by the body on stdout, with
+#   terminal control characters removed
+#######################################
+conf-get() {
+  local raw_storage=false target=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      --storage) raw_storage=true ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *) target="$1" ;;
+    esac
+    shift
+  done
+  if [ -z "$target" ]; then
+    echo "Usage: conf-get [--storage] <page-id|page-url>" >&2
+    return 1
+  fi
+
+  local page_id page title version body
+  page_id=$(__mt_conf_extract_id "$target") || return 1
+  __mt_conf_prepare || return 1
+  page=$(__mt_conf_api "/wiki/api/v2/pages/${page_id}" --raw -q "body-format=storage") || return $?
+  title=$(jq -r '.title' <<< "$page")
+  version=$(jq -r '.version.number // "?"' <<< "$page")
+  body=$(jq -r '.body.storage.value // ""' <<< "$page")
+
+  echo "# ${title} (version ${version})" | __mt_strip_control_chars
+  echo
+  if [ "$raw_storage" = true ]; then
+    __mt_strip_control_chars <<< "$body"
+  else
+    python3 "$CONFLUENCE_TEXT_SCRIPT" <<< "$body" | __mt_strip_control_chars
+  fi
+}
+```
+
+#### `conf-put`
+
+> Confluence: Replace a page's body (storage-format XHTML) with a new version,
+
+```bash
+#######################################
+# Confluence: Replace a page's body (storage-format XHTML) with a new version,
+# after showing the change and confirming. The body is read from a file or
+# stdin and never appears on a command line.
+# Usage: conf-put <page-id|page-url> (@<file> | -) [-m <message>] [--title <text>] [--expect-version <n>] [--yes]
+# Arguments:
+#   <page-id|page-url>      Numeric page ID or a URL containing /pages/<id>
+#   @<file> | -             New body from a file, or from stdin (not a terminal);
+#                           literal text is rejected and an empty body is refused
+# Options:
+#   -m, --message <text>    Version comment (default: "Updated with conf-put")
+#   --title <text>          New page title (default: keep the current one)
+#   --expect-version <n>    Refuse unless the page is still at version n (see conf-get)
+#   --yes                   Skip the confirmation (required without a terminal)
+#   -h, --help              Show this help menu
+# Returns:
+#   0 on success; 1 on bad usage, missing configuration, a page that is not
+#   current, or no confirmation; 6 when the page has moved past
+#   --expect-version or someone saved it first (HTTP 409); 7 when the update
+#   succeeded but the page renders with macro errors; mt-http's code on any
+#   other API failure (a 401/403 adds a write:page:confluence scope hint)
+# Outputs:
+#   "<page-url><TAB><new-version>" on stdout; the change summary, prompt and
+#   errors on stderr
+# Example: conf-get 12345 | head -1; conf-put 12345 @page.xhtml --expect-version 4 -m "Sync from repo"
+#######################################
+conf-put() {
+  local target="" source="" message="$CONFLUENCE_DEFAULT_VERSION_MESSAGE" new_title="" expect_version="" assume_yes=""
+  local positionals=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -m | --message | --title | --expect-version)
+        if [ -z "${2:-}" ]; then
+          echo "$CONFLUENCE_PUT_USAGE" >&2
+          return 1
+        fi
+        case "$1" in
+          -m | --message) message="$2" ;;
+          --title) new_title="$2" ;;
+          --expect-version) expect_version="$2" ;;
+        esac
+        shift
+        ;;
+      --yes) assume_yes="1" ;;
+      -?*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *) positionals+=("$1") ;;
+    esac
+    shift
+  done
+  if [ "${#positionals[@]}" -ne 2 ]; then
+    echo "$CONFLUENCE_PUT_USAGE" >&2
+    return 1
+  fi
+  target="${positionals[0]}"
+  source="${positionals[1]}"
+  if [ -z "$target" ] || [ -z "$source" ]; then
+    echo "$CONFLUENCE_PUT_USAGE" >&2
+    return 1
+  fi
+  if [ -n "$expect_version" ] && [[ ! "$expect_version" =~ ^[1-9][0-9]*$ ]]; then
+    echo -e "${CB_RED}❌ --expect-version must be a positive whole number.${C_RESET}" >&2
+    return 1
+  fi
+
+  local page_id scratch rc=0
+  page_id=$(__mt_conf_extract_id "$target") || return 1
+  scratch=$(mktemp -d) || return 1
+  __mt_conf_put_run "$page_id" "$source" "$message" "$new_title" "$expect_version" "$assume_yes" "$scratch" || rc=$?
+  rm -rf "$scratch"
+  return "$rc"
+}
+```
+
+#### `conf-search`
+
+> Confluence: Search with a text term or a raw CQL query
+
+```bash
+#######################################
+# Confluence: Search with a text term or a raw CQL query
+# Usage: conf-search [-s <space-key>] [--cql] <text|cql>
+# Arguments:
+#   <text|cql>           Text to search for, or a CQL query with --cql
+# Options:
+#   -s, --space <key>    Restrict a text search to one space
+#   --cql                Treat the argument as a CQL query
+#   -h, --help           Show this help menu
+# Returns:
+#   0 on success, 1 on bad usage or missing configuration, mt-http's code on API failure
+# Outputs:
+#   One "type<TAB>id<TAB>title<TAB>space" line per hit on stdout
+#######################################
+conf-search() {
+  local space="" use_cql=false query=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -s | --space)
+        space="${2:-}"
+        shift
+        ;;
+      --cql) use_cql=true ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *) query="$1" ;;
+    esac
+    shift
+  done
+  if [ -z "$query" ]; then
+    echo "Usage: conf-search [-s <space-key>] [--cql] <text|cql>" >&2
+    return 1
+  fi
+
+  local cql="$query" escaped
+  if [ "$use_cql" = false ]; then
+    escaped="${query//\\/\\\\}"
+    escaped="${escaped//\"/\\\"}"
+    cql="text ~ \"${escaped}\""
+    [ -n "$space" ] && cql="space = \"${space}\" AND ${cql}"
+  fi
+
+  local result
+  __mt_conf_prepare || return 1
+  result=$(__mt_conf_api "/wiki/rest/api/search" --raw -q "cql=${cql}" -q "limit=${CONFLUENCE_SEARCH_LIMIT}") || return $?
+  jq -r -f "$CONFLUENCE_JQ_DIR/conf_search.jq" <<< "$result" | __mt_strip_control_chars
 }
 ```
 
