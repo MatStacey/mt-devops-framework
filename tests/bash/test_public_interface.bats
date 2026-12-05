@@ -5,13 +5,15 @@
 # The framework is loaded from a copy of this checkout (without private
 # folders) in a clean shell and fake HOME. Its public commands and the leaf
 # keys of the shipped config.yaml template must match the snapshots in
-# tests/bash/fixtures. Regenerate both snapshots with:
+# tests/bash/fixtures; the wrappers listed in
+# fixtures/public_interface_shadows.txt are not public. Regenerate with:
 #   UPDATE_PUBLIC_INTERFACE=1 bats tests/bash/test_public_interface.bats
 
 bats_require_minimum_version 1.5.0
 
 COMMANDS_SNAPSHOT="fixtures/public_commands.txt"
 CONFIG_KEYS_SNAPSHOT="fixtures/public_config_keys.txt"
+SHADOWS="fixtures/public_interface_shadows.txt"
 CONFIG_TEMPLATE=".bash.d/lib/templates/config.yaml.tpl"
 REGENERATE="UPDATE_PUBLIC_INTERFACE=1 bats tests/bash/test_public_interface.bats"
 
@@ -24,9 +26,9 @@ copy_framework() {
     tar --null --ignore-failed-read -T - -cf - 2> /dev/null) | tar -xf - -C "$dest"
 }
 
-# Print the public commands of the framework in fake HOME <dir>. Tools that
+# Print the commands the framework in fake HOME <dir> defines. Tools that
 # commands are defined conditionally on are stubbed so every host agrees.
-public_commands() {
+loaded_commands() {
   local home="$1" stubs="$1/stubs"
   mkdir -p "$stubs" "$home/.nvm" "$home/.cache/mt-devops-framework"
   echo ':' > "$home/.nvm/nvm.sh"
@@ -36,6 +38,11 @@ public_commands() {
   chmod +x "$stubs"/*
   env -i HOME="$home" PATH="$stubs:$PATH" TERM=dumb \
     bash --noprofile --norc "$BATS_TEST_DIRNAME/helpers/list_public_commands.sh" < /dev/null 2> "$home/load.err"
+}
+
+# Print the public commands: those loaded, without the shadowing wrappers
+public_commands() {
+  loaded_commands "$1" | grep -vxFf <(grep -v '^#' "$BATS_TEST_DIRNAME/$SHADOWS")
 }
 
 config_keys() {
@@ -105,6 +112,17 @@ setup_file() {
 
   [ "$status" -eq 1 ]
   [[ "$output" == *"Removed from the public interface"*"$first"* ]]
+}
+
+@test "shadowing wrappers are defined but never public" {
+  loaded_commands "$FRAMEWORK_HOME" > "$BATS_TEST_TMPDIR/loaded"
+
+  local name
+  while IFS= read -r name; do
+    grep -qxF "$name" "$BATS_TEST_TMPDIR/loaded"
+    run ! grep -qxF "$name" "$BATS_FILE_TMPDIR/commands"
+    run ! grep -qxF "$name" "$BATS_TEST_DIRNAME/$COMMANDS_SNAPSHOT"
+  done < <(grep -v '^#' "$BATS_TEST_DIRNAME/$SHADOWS")
 }
 
 @test "private folders are not part of the public interface" {

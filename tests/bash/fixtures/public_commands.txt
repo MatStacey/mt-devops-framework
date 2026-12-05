@@ -15,9 +15,7 @@ boot-run
 bootstrap
 bq-ls
 bq-query
-cat
 ccat
-cd
 cd-ai-workspace
 cd-bashd
 cd-git-home
@@ -155,9 +153,7 @@ k8s-scale
 k8s-shell
 k8s-status
 k8s-tail
-kubectl
 ll
-ls
 mci
 mk-addons
 mk-dashboard
@@ -282,16 +278,11 @@ mtupd
 mtupd-fast
 mytools
 net-lan-devices
-node
-npm
-npx
-nvm
 pip-load
 pip-save
 py-hermetic-run
 refresh
 reload
-rg
 ruff-check
 ruff-fmt
 sh-fmt-all
@@ -299,7 +290,6 @@ shfmtlw
 sys-install
 sys-update
 sys-update-install
-terraform
 tf
 tf-ai-iam
 tf-clean
@@ -336,7 +326,6 @@ tfwnw
 tfwst
 tfwsw
 tfy
-tree
 tree-clean
 uv-pytest
 venv-make
