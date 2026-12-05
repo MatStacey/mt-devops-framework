@@ -1,0 +1,5 @@
+[
+  {"name": "um-classic", "selfLink": "https://www.googleapis.com/compute/v1/projects/proj-a/global/urlMaps/um-classic",
+   "hostRules": [{"hosts": ["api.example.com", "other.example.org"]}, {"hosts": ["a.b.example.com", "*"]}]},
+  {"name": "um-map", "selfLink": "https://www.googleapis.com/compute/v1/projects/proj-a/global/urlMaps/um-map", "hostRules": [{"hosts": ["shop.example.net"]}]}
+]

@@ -29,6 +29,7 @@ export APT_DEPENDENCIES=(
   "bats:bats"
   "zip:zip"
   "unzip:unzip"
+  "openssl:openssl"
 )
 
 export BREW_DEPENDENCIES=(
@@ -48,6 +49,7 @@ export BREW_DEPENDENCIES=(
   "bats:bats-core"
   "zip:zip"
   "unzip:unzip"
+  "openssl:openssl"
 )
 
 export PYTHON_DEPENDENCIES=(

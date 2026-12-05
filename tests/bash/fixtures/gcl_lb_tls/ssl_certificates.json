@@ -1,0 +1,8 @@
+[
+  {"name": "self-soon", "selfLink": "https://www.googleapis.com/compute/v1/projects/proj-a/global/sslCertificates/self-soon", "type": "SELF_MANAGED",
+   "expireTime": "@IN_10_DAYS@", "subjectAlternativeNames": ["*.example.com"]},
+  {"name": "managed-bad", "selfLink": "https://www.googleapis.com/compute/v1/projects/proj-a/global/sslCertificates/managed-bad", "type": "MANAGED", "expireTime": "@IN_200_DAYS@",
+   "subjectAlternativeNames": ["www.example.com"],
+   "managed": {"status": "PROVISIONING", "domains": ["www.example.com", "api.example.com"],
+     "domainStatus": {"www.example.com": "FAILED_NOT_VISIBLE", "api.example.com": "ACTIVE"}}}
+]

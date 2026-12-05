@@ -1,0 +1,2 @@
+[{"name": "projects/proj-a/locations/global/certificateMaps/map-a/certificateMapEntries/e1", "hostname": "shop.example.net",
+  "certificates": ["projects/123456/locations/global/certificates/cm-shop"]}]

@@ -1,0 +1,6 @@
+[
+  {"name": "px-classic", "selfLink": "https://www.googleapis.com/compute/v1/projects/proj-a/global/targetHttpsProxies/px-classic", "urlMap": "https://www.googleapis.com/compute/v1/projects/proj-a/global/urlMaps/um-classic",
+   "sslCertificates": ["https://www.googleapis.com/compute/v1/projects/proj-a/global/sslCertificates/self-soon", "https://www.googleapis.com/compute/v1/projects/proj-a/global/sslCertificates/managed-bad"]},
+  {"name": "px-map", "selfLink": "https://www.googleapis.com/compute/v1/projects/proj-a/global/targetHttpsProxies/px-map", "urlMap": "https://www.googleapis.com/compute/v1/projects/proj-a/global/urlMaps/um-map",
+   "certificateMap": "//certificatemanager.googleapis.com/projects/proj-a/locations/global/certificateMaps/map-a"}
+]
