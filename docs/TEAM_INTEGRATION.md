@@ -43,6 +43,9 @@ actions in a terminal on this project, not just a tool that's available:
   tool doesn't load `~/.bashrc`, so a bare `mt-` command isn't found.
   Never run `mt-search -i`, `mt-search -v`, `mt-menu`, or `mt-suggest`
   without `-e`/`-b`: they wait for keyboard input and hang the session.
+- **Check credentials without reading them:** `bash -ic "mt-secrets --check
+  <NAME>..."` reports each variable as set, empty or missing, and never
+  prints a value. Don't `cat`, `echo` or `source` the secrets file to check.
 - **When no framework command exists for something you're doing**, run
   the raw command and note it as a gap candidate. Before finishing, file
   only the candidates that are all of:

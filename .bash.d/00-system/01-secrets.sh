@@ -4,6 +4,10 @@
 # ------------------------------------------
 # ~/.bash.d/00-system/01-secrets.sh
 
+SECRETS_VAR_NAME_REGEX='^[A-Za-z_][A-Za-z0-9_]*$'
+SECRETS_NEAR_MISS_MAX=3
+SECRETS_NEAR_MISS_MIN_LENGTH=6
+
 #######################################
 # System: Safely write or update one exported variable inside
 # $SECRETS_FILE (~/secrets/secrets.sh), preserving every other line
@@ -505,11 +509,119 @@ __mt_secrets_info() {
 }
 
 #######################################
+# System: Print up to SECRETS_NEAR_MISS_MAX exported variable names that
+# resemble the given name, comma separated. Names are compared uppercased
+# with underscores removed; equal names rank before containing ones, and
+# containment needs a shorter name of at least SECRETS_NEAR_MISS_MIN_LENGTH.
+# Arguments:
+#   $1 - Variable name to match
+# Globals:
+#   SECRETS_NEAR_MISS_MAX, SECRETS_NEAR_MISS_MIN_LENGTH
+# Outputs:
+#   Comma separated names, or nothing
+#######################################
+__mt_secrets_near_misses() {
+  local __wanted="$1" __wanted_key __candidate __key
+  local __exact=() __partial=() __matches=()
+  __wanted_key="${__wanted^^}"
+  __wanted_key="${__wanted_key//_/}"
+  [ -z "$__wanted_key" ] && return 0
+
+  while IFS= read -r __candidate; do
+    [ "$__candidate" = "$__wanted" ] && continue
+    __key="${__candidate^^}"
+    __key="${__key//_/}"
+    [ -z "$__key" ] && continue
+    if [ "$__key" = "$__wanted_key" ]; then
+      __exact+=("$__candidate")
+    elif ((${#__key} >= SECRETS_NEAR_MISS_MIN_LENGTH && ${#__wanted_key} >= SECRETS_NEAR_MISS_MIN_LENGTH)) &&
+      [[ "$__key" == *"$__wanted_key"* || "$__wanted_key" == *"$__key"* ]]; then
+      __partial+=("$__candidate")
+    fi
+  done < <(compgen -e)
+
+  __matches=("${__exact[@]}" "${__partial[@]}")
+  [ "${#__matches[@]}" -eq 0 ] && return 0
+
+  local __joined
+  printf -v __joined '%s, ' "${__matches[@]:0:SECRETS_NEAR_MISS_MAX}"
+  printf '%s\n' "${__joined%, }"
+}
+
+#######################################
+# System: Report whether each named variable is set after sourcing
+# $SECRETS_FILE in a subshell. Values are never expanded or printed.
+# Arguments:
+#   $@ - Variable names
+# Globals:
+#   SECRETS_FILE, SECRETS_VAR_NAME_REGEX
+# Returns:
+#   0 if every name is set, 1 if any is empty or missing, or on bad usage
+# Outputs:
+#   name<TAB>set|empty|missing[<TAB>did you mean: A, B]
+#######################################
+__mt_secrets_check() {
+  if [ "$#" -eq 0 ]; then
+    echo -e "${CB_RED}🚨 Usage: mt-secrets --check <NAME>...${C_RESET}" >&2
+    return 1
+  fi
+
+  local __name
+  for __name in "$@"; do
+    if ! [[ "$__name" =~ $SECRETS_VAR_NAME_REGEX ]]; then
+      echo -e "${CB_RED}🚨 Invalid variable name: ${__name}${C_RESET}" >&2
+      return 1
+    fi
+  done
+
+  if [ ! -f "$SECRETS_FILE" ]; then
+    echo -e "${CB_YELLOW}⚠️  ${SECRETS_FILE} not found -- checking the current environment only.${C_RESET}" >&2
+  elif [ ! -r "$SECRETS_FILE" ]; then
+    echo -e "${CB_YELLOW}⚠️  ${SECRETS_FILE} is not readable -- checking the current environment only.${C_RESET}" >&2
+  fi
+
+  (
+    __names=("$@")
+    # shellcheck disable=SC1090
+    [ -r "$SECRETS_FILE" ] && source "$SECRETS_FILE" > /dev/null 2>&1
+
+    __result=0
+    for __name in "${__names[@]}"; do
+      if [ -n "${!__name:+x}" ]; then
+        printf '%s\tset\n' "$__name"
+        continue
+      fi
+      __state="missing"
+      [ -n "${!__name+x}" ] && __state="empty"
+      __result=1
+      __hint=$(__mt_secrets_near_misses "$__name")
+      printf '%s\t%s%s\n' "$__name" "$__state" "${__hint:+$'\t'did you mean: ${__hint}}"
+    done
+    exit "$__result"
+  )
+}
+
+#######################################
+# System: Prompt for space separated variable names and check them
+# Globals:
+#   SECRETS_FILE
+#######################################
+__mt_secrets_check_prompt() {
+  local names=()
+  read -r -a names -p "Variable names (space separated): " < /dev/tty
+  if [ "${#names[@]}" -eq 0 ]; then
+    echo -e "${CB_YELLOW}⚠️  Cancelled.${C_RESET}"
+    return 0
+  fi
+  __mt_secrets_check "${names[@]}"
+}
+
+#######################################
 # System: Interactive menu for managing the framework's supported
 # secrets (currently Gemini, Claude, Bitbucket, Docker Hub) -- add/update, delete,
 # and view metadata (system, features using it, expiry, last used).
 # Secret VALUES are never displayed, only whether each is configured.
-# Usage: mt-secrets [--add <name>] [--delete <name>]
+# Usage: mt-secrets [--add <name>] [--delete <name>] [--check <NAME>...]
 # Options:
 #   --add <name>      Run the real add/update command for one registered
 #                      secret name directly (no fzf picker) -- still
@@ -518,7 +630,16 @@ __mt_secrets_info() {
 #   --delete <name>   Delete one configured secret by name, no fzf
 #                      picker and no confirmation prompt of its own --
 #                      the caller is responsible for confirming first.
+#   --check <NAME>... Report each variable as set, empty or missing after
+#                      sourcing secrets.sh in a subshell, suggesting
+#                      similarly named variables. Non-interactive; takes
+#                      every remaining argument as a name.
 #   -h, --help        Show this help menu
+# Returns:
+#   --check: 0 if every name is set, 1 if any is empty or missing, or on
+#   bad usage
+# Outputs:
+#   --check: name<TAB>set|empty|missing[<TAB>did you mean: A, B]
 #######################################
 mt-secrets() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
@@ -536,6 +657,11 @@ mt-secrets() {
       --delete)
         delete_name="$2"
         shift
+        ;;
+      --check)
+        shift
+        __mt_secrets_check "$@"
+        return $?
         ;;
       *)
         echo -e "${CB_RED}🚨 Unknown option: $1${C_RESET}"
@@ -559,5 +685,6 @@ mt-secrets() {
     "List Secrets" __mt_secrets_print_table \
     "Add / Update a Secret" __mt_secrets_add_or_update \
     "Delete a Secret" __mt_secrets_delete \
-    "View Secret Info" __mt_secrets_info
+    "View Secret Info" __mt_secrets_info \
+    "Check Secret Variables (mt-secrets --check)" __mt_secrets_check_prompt
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env bats
 bats_require_minimum_version 1.5.0
 # ------------------------------------------
-# Bats: __mt_write_secret / __mt_delete_secret in .bash.d/00-system/01-secrets.sh
+# Bats: __mt_write_secret / __mt_delete_secret / mt-secrets --check in
+# .bash.d/00-system/01-secrets.sh
 # ------------------------------------------
 # These two functions are the only place the framework ever writes to or
 # mutates ~/secrets/secrets.sh -- every mt-add-*-key/secret command and
@@ -140,4 +141,99 @@ PYEOF
 
   [ "$status" -eq 0 ]
   grep -qF 'unregister NEVER_EXISTED' "$fake_manager_calls"
+}
+
+# ---------- mt-secrets --check ----------
+
+write_check_fixture() {
+  mkdir -p "$SECRETS_DIR"
+  cat > "$SECRETS_FILE" << 'FIXTURE'
+echo sourced >> "$BATS_TEST_TMPDIR/sourced.log"
+export FOO_TOKEN=s3cr3t-fixture
+export BAR_API_KEY=
+export CONFLUENCE_APITOKEN=s3cr3t-fixture
+FIXTURE
+  unset FOO_TOKEN BAR_API_KEY BAZ CONFLUENCE_APITOKEN CONFLUENCE_API_TOKEN
+}
+
+@test "secrets --check reports set, empty and missing without printing values" {
+  write_check_fixture
+
+  run --separate-stderr mt-secrets --check FOO_TOKEN BAR_API_KEY BAZ
+
+  [ "$status" -eq 1 ]
+  [ "${lines[0]}" = "$(printf 'FOO_TOKEN\tset')" ]
+  [[ "${lines[1]}" == "$(printf 'BAR_API_KEY\tempty')"* ]]
+  [[ "${lines[2]}" == "$(printf 'BAZ\tmissing')"* ]]
+  [[ "$output$stderr" != *s3cr3t-fixture* ]]
+}
+
+@test "secrets --check suggests a near-miss name" {
+  write_check_fixture
+
+  run mt-secrets --check CONFLUENCE_API_TOKEN
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"did you mean: CONFLUENCE_APITOKEN"* ]]
+  [[ "$output" != *s3cr3t-fixture* ]]
+}
+
+@test "secrets --check lists no more than SECRETS_NEAR_MISS_MAX suggestions" {
+  write_check_fixture
+  export ZZQLONG_ONE=1 ZZQLONG_TWO=1 ZZQLONG_THREE=1 ZZQLONG_FOUR=1
+
+  run mt-secrets --check ZZQLONG
+
+  [ "$(grep -o 'ZZQLONG_' <<< "$output" | wc -l)" -eq 3 ]
+}
+
+@test "secrets --check does not suggest short names contained in the wanted name" {
+  write_check_fixture
+  unset BITBUCKET_USERNAME USERNAME
+  export USER=someone
+
+  run mt-secrets --check BITBUCKET_USERNAME
+
+  [ "$status" -eq 1 ]
+  [[ "$output" != *"did you mean"* ]]
+}
+
+@test "secrets --check exits 0 when every name is set and leaves the caller's environment alone" {
+  write_check_fixture
+
+  mt-secrets --check FOO_TOKEN CONFLUENCE_APITOKEN
+
+  [ -z "${FOO_TOKEN+x}" ]
+}
+
+@test "secrets --check with no names or an invalid name exits 1 without sourcing" {
+  write_check_fixture
+
+  run mt-secrets --check
+  [ "$status" -eq 1 ]
+
+  run mt-secrets --check FOO_TOKEN BAD-NAME
+  [ "$status" -eq 1 ]
+  [ ! -e "$BATS_TEST_TMPDIR/sourced.log" ]
+}
+
+@test "secrets --check with no secrets file warns and checks the current environment" {
+  export FOO_TOKEN=present
+
+  run --separate-stderr mt-secrets --check FOO_TOKEN
+
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"not found"* ]]
+}
+
+@test "secrets --check with an unreadable secrets file reports names as missing" {
+  [ "$(id -u)" -eq 0 ] && skip "root can read any file"
+  write_check_fixture
+  chmod 000 "$SECRETS_FILE"
+
+  run --separate-stderr mt-secrets --check FOO_TOKEN
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *missing* ]]
+  [[ "$stderr" == *"is not readable"* ]]
 }
