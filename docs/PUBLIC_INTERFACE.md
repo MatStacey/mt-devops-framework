@@ -17,6 +17,7 @@ The framework follows [Semantic Versioning](https://semver.org). From 1.0.0, a b
 ## Not public
 
 - Functions and aliases starting with `_` or `__`
+- Wrappers that shadow another program or a shell builtin, such as `cat`, `cd`, `ls`, `node` or `terraform`. They're listed in `tests/bash/fixtures/public_interface_shadows.txt`; a new one goes there, not in the snapshot.
 - Human-readable messages, colours and emoji
 - Menu layout
 - File paths under `lib/`
