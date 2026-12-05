@@ -269,8 +269,8 @@ __mt_doctor_check_gcloud_auth() {
   gcl-auth-check --quiet || rc=$?
   case "$rc" in
     0) __mt_doctor_line OK "Active gcloud token is valid." ;;
-    "$GCL_AUTH_EXIT_NO_ACCOUNT") __mt_doctor_line WARN "No active gcloud account. Run 'gcp-login'." ;;
-    "$GCL_AUTH_EXIT_REAUTH") __mt_doctor_line WARN "gcloud account needs re-authentication. Run 'gcp-login'." ;;
+    "$GCL_AUTH_EXIT_NO_ACCOUNT") __mt_doctor_line WARN "No active gcloud account. Run 'gcl-login'." ;;
+    "$GCL_AUTH_EXIT_REAUTH") __mt_doctor_line WARN "gcloud account needs re-authentication. Run 'gcl-login'." ;;
     "$GCL_AUTH_EXIT_NO_GCLOUD") __mt_doctor_line SKIP "gcloud not installed." ;;
     *) __mt_doctor_line WARN "gcloud token check failed (exit ${rc}). Run 'gcl-auth-check' for details." ;;
   esac

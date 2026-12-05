@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # ------------------------------------------
-# Bats: gcp-iam-show in .bash.d/10-infra/31-gcp-services.sh and
+# Bats: gcl-iam-show in .bash.d/10-infra/31-gcp-services.sh and
 # the generic pivot in .bash.d/lib/awk/kv_matrix.awk
 # ------------------------------------------
 # gcloud is replaced by a stub that logs its argv and serves per-project
@@ -47,20 +47,20 @@ STUB
 }
 
 @test "no flags: policy table for the active project, unchanged argv" {
-  run gcp-iam-show
+  run gcl-iam-show
   [ "$status" -eq 0 ]
   [ "$output" = "ROLE MEMBERS for dev" ]
   [ "$(cat "$CALLS")" = 'gcloud projects get-iam-policy dev --format=table(bindings.role, bindings.members) --quiet' ]
 }
 
 @test "-p x: policy table for that project without a heading" {
-  run gcp-iam-show -p stage
+  run gcl-iam-show -p stage
   [ "$status" -eq 0 ]
   [ "$output" = "ROLE MEMBERS for stage" ]
 }
 
 @test "repeated -p without --member prints a heading per project" {
-  run gcp-iam-show -p dev -p stage
+  run gcl-iam-show -p dev -p stage
   [ "$status" -eq 0 ]
   [[ "$output" == *"== dev =="*"ROLE MEMBERS for dev"*"== stage =="*"ROLE MEMBERS for stage"* ]]
 }
@@ -76,19 +76,19 @@ STUB
 }
 
 @test "--member passes the exact flatten and filter arguments" {
-  run gcp-iam-show -p dev -m sa@p.iam.gserviceaccount.com
+  run gcl-iam-show -p dev -m sa@p.iam.gserviceaccount.com
   [ "$status" -eq 0 ]
   grep -qF 'gcloud projects get-iam-policy dev --flatten=bindings[].members --filter=bindings.members=serviceAccount:sa@p.iam.gserviceaccount.com --format=value(bindings.role,bindings.condition.title) --quiet' "$CALLS"
 }
 
 @test "--member with one project prints sorted role and condition rows" {
-  run gcp-iam-show -p prod -m me@example.test
+  run gcl-iam-show -p prod -m me@example.test
   [ "$status" -eq 0 ]
   [ "$output" = "$(printf 'roles/pubsub.publisher\tbusiness-hours\nroles/run.invoker\t')" ]
 }
 
 @test "--member with several projects prints a role x project matrix" {
-  run gcp-iam-show -p dev -p stage -p prod -m sa@p.iam.gserviceaccount.com
+  run gcl-iam-show -p dev -p stage -p prod -m sa@p.iam.gserviceaccount.com
   [ "$status" -eq 0 ]
   [ "$(sed -n 1p <<< "$output")" = "$(printf 'ROLE\tdev\tstage\tprod')" ]
   [ "$(sed -n 2p <<< "$output")" = "$(printf 'roles/pubsub.publisher\t-\t-\tbusiness-hours')" ]
@@ -97,7 +97,7 @@ STUB
 }
 
 @test "a denied project is named, the others are still printed, and the exit is 5" {
-  STUB_DENY_PROJECT=stage run gcp-iam-show -p dev -p stage -p prod -m sa@p.iam.gserviceaccount.com
+  STUB_DENY_PROJECT=stage run gcl-iam-show -p dev -p stage -p prod -m sa@p.iam.gserviceaccount.com
   [ "$status" -eq 5 ]
   [[ "$output" == *"Permission denied"* ]]
   [[ "$output" == *"resourcemanager.projects.getIamPolicy"* ]]
@@ -105,14 +105,14 @@ STUB
 }
 
 @test "bad usage exits 1" {
-  run gcp-iam-show --bogus
+  run gcl-iam-show --bogus
   [ "$status" -eq 1 ]
-  run gcp-iam-show -p dev -m 'not a member'
+  run gcl-iam-show -p dev -m 'not a member'
   [ "$status" -eq 1 ]
 }
 
 @test "-h shows help" {
-  run gcp-iam-show -h
+  run gcl-iam-show -h
   [ "$status" -eq 0 ]
   [[ "$output" == *"help called"* ]]
 }
