@@ -6,6 +6,7 @@
 
 SECRETS_VAR_NAME_REGEX='^[A-Za-z_][A-Za-z0-9_]*$'
 SECRETS_NEAR_MISS_MAX=3
+SECRETS_NEAR_MISS_MIN_LENGTH=6
 
 #######################################
 # System: Safely write or update one exported variable inside
@@ -510,11 +511,12 @@ __mt_secrets_info() {
 #######################################
 # System: Print up to SECRETS_NEAR_MISS_MAX exported variable names that
 # resemble the given name, comma separated. Names are compared uppercased
-# with underscores removed; equal names rank before containing ones.
+# with underscores removed; equal names rank before containing ones, and
+# containment needs a shorter name of at least SECRETS_NEAR_MISS_MIN_LENGTH.
 # Arguments:
 #   $1 - Variable name to match
 # Globals:
-#   SECRETS_NEAR_MISS_MAX
+#   SECRETS_NEAR_MISS_MAX, SECRETS_NEAR_MISS_MIN_LENGTH
 # Outputs:
 #   Comma separated names, or nothing
 #######################################
@@ -532,7 +534,8 @@ __mt_secrets_near_misses() {
     [ -z "$__key" ] && continue
     if [ "$__key" = "$__wanted_key" ]; then
       __exact+=("$__candidate")
-    elif [[ "$__key" == *"$__wanted_key"* || "$__wanted_key" == *"$__key"* ]]; then
+    elif ((${#__key} >= SECRETS_NEAR_MISS_MIN_LENGTH && ${#__wanted_key} >= SECRETS_NEAR_MISS_MIN_LENGTH)) \
+      && [[ "$__key" == *"$__wanted_key"* || "$__wanted_key" == *"$__key"* ]]; then
       __partial+=("$__candidate")
     fi
   done < <(compgen -e)
@@ -573,12 +576,14 @@ __mt_secrets_check() {
 
   if [ ! -f "$SECRETS_FILE" ]; then
     echo -e "${CB_YELLOW}⚠️  ${SECRETS_FILE} not found -- checking the current environment only.${C_RESET}" >&2
+  elif [ ! -r "$SECRETS_FILE" ]; then
+    echo -e "${CB_YELLOW}⚠️  ${SECRETS_FILE} is not readable -- checking the current environment only.${C_RESET}" >&2
   fi
 
   (
     __names=("$@")
     # shellcheck disable=SC1090
-    [ -f "$SECRETS_FILE" ] && source "$SECRETS_FILE" > /dev/null 2>&1
+    [ -r "$SECRETS_FILE" ] && source "$SECRETS_FILE" > /dev/null 2>&1
 
     __result=0
     for __name in "${__names[@]}"; do

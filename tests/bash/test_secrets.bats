@@ -180,11 +180,22 @@ FIXTURE
 
 @test "secrets --check lists no more than SECRETS_NEAR_MISS_MAX suggestions" {
   write_check_fixture
-  export ZZQ_ONE=1 ZZQ_TWO=1 ZZQ_THREE=1 ZZQ_FOUR=1
+  export ZZQLONG_ONE=1 ZZQLONG_TWO=1 ZZQLONG_THREE=1 ZZQLONG_FOUR=1
 
-  run mt-secrets --check ZZQ
+  run mt-secrets --check ZZQLONG
 
-  [ "$(grep -o 'ZZQ_' <<< "$output" | wc -l)" -eq 3 ]
+  [ "$(grep -o 'ZZQLONG_' <<< "$output" | wc -l)" -eq 3 ]
+}
+
+@test "secrets --check does not suggest short names contained in the wanted name" {
+  write_check_fixture
+  unset BITBUCKET_USERNAME USERNAME
+  export USER=someone
+
+  run mt-secrets --check BITBUCKET_USERNAME
+
+  [ "$status" -eq 1 ]
+  [[ "$output" != *"did you mean"* ]]
 }
 
 @test "secrets --check exits 0 when every name is set and leaves the caller's environment alone" {
@@ -220,8 +231,9 @@ FIXTURE
   write_check_fixture
   chmod 000 "$SECRETS_FILE"
 
-  run mt-secrets --check FOO_TOKEN
+  run --separate-stderr mt-secrets --check FOO_TOKEN
 
   [ "$status" -eq 1 ]
   [[ "$output" == *missing* ]]
+  [[ "$stderr" == *"is not readable"* ]]
 }
