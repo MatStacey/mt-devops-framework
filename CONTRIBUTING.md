@@ -25,7 +25,7 @@ a normal git workflow: fork, branch, commit, push, open a PR against `main`.
 | Path | Purpose |
 | --- | --- |
 | `.bash.d/` | The framework itself -- everything here is deployed to `~/.bash.d`. |
-| `docs/` | Longer-form documentation (`TEAM_INTEGRATION.md`) and the generated `TECHNICAL_REFERENCE.md`. |
+| `docs/` | Longer-form documentation (`TEAM_INTEGRATION.md`, `PUBLIC_INTERFACE.md`) and the generated `TECHNICAL_REFERENCE.md`. |
 | `tests/` | `bats` suites for bash (`tests/bash/`) and `pytest` for Python (`tests/python/`). |
 | `COMMANDS.md` | Generated command index; kept at the repo root because the VS Code extension pack reads it from there. |
 | `install.sh`, `install-wizard.sh`, `.bashrc` | Installation entry points. |
@@ -135,7 +135,7 @@ stays in the history since the last tag. Recover in one of two ways:
 
 ## Deprecation and removal
 
-A renamed command or flag keeps working until the next major release, and warns once.
+A renamed command or flag keeps working until the next major release, and warns once. What counts as public, and so needs this, is defined in [`docs/PUBLIC_INTERFACE.md`](docs/PUBLIC_INTERFACE.md); `tests/bash/test_public_interface.bats` fails when a public command or `config.yaml` key disappears or a new one isn't in its snapshot.
 
 - **Renaming a command:** keep the old name as a forwarding function. Its docstring description starts `Deprecated: use <new>`, and its body is two lines:
 

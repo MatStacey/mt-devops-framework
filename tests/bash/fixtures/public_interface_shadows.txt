@@ -1,0 +1,14 @@
+# Wrappers that shadow other programs. They are defined by the framework but
+# are not public: see docs/PUBLIC_INTERFACE.md. test_public_interface.bats
+# leaves these names out of the public command list.
+cat
+cd
+kubectl
+ls
+node
+npm
+npx
+nvm
+rg
+terraform
+tree
