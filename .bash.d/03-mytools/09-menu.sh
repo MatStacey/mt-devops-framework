@@ -727,7 +727,8 @@ __mt_menu_gcp_compute() {
   __mt_menu_submenu "🖥️  Compute Engine" \
     "List VM Instances (gce-ls)" __mt_menu_gce_ls \
     "SSH into Instance (gce-ssh)" __mt_menu_gce_ssh \
-    "Network Dependency Scan (gcl-network-deps)" __mt_menu_gcl_network_deps
+    "Network Dependency Scan (gcl-network-deps)" __mt_menu_gcl_network_deps \
+    "Load Balancer TLS Audit (gcl-lb-tls-audit)" gcl-lb-tls-audit
 }
 
 #######################################

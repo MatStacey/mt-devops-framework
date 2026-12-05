@@ -9,6 +9,20 @@ GCL_NETWORK_REGION_REGEX='^[a-z0-9-]+$'
 GCL_NETWORK_DEPS_JQ="$HOME/.bash.d/lib/jq/gcl_network_deps.jq"
 GCL_NETWORK_REGIONS_JQ="$HOME/.bash.d/lib/jq/gcl_network_regions.jq"
 GCL_NETWORK_EMPTY_LIST="[]"
+GCL_LB_TLS_WARN_DAYS=30
+GCL_LB_TLS_PORT=443
+GCL_LB_TLS_PROBE_TIMEOUT_SECONDS=5
+GCL_LB_TLS_PROBE_TOOLS=(openssl timeout getent)
+GCL_LB_TLS_JQ="$HOME/.bash.d/lib/jq/gcl_lb_tls.jq"
+GCL_LB_TLS_ROWS_TSV_JQ='.[] | [.project, .forwarding_rule, "\(.ip):\(.port)", .certificate, .type, .expires, (.days_left // "-" | tostring), (.sans | if . == [] then "-" else join(",") end), (.flags | if . == [] then "-" else join(",") end)] | @tsv'
+GCL_LB_TLS_SUMMARY_JQ='"\([.[] | select(.certificate != "-") | [.project, .certificate]] | unique | length) certificates on \([.[] | [.project, .forwarding_rule, .ip]] | unique | length) HTTPS forwarding rules; \([.[] | select(.flags != [])] | length) flagged"'
+# "section:gcloud words" -- listed in the project and joined by gcl_lb_tls.jq
+GCL_LB_TLS_SECTIONS=(
+  "forwarding_rules:compute forwarding-rules list"
+  "https_proxies:compute target-https-proxies list"
+  "ssl_certificates:compute ssl-certificates list"
+  "url_maps:compute url-maps list"
+)
 GCL_NETWORK_TRAFFIC_MAX_DAYS=42
 GCL_NETWORK_TRAFFIC_JQ="$HOME/.bash.d/lib/jq/gcl_network_traffic.jq"
 GCL_NETWORK_TRAFFIC_COUNTS_JQ="$HOME/.bash.d/lib/jq/gcl_network_traffic_counts.jq"
@@ -354,6 +368,235 @@ gcl-network-deps() {
   local scratch rc=0
   scratch=$(mktemp -d) || return 1
   __mt_gcl_network_scan "$scratch" "$network" "$project" "$all_regions" "$traffic_days" "${regions[@]}" || rc=$?
+  rm -rf "$scratch"
+  return "$rc"
+}
+
+#######################################
+# GCP: Read a project's load balancer TLS resources into <dir>/<section>.json,
+# with Certificate Manager lists only when an HTTPS proxy references them.
+# Arguments:
+#   $1 - Project directory, $2 - Project
+# Returns:
+#   0 if everything was read, otherwise the worst code (GCL_EXIT_DENIED outranks 1)
+#######################################
+__mt_gcl_lb_tls_collect() {
+  local dir="$1" project="$2" overall=0 section_rc spec name map map_project location map_name index=0
+  local -a words entry_files=()
+  for spec in "${GCL_LB_TLS_SECTIONS[@]}"; do
+    name="${spec%%:*}"
+    read -ra words <<< "${spec#*:}"
+    section_rc=0
+    __mt_gcl_network_collect "$dir/${name}.json" "listing ${words[*]} in ${project}" \
+      "${words[@]}" --project="$project" --format=json --quiet || section_rc=$?
+    overall=$(__mt_gcl_network_merge_rc "$overall" "$section_rc")
+  done
+
+  while IFS= read -r map; do
+    [[ "$map" =~ projects/([^/]+)/locations/([^/]+)/certificateMaps/([^/]+)$ ]] || continue
+    map_project="${BASH_REMATCH[1]}"
+    location="${BASH_REMATCH[2]}"
+    map_name="${BASH_REMATCH[3]}"
+    index=$((index + 1))
+    section_rc=0
+    __mt_gcl_network_collect "$dir/entries.$index.json" "listing entries of certificate map ${map_name} in ${project}" \
+      certificate-manager maps entries list --map="$map_name" --location="$location" \
+      --project="$map_project" --format=json --quiet || section_rc=$?
+    overall=$(__mt_gcl_network_merge_rc "$overall" "$section_rc")
+    [ "$section_rc" -eq 0 ] || continue
+    jq --arg map "$map" '{map: $map, entries: .}' "$dir/entries.$index.json" > "$dir/map.$index.json"
+    entry_files+=("$dir/map.$index.json")
+  done < <(jq -r '[.[] | .certificateMap // empty] | unique | .[]' "$dir/https_proxies.json")
+  if [ "${#entry_files[@]}" -gt 0 ]; then
+    jq -s '.' "${entry_files[@]}" > "$dir/cm_maps.json"
+  else
+    echo "$GCL_NETWORK_EMPTY_LIST" > "$dir/cm_maps.json"
+  fi
+
+  echo "$GCL_NETWORK_EMPTY_LIST" > "$dir/cm_certificates.json"
+  if jq -e 'any(.[]; .certificateMap or any(.sslCertificates[]?; contains("certificatemanager.googleapis.com")))' \
+    "$dir/https_proxies.json" > /dev/null; then
+    section_rc=0
+    __mt_gcl_network_collect "$dir/cm_certificates.json" "listing Certificate Manager certificates in ${project}" \
+      certificate-manager certificates list --project="$project" --format=json --quiet || section_rc=$?
+    overall=$(__mt_gcl_network_merge_rc "$overall" "$section_rc")
+  fi
+  return "$overall"
+}
+
+#######################################
+# GCP: Run gcl_lb_tls.jq over a project directory
+# Arguments:
+#   $1 - Project directory, $2 - Project, $3 - Warning days, $4 - Now (epoch),
+#   $5 - Mode: targets or rows
+# Outputs:
+#   Probe targets or a JSON array of rows
+#######################################
+__mt_gcl_lb_tls_join() {
+  local dir="$1" project="$2" warn_days="$3" now="$4" mode="$5" name
+  local -a slurp_args=()
+  for name in "${GCL_LB_TLS_SECTIONS[@]%%:*}" cm_maps cm_certificates; do
+    slurp_args+=(--slurpfile "$name" "$dir/${name}.json")
+  done
+  jq -n -r --arg project "$project" --argjson warn_days "$warn_days" --argjson now "$now" \
+    --arg default_port "$GCL_LB_TLS_PORT" --arg mode "$mode" --slurpfile probes "$dir/probes.json" \
+    "${slurp_args[@]}" -f "$GCL_LB_TLS_JQ"
+}
+
+#######################################
+# GCP: Open a TLS handshake to one load balancer IP and resolve the host name.
+# No HTTP request is sent.
+# Arguments:
+#   $1 - IP, $2 - Port, $3 - Host name (SNI)
+# Outputs:
+#   One JSON object {ip, port, host, ok, not_after, sans, resolved}
+#######################################
+__mt_gcl_lb_tls_probe() {
+  local ip="$1" port="$2" host="$3" address="$1" served resolved not_after sans ok=false
+  [[ "$ip" == *:* ]] && address="[${ip}]"
+  served=$(timeout "$GCL_LB_TLS_PROBE_TIMEOUT_SECONDS" openssl s_client -connect "${address}:${port}" \
+    -servername "$host" < /dev/null 2> /dev/null | openssl x509 -noout -enddate -ext subjectAltName 2> /dev/null)
+  served=$(__mt_strip_control_chars <<< "$served")
+  not_after=$(sed -n 's/^notAfter=//p' <<< "$served")
+  [ -n "$not_after" ] && ok=true
+  sans=$(grep -oE 'DNS:[^, ]+' <<< "$served" | cut -d: -f2-)
+  resolved=$(getent ahosts "$host" 2> /dev/null | awk '{print $1}' | sort -u)
+  jq -n -c --arg ip "$ip" --arg port "$port" --arg host "$host" --argjson ok "$ok" --arg not_after "$not_after" \
+    --arg sans "$sans" --arg resolved "$resolved" \
+    '{ip: $ip, port: $port, host: $host, ok: $ok, not_after: $not_after,
+      sans: ($sans | split("\n") | map(select(. != ""))), resolved: ($resolved | split("\n") | map(select(. != "")))}'
+}
+
+#######################################
+# GCP: Audit every project into <scratch>/rows.json and print the report
+# Arguments:
+#   $1 - Scratch directory, $2 - Warning days, $3 - "1" to probe, $4 - "1" for JSON,
+#   $5... - projects
+# Returns:
+#   0 if everything was read, GCL_EXIT_DENIED if anything was denied, 1 otherwise
+# Outputs:
+#   Rows on stdout; the summary on stderr
+#######################################
+__mt_gcl_lb_tls_run() {
+  local scratch="$1" warn_days="$2" probe="$3" as_json="$4" overall=0 project_rc project dir now index=0 ip port host
+  shift 4
+  local -a row_files=()
+  now=$(date +%s)
+  for project in "$@"; do
+    index=$((index + 1))
+    dir="$scratch/$index"
+    mkdir -p "$dir"
+    project_rc=0
+    __mt_gcl_lb_tls_collect "$dir" "$project" || project_rc=$?
+    overall=$(__mt_gcl_network_merge_rc "$overall" "$project_rc")
+    : > "$dir/probes.json"
+    if [ "$probe" = "1" ]; then
+      __mt_gcl_lb_tls_join "$dir" "$project" "$warn_days" "$now" targets | __mt_strip_control_chars |
+        awk '!seen[$0]++' > "$dir/targets.tsv"
+      while IFS=$'\t' read -r ip port host <&3; do
+        __mt_gcl_lb_tls_probe "$ip" "$port" "$host" >> "$dir/probes.json"
+      done 3< "$dir/targets.tsv"
+    fi
+    if __mt_gcl_lb_tls_join "$dir" "$project" "$warn_days" "$now" rows > "$dir/rows.json"; then
+      row_files+=("$dir/rows.json")
+    else
+      echo -e "${CB_RED}❌ Could not process the load balancers of ${project}.${C_RESET}" >&2
+      overall=$(__mt_gcl_network_merge_rc "$overall" 1)
+    fi
+  done
+  if [ "${#row_files[@]}" -gt 0 ]; then
+    jq -s 'add' "${row_files[@]}" > "$scratch/rows.json"
+  else
+    echo "$GCL_NETWORK_EMPTY_LIST" > "$scratch/rows.json"
+  fi
+  if [ "$as_json" = "1" ]; then
+    cat "$scratch/rows.json"
+  else
+    jq -r "$GCL_LB_TLS_ROWS_TSV_JQ" "$scratch/rows.json" | __mt_strip_control_chars
+  fi
+  echo -e "${C_DIM}$(jq -r "$GCL_LB_TLS_SUMMARY_JQ" "$scratch/rows.json")${C_RESET}" >&2
+  return "$overall"
+}
+
+#######################################
+# GCP: Report the certificates behind every HTTPS load balancer: expiry,
+# managed certificate status and URL-map hosts no certificate covers, from
+# classic SSL certificates and Certificate Manager. By default only gcloud is
+# called. With --probe, a TLS handshake (no HTTP request) is opened to each
+# load balancer IP for each host name, and the name is resolved; PROBE_FAILED
+# is expected for internal load balancers not reachable from this machine.
+# A section that is denied or fails is reported and the rest are still listed.
+# Read-only. Needs compute.viewer, and certificatemanager.viewer where
+# Certificate Manager is used.
+# Usage: gcl-lb-tls-audit [-p <project>]... [--warn-days <n>] [--probe] [--json]
+# Options:
+#   -p, --project <id>   Project to audit, repeatable (default: the active gcloud project)
+#   --warn-days <n>      Flag certificates expiring within n days (default: 30)
+#   --probe              Check the served certificate and DNS (needs openssl, timeout, getent)
+#   --json               Print a JSON array
+#   -h, --help           Show this help
+# Returns:
+#   0 when everything was read (with or without findings), 1 on failure or bad
+#   usage, 5 if anything was permission-denied
+# Outputs:
+#   "project<TAB>forwarding_rule<TAB>ip:port<TAB>certificate<TAB>type<TAB>expires<TAB>days_left<TAB>sans<TAB>flags"
+#   per forwarding rule and certificate (flags "-" when none); a summary on stderr.
+#   Flags: EXPIRED, EXPIRING, NOT_ACTIVE:<detail>, UNCOVERED_HOST:<host>,
+#   UNKNOWN_EXPIRY, UNRESOLVED (certificate could not be read), and with --probe
+#   SERVED_EXPIRED, SERVED_MISMATCH, DNS_ELSEWHERE, PROBE_FAILED (each :<host>)
+# Example: gcl-lb-tls-audit -p my-project --warn-days 14 --probe
+#######################################
+gcl-lb-tls-audit() {
+  local usage="Usage: gcl-lb-tls-audit [-p <project>]... [--warn-days <n>] [--probe] [--json]"
+  local warn_days="$GCL_LB_TLS_WARN_DAYS" probe="" as_json="" project tool
+  local -a projects=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -p | --project)
+        projects+=("${2:-}")
+        shift
+        ;;
+      --warn-days)
+        warn_days="${2:-}"
+        shift
+        ;;
+      --probe) probe="1" ;;
+      --json) as_json="1" ;;
+      *)
+        echo "$usage" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [[ ! "$warn_days" =~ ^[1-9][0-9]*$ ]]; then
+    echo -e "${CB_RED}❌ --warn-days must be a positive whole number.${C_RESET}" >&2
+    return 1
+  fi
+  [ "${#projects[@]}" -eq 0 ] && projects=("$(gcl-get-project)")
+  for project in "${projects[@]}"; do
+    [[ "$project" =~ $GCL_PROJECT_ID_REGEX ]] || {
+      echo -e "${CB_RED}❌ Invalid project: ${project}${C_RESET}" >&2
+      return 1
+    }
+  done
+  if [ -n "$probe" ]; then
+    for tool in "${GCL_LB_TLS_PROBE_TOOLS[@]}"; do
+      command -v "$tool" > /dev/null 2>&1 || {
+        echo -e "${CB_RED}❌ --probe needs ${tool}. Install it with your package manager (apt-get or brew).${C_RESET}" >&2
+        return 1
+      }
+    done
+  fi
+  __mt_gcl_preflight || return $?
+
+  local scratch rc=0
+  scratch=$(mktemp -d) || return 1
+  __mt_gcl_lb_tls_run "$scratch" "$warn_days" "$probe" "$as_json" "${projects[@]}" || rc=$?
   rm -rf "$scratch"
   return "$rc"
 }

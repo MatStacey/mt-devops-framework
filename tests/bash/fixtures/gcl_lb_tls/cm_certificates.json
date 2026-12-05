@@ -1,0 +1,2 @@
+[{"name": "projects/123456/locations/global/certificates/cm-shop", "sanDnsnames": ["shop.example.net"],
+  "expireTime": "@IN_200_DAYS@", "managed": {"state": "ACTIVE", "domains": ["shop.example.net"]}}]

@@ -1,0 +1,5 @@
+[
+  {"name": "fr-classic", "IPAddress": "203.0.113.10", "portRange": "443-443", "target": "https://www.googleapis.com/compute/v1/projects/proj-a/global/targetHttpsProxies/px-classic"},
+  {"name": "fr-map", "IPAddress": "203.0.113.20", "portRange": "443-443", "target": "https://www.googleapis.com/compute/v1/projects/proj-a/global/targetHttpsProxies/px-map"},
+  {"name": "fr-http", "IPAddress": "203.0.113.30", "portRange": "80-80", "target": "https://www.googleapis.com/compute/v1/projects/proj-a/global/targetHttpProxies/px-plain"}
+]
