@@ -88,6 +88,7 @@ __reload_config_if_modified() {
   if [ -f "$CONFIG_MANAGER" ]; then
     if [ ! -f "$ENV_CACHE" ] || [ "$CONFIG_FILE" -nt "$ENV_CACHE" ] || [ "$CONFIG_MANAGER" -nt "$ENV_CACHE" ]; then
       local old_theme="$BASH_THEME"
+      mkdir -p "$(dirname "$ENV_CACHE")"
       python3 "$CONFIG_MANAGER" load-env > "$ENV_CACHE"
       chmod 600 "$ENV_CACHE" 2> /dev/null
       # shellcheck disable=SC1090
