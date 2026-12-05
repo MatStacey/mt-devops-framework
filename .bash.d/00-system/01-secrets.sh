@@ -534,8 +534,8 @@ __mt_secrets_near_misses() {
     [ -z "$__key" ] && continue
     if [ "$__key" = "$__wanted_key" ]; then
       __exact+=("$__candidate")
-    elif ((${#__key} >= SECRETS_NEAR_MISS_MIN_LENGTH && ${#__wanted_key} >= SECRETS_NEAR_MISS_MIN_LENGTH)) \
-      && [[ "$__key" == *"$__wanted_key"* || "$__wanted_key" == *"$__key"* ]]; then
+    elif ((${#__key} >= SECRETS_NEAR_MISS_MIN_LENGTH && ${#__wanted_key} >= SECRETS_NEAR_MISS_MIN_LENGTH)) &&
+      [[ "$__key" == *"$__wanted_key"* || "$__wanted_key" == *"$__key"* ]]; then
       __partial+=("$__candidate")
     fi
   done < <(compgen -e)
