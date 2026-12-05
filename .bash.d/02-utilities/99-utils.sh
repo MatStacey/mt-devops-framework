@@ -4,6 +4,31 @@
 # ------------------------------------------
 # ~/.bash.d/02-utilities/99-utils.sh
 
+# Deprecated names already warned about in this shell
+declare -gA __MT_DEPRECATION_SHOWN
+
+#######################################
+# System: Warn on stderr, once per shell per old name, that a command or flag
+# is deprecated
+# Usage: __mt_deprecated <old> <new>
+# Arguments:
+#   <old>   Deprecated command or flag
+#   <new>   Its replacement
+# Globals:
+#   __MT_DEPRECATION_SHOWN
+# Returns:
+#   0
+# Outputs:
+#   The warning on stderr; nothing on stdout
+#######################################
+__mt_deprecated() {
+  local old="$1" new="$2"
+  [ -n "${__MT_DEPRECATION_SHOWN["$old"]:-}" ] && return 0
+  __MT_DEPRECATION_SHOWN["$old"]=1
+  printf "%b⚠️  '%s' is deprecated; use '%s'. It will be removed in the next major release.%b\n" \
+    "$CB_YELLOW" "$old" "$new" "$C_RESET" >&2
+}
+
 #######################################
 # System: Display the top largest files in a directory
 # Arguments:

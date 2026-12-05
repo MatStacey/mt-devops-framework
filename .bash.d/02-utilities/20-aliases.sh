@@ -123,15 +123,25 @@ alias pip-save='pip freeze > requirements.txt'
 #######################################
 alias ruff-fmt='ruff check --select I --fix . && ruff format .'
 
-#######################################
-# Dev: Shell - Format all shell scripts in current directory (recursive)
-#######################################
-alias sh-fmt-all='shfmt -l -w .'
+# Drop the alias forms left in a shell that loaded an older version
+unalias sh-fmt-all shfmtlw 2> /dev/null || true
 
 #######################################
-# Dev: Shell - Format all shell scripts in current directory (recursive) (Alias)
+# Dev: Shell - Format all shell scripts in current directory (recursive)
+# Usage: sh-fmt-all [any shfmt argument]
 #######################################
-alias shfmtlw='sh-fmt-all'
+sh-fmt-all() {
+  shfmt -l -w . "$@"
+}
+
+#######################################
+# Deprecated: use sh-fmt-all. Forwards every argument to sh-fmt-all.
+# Usage: shfmtlw [any shfmt argument]
+#######################################
+shfmtlw() {
+  __mt_deprecated shfmtlw sh-fmt-all
+  sh-fmt-all "$@"
+}
 
 #######################################
 # Dev: Python - Create & active Python venv

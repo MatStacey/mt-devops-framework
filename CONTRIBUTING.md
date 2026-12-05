@@ -133,6 +133,30 @@ stays in the history since the last tag. Recover in one of two ways:
   That tag has no GitHub Release of its own; the next merge releases as
   normal.
 
+## Deprecation and removal
+
+A renamed command or flag keeps working until the next major release, and warns once.
+
+- **Renaming a command:** keep the old name as a forwarding function. Its docstring description starts `Deprecated: use <new>`, and its body is two lines:
+
+  ```bash
+  #######################################
+  # Deprecated: use mt-radar. Forwards every argument to mt-radar.
+  # Usage: mt-hub [any mt-radar argument]
+  #######################################
+  mt-hub() {
+    __mt_deprecated mt-hub mt-radar
+    mt-radar "$@"
+  }
+  ```
+
+  Use a function, never an alias. An alias can't warn and doesn't work in scripts. If the old name was an alias, `unalias` it before defining the function, or a shell that loaded the old version hits a parse error on reload.
+- **Renaming a flag:** where the old flag is parsed, call `__mt_deprecated <old-flag> <new-flag>` and then behave as the new flag. Drop the old flag from tab completion.
+- **The warning:** `__mt_deprecated` prints `⚠️  '<old>' is deprecated; use '<new>'. It will be removed in the next major release.` to stderr, once per shell per name. It never writes to stdout, so `--json` output stays identical, and there is no setting to silence it. `-h` on a deprecated command shows the replacement's help.
+- **Hidden from listings:** the command index skips any `Deprecated:` docstring, so old names are absent from `mt-list`, `mt-search`, `mt-run`, tab completion, `COMMANDS.md` and `mt-dump`. `mt-help <old>` still works.
+- **Removal:** only in a major release, and that release's notes list every removed name. Add each new shim to the table in `tests/bash/test_deprecation.bats`, which fails if a `Deprecated:` function is missing from it.
+- **Never change what a flag means.** If a flag's behaviour changes, it gets a new name, and the old one is deprecated.
+
 ## Backlog: capturing workflow gaps
 
 The goal is for this framework to be the default way anyone on the team runs

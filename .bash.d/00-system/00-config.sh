@@ -660,14 +660,11 @@ mt-wizard-system() {
 }
 
 #######################################
-# Config: Interactive System Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-system instead.
+# Deprecated: use mt-wizard-system. Forwards every argument to mt-wizard-system.
+# Usage: mt-setup-system [any mt-wizard-system argument]
 #######################################
 mt-setup-system() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
+  __mt_deprecated mt-setup-system mt-wizard-system
   mt-wizard-system "$@"
 }
 
@@ -712,14 +709,11 @@ mt-wizard-ai() {
 }
 
 #######################################
-# Config: Interactive AI Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-ai instead.
+# Deprecated: use mt-wizard-ai. Forwards every argument to mt-wizard-ai.
+# Usage: mt-setup-ai [any mt-wizard-ai argument]
 #######################################
 mt-setup-ai() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
+  __mt_deprecated mt-setup-ai mt-wizard-ai
   mt-wizard-ai "$@"
 }
 
@@ -742,14 +736,11 @@ mt-wizard-exports() {
 }
 
 #######################################
-# Config: Interactive Exports Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-exports instead.
+# Deprecated: use mt-wizard-exports. Forwards every argument to mt-wizard-exports.
+# Usage: mt-setup-exports [any mt-wizard-exports argument]
 #######################################
 mt-setup-exports() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
+  __mt_deprecated mt-setup-exports mt-wizard-exports
   mt-wizard-exports "$@"
 }
 
@@ -799,14 +790,11 @@ mt-wizard-paths() {
 }
 
 #######################################
-# Config: Interactive Paths Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-paths instead.
+# Deprecated: use mt-wizard-paths. Forwards every argument to mt-wizard-paths.
+# Usage: mt-setup-paths [any mt-wizard-paths argument]
 #######################################
 mt-setup-paths() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
+  __mt_deprecated mt-setup-paths mt-wizard-paths
   mt-wizard-paths "$@"
 }
 
@@ -903,14 +891,11 @@ mt-wizard-gcp() {
 }
 
 #######################################
-# Config: Interactive Git Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-git instead.
+# Deprecated: use mt-wizard-git. Forwards every argument to mt-wizard-git.
+# Usage: mt-setup-git [any mt-wizard-git argument]
 #######################################
 mt-setup-git() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
+  __mt_deprecated mt-setup-git mt-wizard-git
   mt-wizard-git "$@"
 }
 
@@ -929,14 +914,11 @@ mt-wizard-cicd() {
 }
 
 #######################################
-# Config: Interactive CI/CD Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-cicd instead.
+# Deprecated: use mt-wizard-cicd. Forwards every argument to mt-wizard-cicd.
+# Usage: mt-setup-cicd [any mt-wizard-cicd argument]
 #######################################
 mt-setup-cicd() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
+  __mt_deprecated mt-setup-cicd mt-wizard-cicd
   mt-wizard-cicd "$@"
 }
 
@@ -992,14 +974,11 @@ mt-wizard-minikube() {
 }
 
 #######################################
-# Config: Interactive Docker Setup Menu (deprecated alias)
-# Deprecated: use mt-wizard-docker instead.
+# Deprecated: use mt-wizard-docker. Forwards every argument to mt-wizard-docker.
+# Usage: mt-setup-docker [any mt-wizard-docker argument]
 #######################################
 mt-setup-docker() {
-  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-    mt-help "${FUNCNAME[0]}"
-    return 0
-  fi
+  __mt_deprecated mt-setup-docker mt-wizard-docker
   mt-wizard-docker "$@"
 }
 
