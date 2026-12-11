@@ -98,7 +98,7 @@ setup_file() {
 @test "a removed command and an unlisted new command are both named" {
   local home="$BATS_TEST_TMPDIR/home"
   copy_framework "$home"
-  sed -i 's/^mt-hub() {$/__mt_hub_gone() {/' "$home/.bash.d/20-vcs/53-vcs-insight.sh"
+  sed -i.bak 's/^mt-hub() {$/__mt_hub_gone() {/' "$home/.bash.d/20-vcs/53-vcs-insight.sh"
   printf 'mt-brand-new() { :; }\n' >> "$home/.bash.d/02-utilities/99-utils.sh"
   public_commands "$home" > "$BATS_TEST_TMPDIR/commands"
 
