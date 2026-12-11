@@ -91,12 +91,13 @@ if command -v terraform > /dev/null 2>&1; then complete -C "$(which terraform)" 
 #   One {object, size, updated} JSON line per state object
 #######################################
 __mt_tf_state_list() {
-  local url="$1" bucket pattern listing
+  local url="$1" bucket pattern listing shown
   bucket="${url#gs://}"
   bucket="${bucket%%/*}"
   pattern="$url"
   [[ "$url" == *"$TF_STATE_SUFFIX" ]] || pattern="${url%/}/**"
-  listing=$(__mt_gcl_run "listing ${url}" gcloud storage objects list "$pattern" --format='json(name,size,update_time,noncurrent_time)') || return $?
+  shown=$(__mt_strip_control_chars <<< "$url")
+  listing=$(__mt_gcl_run "listing ${shown}" gcloud storage objects list "$pattern" --format='json(name,size,update_time,noncurrent_time)') || return $?
   # Versioned buckets also list old versions, which carry noncurrent_time
   jq -c --arg bucket "$bucket" --arg suffix "$TF_STATE_SUFFIX" '.[]
     | select(.noncurrent_time == null and (.name | endswith($suffix)))
@@ -114,7 +115,9 @@ __mt_tf_state_list() {
 #   The summary JSON
 #######################################
 __mt_tf_state_read() {
-  local object="$1" with_addresses="$2" err_file summary rc=0
+  local object="$1" with_addresses="$2" err_file summary shown rc=0
+  # Object names are remote text: never print them raw or through echo -e
+  shown=$(__mt_strip_control_chars <<< "$object")
   err_file=$(mktemp)
   summary=$(
     gcloud storage cat "$object" 2> "$err_file" < /dev/null |
@@ -127,10 +130,10 @@ __mt_tf_state_read() {
     exit "${statuses[1]}"
   ) || rc=$?
   if [ "$rc" -eq 2 ] && [ -s "$err_file" ]; then
-    __mt_gcl_report_failure "reading ${object}" "$(cat "$err_file")"
+    __mt_gcl_report_failure "reading ${shown}" "$(cat "$err_file")"
     rc=$?
   elif [ "$rc" -ne 0 ] || [ -z "$summary" ]; then
-    echo -e "${CB_RED}🚨 Could not summarise ${object} (not a readable state file).${C_RESET}" >&2
+    printf '%b🚨 Could not summarise %s (not a readable state file).%b\n' "$CB_RED" "$shown" "$C_RESET" >&2
     rc=1
   else
     printf '%s\n' "$summary"
@@ -183,7 +186,7 @@ tf-state-summary() {
   __mt_gcl_preflight || return $?
 
   local -A seen=()
-  local target listing entry object summary records="" rc denied="" failed=""
+  local target listing entry object summary shown records="" rc denied="" failed=""
   for target in "${targets[@]}"; do
     rc=0
     listing=$(__mt_tf_state_list "$target") || rc=$?
@@ -192,11 +195,12 @@ tf-state-summary() {
       continue
     fi
     if [ -z "$listing" ]; then
+      shown=$(__mt_strip_control_chars <<< "$target")
       if [[ "$target" == *"$TF_STATE_SUFFIX" ]]; then
-        echo -e "${CB_RED}🚨 No state object at ${target}.${C_RESET}" >&2
+        printf '%b🚨 No state object at %s.%b\n' "$CB_RED" "$shown" "$C_RESET" >&2
         failed=1
       else
-        echo "ℹ️  No ${TF_STATE_SUFFIX} objects under ${target}" >&2
+        printf 'ℹ️  No %s objects under %s\n' "$TF_STATE_SUFFIX" "$shown" >&2
       fi
       continue
     fi
@@ -211,7 +215,8 @@ tf-state-summary() {
         continue
       fi
       if [ "$(jq -r '.supported' <<< "$summary")" != "true" ]; then
-        echo -e "${CB_YELLOW}⚠️  ${object}: unsupported state format v$(jq -r '.version // "?"' <<< "$summary")${C_RESET}" >&2
+        shown=$(__mt_strip_control_chars <<< "$object")
+        printf '%b⚠️  %s: unsupported state format v%s%b\n' "$CB_YELLOW" "$shown" "$(jq -r '.version // "?"' <<< "$summary")" "$C_RESET" >&2
       fi
       records+=$(jq -c --argjson summary "$summary" '. + {summary: $summary}' <<< "$entry")$'\n'
     done <<< "$listing"

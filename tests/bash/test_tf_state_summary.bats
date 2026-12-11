@@ -31,6 +31,7 @@ case "$1 $2" in
   "storage objects")
     case "$url" in
       "gs://tf-bkt/env/**") cat "$FIXTURES/listing_env.json" ;;
+      "gs://tf-bkt/evil/**") echo '[{"name":"evil/\u001b[31m\\033.tfstate","size":1}]' ;;
       gs://tf-bkt/missing.tfstate) echo "[]" ;;
       gs://tf-bkt/*.tfstate)
         printf '[{"name":"%s","size":10,"update_time":"2026-11-05T09:00:00+0000"}]' "${url#gs://tf-bkt/}"
@@ -184,4 +185,11 @@ STUB
   run --separate-stderr tf-state-summary gs://tf-bkt/missing.tfstate
   [ "$status" -eq 1 ]
   [[ "$stderr" == *"No state object at gs://tf-bkt/missing.tfstate"* ]]
+}
+
+@test "escape sequences in an object name are not interpreted or passed through" {
+  run --separate-stderr tf-state-summary 'gs://tf-bkt/a\033]0;x' $'gs://tf-bkt/b\033[31m' gs://tf-bkt/evil
+  [[ "$stderr" == *'under gs://tf-bkt/a\033]0;x'* ]]
+  [[ "$stderr" == *'gs://tf-bkt/evil/[31m\033.tfstate'* ]]
+  [[ "$output$stderr" != *$'\033'* ]]
 }
