@@ -21,9 +21,12 @@ REGENERATE="UPDATE_PUBLIC_INTERFACE=1 bats tests/bash/test_public_interface.bats
 copy_framework() {
   local dest="$1" repo_root="$BATS_TEST_DIRNAME/../.."
   mkdir -p "$dest"
+  # Filtered in the shell: BSD grep and tar lack the GNU options for this
   (cd "$repo_root" && git ls-files -z --cached --others --exclude-standard .bash.d .bashrc |
-    grep -zvE '^\.bash\.d/(40-private|lib/private)/' |
-    tar --null --ignore-failed-read -T - -cf - 2> /dev/null) | tar -xf - -C "$dest"
+    while IFS= read -r -d '' file; do
+      case "$file" in .bash.d/40-private/* | .bash.d/lib/private/*) continue ;; esac
+      [ -e "$file" ] && printf '%s\0' "$file"
+    done | tar --null -T - -cf -) | tar -xf - -C "$dest"
 }
 
 # Print the commands the framework in fake HOME <dir> defines. Tools that

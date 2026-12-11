@@ -2,7 +2,7 @@
 # ------------------------------------------
 # Bats: gcl-lb-tls-audit in .bash.d/10-infra/36-gcp-network.sh
 # ------------------------------------------
-# gcloud, openssl and getent are stubs that log their argv. Fixtures come from
+# gcloud, openssl and getent are stubs that log their argv, timeout is a stub. Fixtures come from
 # tests/bash/fixtures/gcl_lb_tls with expiry dates filled in relative to today.
 # STUB_DENY=<word> makes that gcloud call fail with a permission error.
 
@@ -61,6 +61,8 @@ else
   cat "$SERVED/$host"
 fi
 STUB
+  # macOS has no timeout: run the command that follows the duration
+  printf '#!/bin/sh\nshift\nexec "$@"\n' > "$BATS_TEST_TMPDIR/bin/timeout"
   cat > "$BATS_TEST_TMPDIR/bin/getent" << 'STUB'
 #!/usr/bin/env bash
 echo "getent $*" >> "$PROBES"
