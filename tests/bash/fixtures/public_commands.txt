@@ -297,6 +297,7 @@ tf-iam
 tf-refresh
 tf-replace
 tf-scan
+tf-state-summary
 tf-val-all
 tf-yaml
 tfa
