@@ -367,6 +367,7 @@ Complex bash functions, framework utilities, and automated workflows.
 ### Infrastructure as Code
 | Command | Description |
 |---|---|
+| `tf-state-summary` | Terraform: Summarise remote state in GCS without 'terraform init'. Only the |
 | `tf-val-all` | Terraform: Recursively validate and scan all Terraform directories |
 
 ### Infrastructure: Conftest (OPA Policy Testing)
