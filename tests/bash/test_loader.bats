@@ -16,6 +16,7 @@ setup() {
 # Create module <relative path> that records its name, then runs [body]
 module() {
   mkdir -p "$(dirname "$fake_home/.bash.d/$1")"
+  # shellcheck disable=SC2016
   printf 'LOADED="${LOADED:+$LOADED }%s"\n%s\n' "$1" "${2:-}" > "$fake_home/.bash.d/$1"
 }
 
