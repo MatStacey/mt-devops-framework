@@ -31,9 +31,16 @@ if [ "${BASH_VERSINFO[0]}" -lt "$MT_MIN_BASH_MAJOR" ]; then
 fi
 
 if [ -d "$HOME/.bash.d" ]; then
+    # Hidden folders belong to other tools. The list is read in full first and
+    # modules get no stdin, so a module cannot change which modules load.
+    mt_modules=()
     while IFS= read -r -d '' f; do
-        [ -r "$f" ] && source "$f"
-    done < <(find -L "$HOME/.bash.d" -type f -name "*.sh" -not -path "*/config/themes/*" -not -path "*/\.dev/*" -not -name "install.sh" -print0 | sort -z)
+        mt_modules+=("$f")
+    done < <(find -L "$HOME/.bash.d" -mindepth 1 -type d -name ".*" -prune -o -type f -name "*.sh" -not -path "*/config/themes/*" -not -name "install.sh" -print0 | LC_ALL=C sort -z)
+    for f in "${mt_modules[@]}"; do
+        [ -r "$f" ] && source "$f" < /dev/null
+    done
+    unset mt_modules f
 fi
 
 # If not running interactively, stop here -- skip the prompt/history/
