@@ -136,6 +136,8 @@ Execute the installation script. This safely backs up your default `.bashrc`, co
 
 **Prefer a guided setup?** Run `./install-wizard.sh` instead. It does everything `install.sh` does, then walks you through choosing an install type (Full, or Custom to pick individual optional tools like Terraform, the Google Cloud CLI, kubectl, and Speedtest), configuring each settings category, and setting up AI -- all via simple prompts, no extra dependencies required to run the wizard itself.
 
+**Keeping your own settings:** put personal additions in `~/.bashrc.local` (sourced at the end of `.bashrc`) or as modules in `~/.bash.d/40-private/`. Updates replace `~/.bashrc` only while it is an unmodified framework copy, keeping a timestamped backup; an edited one is left alone and the new copy is written to `~/.bashrc.mt-new`.
+
 ### 3. Automated Bootstrapping
 
 At the end of the installation, you will be prompted to bootstrap system dependencies:
