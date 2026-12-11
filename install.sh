@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -e
 
+# The framework needs this Bash major version or later (macOS /bin/bash is 3.2)
+MT_MIN_BASH_MAJOR=4
+if [ "${BASH_VERSINFO[0]}" -lt "$MT_MIN_BASH_MAJOR" ]; then
+  echo "MT DevOps Framework needs Bash ${MT_MIN_BASH_MAJOR}+ (this is ${BASH_VERSION}); nothing was installed. Install it, e.g. 'brew install bash' on macOS." >&2
+  exit 1
+fi
+
 HOME_DIR="$HOME"
 TARGET_BASHD="$HOME_DIR/.bash.d"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
