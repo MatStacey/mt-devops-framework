@@ -58,7 +58,9 @@ case "$1 $2" in
 esac
 exit 1
 STUB
-  chmod +x "$BATS_TEST_TMPDIR/bin/gcloud"
+  # The module sources kubectl's completion at load: keep the host's out
+  printf '#!/bin/sh\n' > "$BATS_TEST_TMPDIR/bin/kubectl"
+  chmod +x "$BATS_TEST_TMPDIR/bin/gcloud" "$BATS_TEST_TMPDIR/bin/kubectl"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
   # shellcheck disable=SC1091
   source "$repo_root/.bash.d/02-utilities/39-http-client.sh"
