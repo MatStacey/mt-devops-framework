@@ -22,6 +22,14 @@
 # has no effect on cross-directory order, so it does not need to relate
 # to its directory's number (e.g. 10-infra/30-gcp-config.sh is correct —
 # it just means "loads before 10-infra/40-terraform-k8s.sh").
+
+# The framework needs this Bash major version or later (macOS /bin/bash is 3.2)
+MT_MIN_BASH_MAJOR=4
+if [ "${BASH_VERSINFO[0]}" -lt "$MT_MIN_BASH_MAJOR" ]; then
+    echo "MT DevOps Framework needs Bash ${MT_MIN_BASH_MAJOR}+ (this is ${BASH_VERSION}); nothing was loaded. Install it, e.g. 'brew install bash' on macOS." >&2
+    return
+fi
+
 if [ -d "$HOME/.bash.d" ]; then
     while IFS= read -r -d '' f; do
         [ -r "$f" ] && source "$f"

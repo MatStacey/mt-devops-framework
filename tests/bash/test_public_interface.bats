@@ -21,9 +21,12 @@ REGENERATE="UPDATE_PUBLIC_INTERFACE=1 bats tests/bash/test_public_interface.bats
 copy_framework() {
   local dest="$1" repo_root="$BATS_TEST_DIRNAME/../.."
   mkdir -p "$dest"
+  # Filtered in the shell: BSD grep and tar lack the GNU options for this
   (cd "$repo_root" && git ls-files -z --cached --others --exclude-standard .bash.d .bashrc |
-    grep -zvE '^\.bash\.d/(40-private|lib/private)/' |
-    tar --null --ignore-failed-read -T - -cf - 2> /dev/null) | tar -xf - -C "$dest"
+    while IFS= read -r -d '' file; do
+      case "$file" in .bash.d/40-private/* | .bash.d/lib/private/*) continue ;; esac
+      [ -e "$file" ] && printf '%s\0' "$file"
+    done | tar --null -T - -cf -) | tar -xf - -C "$dest"
 }
 
 # Print the commands the framework in fake HOME <dir> defines. Tools that
@@ -71,7 +74,10 @@ write_snapshot() {
 setup_file() {
   export FRAMEWORK_HOME="$BATS_FILE_TMPDIR/home"
   copy_framework "$FRAMEWORK_HOME"
-  public_commands "$FRAMEWORK_HOME" > "$BATS_FILE_TMPDIR/commands"
+  public_commands "$FRAMEWORK_HOME" > "$BATS_FILE_TMPDIR/commands" || {
+    cat "$FRAMEWORK_HOME/load.err" >&2
+    return 1
+  }
   config_keys "$FRAMEWORK_HOME" > "$BATS_FILE_TMPDIR/config_keys"
   if [ -n "${UPDATE_PUBLIC_INTERFACE:-}" ]; then
     write_snapshot "$BATS_TEST_DIRNAME/$COMMANDS_SNAPSHOT" "$BATS_FILE_TMPDIR/commands" "Public commands"
@@ -92,7 +98,7 @@ setup_file() {
 @test "a removed command and an unlisted new command are both named" {
   local home="$BATS_TEST_TMPDIR/home"
   copy_framework "$home"
-  sed -i 's/^mt-hub() {$/__mt_hub_gone() {/' "$home/.bash.d/20-vcs/53-vcs-insight.sh"
+  sed -i.bak 's/^mt-hub() {$/__mt_hub_gone() {/' "$home/.bash.d/20-vcs/53-vcs-insight.sh"
   printf 'mt-brand-new() { :; }\n' >> "$home/.bash.d/02-utilities/99-utils.sh"
   public_commands "$home" > "$BATS_TEST_TMPDIR/commands"
 

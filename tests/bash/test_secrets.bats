@@ -33,6 +33,11 @@ with open("$fake_manager_calls", "a") as f:
 PYEOF
 }
 
+# Octal permissions, with GNU or BSD stat
+file_mode() {
+  stat -c '%a' "$1" 2> /dev/null || stat -f '%Lp' "$1"
+}
+
 # ---------- __mt_write_secret ----------
 
 @test "write_secret creates SECRETS_DIR/SECRETS_FILE with correct permissions on first write" {
@@ -40,8 +45,8 @@ PYEOF
 
   [ -d "$SECRETS_DIR" ]
   [ -f "$SECRETS_FILE" ]
-  [ "$(stat -c '%a' "$SECRETS_DIR")" = "700" ]
-  [ "$(stat -c '%a' "$SECRETS_FILE")" = "600" ]
+  [ "$(file_mode "$SECRETS_DIR")" = "700" ]
+  [ "$(file_mode "$SECRETS_FILE")" = "600" ]
   grep -qF 'export MY_TOKEN=abc123' "$SECRETS_FILE"
 }
 
@@ -132,6 +137,18 @@ PYEOF
   __mt_delete_secret "DELETE_TOKEN" ""
 
   grep -qF 'unregister DELETE_TOKEN' "$fake_manager_calls"
+}
+
+@test "delete_secret leaves SECRETS_FILE alone when it cannot be filtered" {
+  __mt_write_secret "KEEP_TOKEN" "keep-me"
+  # shellcheck disable=SC2317
+  grep() { return 2; }
+
+  run __mt_delete_secret "DELETE_TOKEN" ""
+
+  unset -f grep
+  [ "$status" -eq 1 ]
+  grep -qF 'export KEEP_TOKEN=keep-me' "$SECRETS_FILE"
 }
 
 @test "delete_secret on a non-existent SECRETS_FILE does not error and still unregisters" {

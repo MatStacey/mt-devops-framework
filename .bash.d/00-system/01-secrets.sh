@@ -74,9 +74,15 @@ __mt_delete_secret() {
   local name="$1" paired="$2"
 
   if [ -f "$SECRETS_FILE" ]; then
-    local tmp_file
+    local tmp_file pattern="${name}${paired:+|${paired}}" grep_rc=0
     tmp_file=$(mktemp)
-    grep -v -E "^export (${name}|${paired})=" "$SECRETS_FILE" > "$tmp_file"
+    grep -v -E "^export (${pattern})=" "$SECRETS_FILE" > "$tmp_file" || grep_rc=$?
+    # grep exits 1 when no lines remain and above 1 on an error
+    if [ "$grep_rc" -gt 1 ]; then
+      rm -f "$tmp_file"
+      echo -e "${CB_RED}🚨 Could not rewrite ${SECRETS_FILE}; ${name} was not removed.${C_RESET}" >&2
+      return 1
+    fi
     mv "$tmp_file" "$SECRETS_FILE"
     chmod 600 "$SECRETS_FILE"
   fi
@@ -417,7 +423,7 @@ __mt_secrets_delete_by_name() {
   local desc_line paired
   desc_line=$(python3 "$SECRETS_MANAGER" describe "$name") || return 1
   paired="${desc_line#*|}"
-  __mt_delete_secret "$name" "$paired"
+  __mt_delete_secret "$name" "$paired" || return 1
   echo -e "${CB_GREEN}✅ ${name} removed.${C_RESET}"
 }
 

@@ -48,9 +48,9 @@ PY
   [[ "$output" == *"adc=<unset>"* ]]
   [[ "$output" == *"secret=<unset>"* ]]
   [[ "$output" != *hunter2* && "$output" != */real/key.json* ]]
-  local home_dir
+  local home_dir tmp_root="${TMPDIR:-/tmp}"
   home_dir=$(sed -n 's/^home=//p' <<< "$output")
-  [[ "$home_dir" == /tmp/* || "$home_dir" == "${TMPDIR:-/tmp}"/* ]]
+  [[ "$home_dir" == /tmp/* || "$home_dir" == "${tmp_root%/}"/* ]]
   [ "$home_dir" != "$HOME" ]
   [ ! -e "$home_dir" ]
   [[ "$output" == *"cloudsdk=/"* ]]

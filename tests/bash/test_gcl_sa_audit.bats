@@ -12,6 +12,11 @@
 # shellcheck disable=SC2154  # $stderr is set by `run --separate-stderr`
 bats_require_minimum_version 1.5.0
 
+# RFC3339 timestamp 24 hours ago, without GNU date
+yesterday() {
+  jq -nr 'now - 86400 | strftime("%Y-%m-%dT%H:%M:%SZ")'
+}
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -19,7 +24,7 @@ setup() {
   ln -s "$repo_root/.bash.d/lib" "$HOME/.bash.d/lib"
   export FIXTURES="$BATS_TEST_TMPDIR/fixtures" GCLOUD_LOG="$BATS_TEST_TMPDIR/gcloud.log"
   cp -r "$BATS_TEST_DIRNAME/fixtures/gcl_sa_audit" "$FIXTURES"
-  sed -i "s|__RECENT__|$(date -u -d '-1 day' +%Y-%m-%dT%H:%M:%SZ)|g" "$FIXTURES"/keys_*.json
+  sed -i.bak "s|__RECENT__|$(yesterday)|g" "$FIXTURES"/keys_*.json
   cat > "$BATS_TEST_TMPDIR/bin/gcloud" << 'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$GCLOUD_LOG"
@@ -183,7 +188,7 @@ deployer WILDCARD_POOL+SECRETS" ]
 @test "terminal control characters in fixture values are stripped" {
   mkdir -p "$BATS_TEST_TMPDIR/fx"
   cp "$FIXTURES"/*.json "$BATS_TEST_TMPDIR/fx/"
-  sed -i 's|subject/REPLACE_ME|subject/REPLACE_ME\\u001b[31m|' "$BATS_TEST_TMPDIR/fx/sa_policy_deployer.json"
+  sed -i.bak 's|subject/REPLACE_ME|subject/REPLACE_ME\\u001b[31m|' "$BATS_TEST_TMPDIR/fx/sa_policy_deployer.json"
   FIXTURES="$BATS_TEST_TMPDIR/fx" run --separate-stderr gcl-sa-audit -p proj-a --check wif
   [[ "$output" == *"PLACEHOLDER_SUBJECT"* ]]
   [[ "$output" != *$'\033'* ]]
@@ -300,7 +305,7 @@ deployer WILDCARD_POOL+SECRETS" ]
 
 @test "inventory rows alone are not findings" {
   printf '[{"name":"k/fresh1","validAfterTime":"%s","validBeforeTime":"2099-01-01T00:00:00Z","disabled":false}]' \
-    "$(date -u -d '-1 day' +%Y-%m-%dT%H:%M:%SZ)" > "$FIXTURES/keys_runner.json"
+    "$(yesterday)" > "$FIXTURES/keys_runner.json"
   run --separate-stderr gcl-sa-audit -p proj-b --check keys
   [ "$status" -eq 0 ]
   [[ "$output" == *$'key=fresh1 created='*$'\t-'* ]]

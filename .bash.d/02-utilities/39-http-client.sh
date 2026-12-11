@@ -24,7 +24,7 @@ __mt_http_redact() {
   for secret in "$@"; do
     [ -n "$secret" ] && text="${text//"$secret"/***}"
   done
-  sed -E 's#(://)[^/@[:space:]]+@#\1***@#' <<< "$text" | __mt_strip_control_chars
+  LC_ALL=C sed -E 's#(://)[^/@[:space:]]+@#\1***@#' <<< "$text" | __mt_strip_control_chars
 }
 
 #######################################
