@@ -15,7 +15,9 @@ setup() {
   mkdir -p "$HOME" "$repo/.bash.d/lib/registry"
   ln -s "$repo/.bash.d" "$HOME/.bash.d"
 
+  # shellcheck disable=SC2016
   printf 'PS1=$(__cloud_ps1)\n# version 2\n' > "$repo/.bashrc"
+  # shellcheck disable=SC2016
   printf 'PS1=$(__cloud_ps1)\n# version 1\n' > "$BATS_TEST_TMPDIR/old_bashrc"
   cksum < "$BATS_TEST_TMPDIR/old_bashrc" > "$repo/.bash.d/lib/registry/bashrc_versions.txt"
   cksum < "$repo/.bashrc" >> "$repo/.bash.d/lib/registry/bashrc_versions.txt"
