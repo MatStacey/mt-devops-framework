@@ -327,6 +327,7 @@ __mt_menu_gcp_ps_pull() { __mt_menu_prompt_arg "Pub/Sub subscription name" gcl-p
 
 __mt_menu_tf_replace() { __mt_menu_prompt_arg "Terraform resource address" tf-replace; }
 __mt_menu_tf_yaml() { __mt_menu_prompt_arg "YAML var file path" tf-yaml; }
+__mt_menu_tf_state_summary() { __mt_menu_prompt_arg "gs:// bucket, prefix or .tfstate path" tf-state-summary; }
 __mt_menu_conftest() { __mt_menu_prompt_arg "File(s) to test against policy/" mt-conftest; }
 __mt_menu_conftest_verify() { mt-conftest --verify; }
 __mt_menu_gcs_summary() { __mt_menu_prompt_arg "GCS location (gs://bucket[/prefix])" gcl-gcs-summary; }
@@ -802,6 +803,7 @@ __mt_menu_terraform() {
   __mt_menu_submenu "🏔️  Terraform" \
     "Validate All Terraform (tf-val-all)" tf-val-all \
     "Scan with Checkov (tf-scan)" __mt_menu_tf_scan \
+    "Summarise Remote State in GCS (tf-state-summary)" __mt_menu_tf_state_summary \
     "Clean Terraform Caches (tf-clean)" tf-clean \
     "Generate IAM Bindings (tf-ai-iam)" tf-ai-iam \
     "Plan Resource Replacement (tf-replace)" __mt_menu_tf_replace \

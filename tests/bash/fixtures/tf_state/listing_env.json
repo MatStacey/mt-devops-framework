@@ -1,0 +1,7 @@
+[{"name":"env/dev/default.tfstate","size":1900,"update_time":"2026-10-01T09:00:00+0000","noncurrent_time":"2026-11-01T09:00:00+0000"},
+ {"bucket":"tf-bkt","name":"env/dev/default.tfstate","size":2048,"update_time":"2026-11-01T09:00:00+0000"},
+ {"bucket":"tf-bkt","name":"env/dev/default.tflock","size":120,"update_time":"2026-11-01T09:00:00+0000"},
+ {"bucket":"tf-bkt","name":"env/prod/default.tfstate","size":1024,"update_time":"2026-11-02T09:00:00+0000"},
+ {"bucket":"tf-bkt","name":"env/prod/default.tfstate.backup","size":1000,"update_time":"2026-11-02T08:00:00+0000"},
+ {"bucket":"tf-bkt","name":"env/copy/default.tfstate","size":2000,"update_time":"2026-11-03T09:00:00+0000"},
+ {"bucket":"tf-bkt","name":"env/empty/default.tfstate","size":150,"update_time":"2026-11-04T09:00:00+0000"}]
