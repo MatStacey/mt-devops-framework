@@ -102,8 +102,8 @@ Conventional Commit messages since the last tag and bumps the version
 (`fix:` -> patch, `feat:` -> minor, anything else -> patch).
 
 A commit marked as breaking -- a `!` after the type (`feat!:`) or a
-`BREAKING CHANGE:` footer -- would bump the **major** version, so from `v0.x`
-it would release `v1.0.0`. The `Block Unintended Major Release` step stops
+`BREAKING CHANGE:` footer -- would bump the **major** version, for example from
+`v1.4.2` to `v2.0.0`. The `Block Unintended Major Release` step stops
 that before any tag is pushed, unless the `ALLOW_MAJOR_RELEASE` repository
 variable is `true`.
 
@@ -127,7 +127,7 @@ stays in the history since the last tag. Recover in one of two ways:
   prints the exact command, for example:
 
   ```bash
-  git tag v0.148.1 <merge-commit-sha> && git push origin v0.148.1
+  git tag v1.4.3 <merge-commit-sha> && git push origin v1.4.3
   ```
 
   That tag has no GitHub Release of its own; the next merge releases as

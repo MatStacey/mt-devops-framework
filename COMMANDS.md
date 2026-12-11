@@ -19,8 +19,6 @@ Shortcuts for common commands and CLI replacements.
 | `pip-load` | Dev: Python - Install pip requirements |
 | `pip-save` | Dev: Python - Save pip requirements |
 | `ruff-fmt` | Dev: Python - Format Python files and imports using Ruff (recursive, rewrites files; see ruff-check) |
-| `sh-fmt-all` | Dev: Shell - Format all shell scripts in current directory (recursive) |
-| `shfmtlw` | Dev: Shell - Format all shell scripts in current directory (recursive) (Alias) |
 | `venv-make` | Dev: Python - Create & active Python venv |
 | `venv-up` | Dev: Python - Activate existing Python venv |
 
@@ -39,7 +37,6 @@ Shortcuts for common commands and CLI replacements.
 | `gcl-iam-ls` | GCP: IAM - List service accounts in active project |
 | `gcl-ps-subs` | GCP: PubSub - List subscriptions |
 | `gcl-ps-topics` | GCP: PubSub - List topics |
-| `gcp-crf-ls` | GCP: Cloud Run Functions - List functions |
 | `gcs-ls` | GCP: Cloud Storage - List buckets or contents |
 
 ### Modern CLI Replacements
@@ -80,10 +77,16 @@ Shortcuts for common commands and CLI replacements.
 | `reload` | System: Reload Bash profile and caches |
 | `sys-update-install` | System: Update, Upgrade, Boostrap, and Reload |
 
+### Terraform & Kubernetes Wrappers
+| Command | Description |
+|---|---|
+| `tf-scan` | Terraform: Scan local terraform directory (./terraform) with Checkov |
+
 ### Terraform Aliases
 | Command | Description |
 |---|---|
 | `tf` | Terraform: Core Execution |
+| `tf-refresh` | Terraform: Refresh state without applying changes (Modern) |
 | `tfa` | Terraform: Apply changes |
 | `tfap` | Terraform: Apply the saved plan file |
 | `tfay` | Terraform: Apply changes (Auto-Approve) |
@@ -97,7 +100,6 @@ Shortcuts for common commands and CLI replacements.
 | `tfp` | Terraform: Generate execution plan |
 | `tfpd` | Terraform: Generate destruction plan |
 | `tfpo` | Terraform: Generate a saved plan file (tfplan) |
-| `tf-refresh` | Terraform: Refresh state without applying changes (Modern) |
 | `tfs` | Terraform: State management commands |
 | `tfsh` | Terraform: Show current state or plan |
 | `tfsls` | Terraform: List resources in state |
@@ -112,11 +114,6 @@ Shortcuts for common commands and CLI replacements.
 | `tfwst` | Terraform: Select an existing workspace |
 | `tfwsw` | Terraform: Show the current workspace name |
 | `tfy` | Terraform: Shortcut alias for tf-yaml |
-
-### Terraform & Kubernetes Wrappers
-| Command | Description |
-|---|---|
-| `tf-scan` | Terraform: Scan local terraform directory (./terraform) with Checkov |
 
 ### Version Control (Git) - Core Helpers
 | Command | Description |
@@ -168,13 +165,6 @@ Complex bash functions, framework utilities, and automated workflows.
 | `mt-set-radar-index-warning-threshold` | Config: Set how many repos mt-radar --index can be about to actually |
 | `mt-set-theme` | Config: Set terminal color theme |
 | `mt-setup` | Config: Launch the interactive Master Setup Wizard Menu |
-| `mt-setup-ai` | Config: Interactive AI Setup Menu (deprecated alias) |
-| `mt-setup-cicd` | Config: Interactive CI/CD Setup Menu (deprecated alias) |
-| `mt-setup-docker` | Config: Interactive Docker Setup Menu (deprecated alias) |
-| `mt-setup-exports` | Config: Interactive Exports Setup Menu (deprecated alias) |
-| `mt-setup-git` | Config: Interactive Git Setup Menu (deprecated alias) |
-| `mt-setup-paths` | Config: Interactive Paths Setup Menu (deprecated alias) |
-| `mt-setup-system` | Config: Interactive System Setup Menu (deprecated alias) |
 | `mt-toggle-ai` | Config: Toggle global AI prompt and workflow integration (true/false) |
 | `mt-toggle-display` | Config: Show/hide individual prompt segments (Git, GCP, AI provider, |
 | `mt-toggle-format-on-push` | Config: Toggle global format-on-push behavior (true/false) |
@@ -209,6 +199,16 @@ Complex bash functions, framework utilities, and automated workflows.
 | `k8s-status` | Kubernetes: Dashboard summarizing the active context -- cluster, |
 | `k8s-tail` | Kubernetes: Concurrently tail logs from multiple selected pods |
 
+### Development & Build Tools
+| Command | Description |
+|---|---|
+| `sh-fmt-all` | Dev: Shell - Format all shell scripts in current directory (recursive) |
+
+### Docker -> Kubernetes/Helm/Minikube Bridge
+| Command | Description |
+|---|---|
+| `docker-deploy` | Docker->Helm bridge: Run a locally-built image on whichever cluster is |
+
 ### Docker: Container Management Utilities
 | Command | Description |
 |---|---|
@@ -237,11 +237,6 @@ Complex bash functions, framework utilities, and automated workflows.
 | `docker-release` | Docker: Build and push in one step -- the convenience wrapper around |
 | `docker-tag` | Docker: Tag a locally-built image with a registry's fully-qualified |
 
-### Docker -> Kubernetes/Helm/Minikube Bridge
-| Command | Description |
-|---|---|
-| `docker-deploy` | Docker->Helm bridge: Run a locally-built image on whichever cluster is |
-
 ### Framework: Repository Scaffolding from Blueprints
 | Command | Description |
 |---|---|
@@ -260,11 +255,11 @@ Complex bash functions, framework utilities, and automated workflows.
 | `gcl-get-region` | GCP: Print active compute region (shortcut for `gcl-get region`) |
 | `gcl-get-user` | GCP: Print active user account (shortcut for `gcl-get user`) |
 | `gcl-get-zone` | GCP: Print active compute zone (shortcut for `gcl-get zone`) |
+| `gcl-login` | GCP: Login to user & application default |
+| `gcl-login-adc` | GCP: Login to application default only |
 | `gcl-org-policies` | GCP: List org policies for a project |
+| `gcl-set-project` | GCP: Switch active project |
 | `gcl-update` | GCP: Update Google Cloud CLI tools |
-| `gcp-login` | GCP: Login to user & application default |
-| `gcp-login-adc` | GCP: Login to application default only |
-| `gcp-set-project` | GCP: Switch active project |
 
 ### GCP: Read-Only Cross-Project Reconnaissance
 | Command | Description |
@@ -302,17 +297,30 @@ Complex bash functions, framework utilities, and automated workflows.
 | `gcl-logging-search` | GCP: Count where a text term appears in Cloud Logging across projects -- |
 | `gcl-metric-read` | GCP: Read Cloud Monitoring time series for a metric over a time window (gcloud |
 | `gcl-monitoring-inventory` | GCP: Inventory of a project's monitoring setup: alert policies, dashboards, |
+| `gcl-sku-price` | GCP: Look up Cloud Billing catalogue prices (list prices, not your |
 
 ### GCP: Resources & Services
 | Command | Description |
 |---|---|
 | `bq-query` | GCP: Run standard SQL query in BigQuery |
 | `gcl-as-json` | GCP: Run any gcloud command and output as formatted JSON |
-| `gcp-crf-logs` | GCP: Tail logs of a Cloud Run Function |
-| `gcp-gar-docker` | GCP: Configure Docker auth for Artifact Registry |
-| `gcp-get-secret` | GCP: Read the latest payload of a secret |
-| `gcp-iam-show` | GCP: View IAM policy for one or more projects, or the roles one member |
-| `gcp-ps-pull` | GCP: Pull and auto-ack one message from a Pub/Sub subscription |
+| `gcl-crf-logs` | GCP: Tail logs of a Cloud Run Function |
+| `gcl-crf-ls` | GCP: Cloud Run Functions - List functions |
+| `gcl-gar-docker` | GCP: Configure Docker auth for Artifact Registry |
+| `gcl-get-secret` | GCP: Read the latest payload of a secret |
+| `gcl-iam-show` | GCP: View IAM policy for one or more projects, or the roles one member |
+| `gcl-ps-pull` | GCP: Pull and auto-ack one message from a Pub/Sub subscription |
+
+### GCP: Service Account Trust Audit (read-only)
+| Command | Description |
+|---|---|
+| `gcl-sa-audit` | GCP: Audit who can act as each service account and Cloud Run service. |
+
+### GCP: VPC Network Dependency Inventory
+| Command | Description |
+|---|---|
+| `gcl-lb-tls-audit` | GCP: Report the certificates behind every HTTPS load balancer: expiry, |
+| `gcl-network-deps` | GCP: List everything in a project that still references a VPC network -- |
 
 ### General System Utilities
 | Command | Description |
@@ -373,6 +381,11 @@ Complex bash functions, framework utilities, and automated workflows.
 | `mt-export` | LLM: Export codebase to text/zip for LLM context window using dynamic schemas |
 | `mt-export-cleanup` | LLM: Safely remove stale mt-export output from EXPORT_DIR |
 
+### MT Repo Radar - AI & Heuristic Metadata Dashboard
+| Command | Description |
+|---|---|
+| `mt-radar` | System: Interactive AI-powered Repository Dashboard. An unfiltered |
+
 ### Minikube (Local Kubernetes Cluster) Tools
 | Command | Description |
 |---|---|
@@ -385,12 +398,6 @@ Complex bash functions, framework utilities, and automated workflows.
 | `mk-status` | Minikube: Dashboard summarizing a local cluster's lifecycle state -- |
 | `mk-stop` | Minikube: Stop a local cluster without destroying it -- state is |
 | `mk-tunnel` | Minikube: Open a network tunnel so LoadBalancer-type services get a |
-
-### MT Repo Radar - AI & Heuristic Metadata Dashboard
-| Command | Description |
-|---|---|
-| `mt-hub` | Repo Radar: Deprecated name for mt-radar, kept as a thin forwarding |
-| `mt-radar` | System: Interactive AI-powered Repository Dashboard. An unfiltered |
 
 ### MyTools Documentation & Runner
 | Command | Description |
@@ -452,22 +459,12 @@ Complex bash functions, framework utilities, and automated workflows.
 | `mt-add-nvd-key` | Repo: Interactively add or update your NVD (National Vulnerability |
 | `mt-secrets` | System: Interactive menu for managing the framework's supported |
 
-### System Diagnostics ("mt-doctor")
-| Command | Description |
-|---|---|
-| `mt-doctor` | System: Diagnostic health-check for the framework's environment -- |
-
 ### System & Environment Bootstrap
 | Command | Description |
 |---|---|
 | `bootstrap` | System: Bootstrap missing dependencies (Debian/WSL via APT, macOS via Homebrew) |
 | `sys-install` | System: Updates system packages and clears pending-update marker |
 | `sys-update` | System: Updates system packages (APT on Debian/WSL, Homebrew on macOS) |
-
-### System: Interactive Master Menu
-| Command | Description |
-|---|---|
-| `mt-menu` | System: Launch the interactive master router for the entire framework. |
 
 ### System & Navigation Aliases
 | Command | Description |
@@ -477,16 +474,30 @@ Complex bash functions, framework utilities, and automated workflows.
 | `win-export` | System: Open ~/vcs/personal/exports in the platform's native file manager (shortcut for `win export`) |
 | `win-vcs` | System: Open ~/vcs in the platform's native file manager (shortcut for `win vcs`) |
 
+### System Diagnostics ("mt-doctor")
+| Command | Description |
+|---|---|
+| `mt-doctor` | System: Diagnostic health-check for the framework's environment -- |
+
 ### System Uninstaller ("mt-uninstall")
 | Command | Description |
 |---|---|
 | `mt-uninstall` | System: Completely remove the MT DevOps Framework from this machine -- |
 
+### System: Interactive Master Menu
+| Command | Description |
+|---|---|
+| `mt-menu` | System: Launch the interactive master router for the entire framework. |
+
 ### Terraform & AI Integrations
 | Command | Description |
 |---|---|
 | `tf-ai-iam` | AI: Analyze Terraform codebase for IAM requirements and optionally generate script |
-| `tf-iam` | AI: Analyze Terraform codebase for IAM requirements and optionally generate script (Alias for tf-ai-iam) |
+
+### Terraform & Kubernetes Wrappers
+| Command | Description |
+|---|---|
+| `terraform` | Terraform: Core wrapper (preserves args) |
 
 ### Terraform Aliases
 | Command | Description |
@@ -494,11 +505,6 @@ Complex bash functions, framework utilities, and automated workflows.
 | `tf-clean` | Terraform: Aggressively clean local caching (.terraform, locks, plans) |
 | `tf-replace` | Terraform: Replace a specific resource (Modern alternative to taint) |
 | `tf-yaml` | Terraform: Execute Terraform using a YAML config file for variables |
-
-### Terraform & Kubernetes Wrappers
-| Command | Description |
-|---|---|
-| `terraform` | Terraform: Core wrapper (preserves args) |
 
 ### Utilities: Authenticated HTTP Client
 | Command | Description |
@@ -532,33 +538,16 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `mt-html-check` | HTML: Validate a local HTML file for unbalanced tags and broken |
 
+### Utilities: Local-Network Device Discovery
+| Command | Description |
+|---|---|
+| `net-lan-devices` | Network: List the devices on the local network -- the ARP/neighbour table |
+
 ### Utilities: Temporary HTTP File Server
 | Command | Description |
 |---|---|
 | `mt-http-server` | System: Host the current directory over a temporary HTTP server. Only |
-| `mt-serve` | Utilities: Host the current directory over a temporary HTTP server |
 | `mt-server-manager` | Utilities: Interactive menu to manage the single mt-http-server |
-
-### Version Control: Bitbucket Cloud API Helpers
-| Command | Description |
-|---|---|
-| `bb-pr` | Bitbucket: Show a pull request's metadata, diff, diffstat or comments |
-
-### Version Control: Bitbucket Pipelines, Environments and Variables
-| Command | Description |
-|---|---|
-| `bb-deployments` | Bitbucket: Show deployment history -- the latest deployment of every |
-| `bb-env` | Bitbucket: List or create deployment environments |
-| `bb-pipeline-run` | Bitbucket: Trigger a pipeline on a branch or commit -- the default pipeline |
-| `bb-pipelines` | Bitbucket: List recent pipeline runs, show a run's steps, or print a |
-| `bb-var` | Bitbucket: List or add pipeline variables, repository-wide or per environment. |
-
-### Version Control: Confluence Cloud Read Helpers
-| Command | Description |
-|---|---|
-| `conf-folder` | Confluence: List a folder's direct children (pages, folders, ...) |
-| `conf-get` | Confluence: Read a page as plain text (or raw storage-format HTML) |
-| `conf-search` | Confluence: Search with a text term or a raw CQL query |
 
 ### Version Control (Git) - AI Workflows
 | Command | Description |
@@ -588,6 +577,11 @@ Complex bash functions, framework utilities, and automated workflows.
 | `mt-repos` | Git: Scan VCS root and list all local repositories, optionally |
 | `mt-repos-run` | Git: Run a git subcommand across every repo matching mt-repos' own |
 
+### Version Control (Git) - Pre-Publication Check
+| Command | Description |
+|---|---|
+| `git-publish-check` | Git: Check a repository's whole history before it is made public -- |
+
 ### Version Control (Git) - Profile Synchronization
 | Command | Description |
 |---|---|
@@ -602,6 +596,33 @@ Complex bash functions, framework utilities, and automated workflows.
 | `git-remote-diff` | Git: Diff two refs -- typically two remote-tracking branches -- without |
 | `git-remote-grep` | Git: Count pattern matches across one or more refs without checking |
 | `git-remote-show` | Git: Show a file's content as of a specific ref without checking that |
+
+### Version Control (Git) - Retired-Branch Audit
+| Command | Description |
+|---|---|
+| `mt-branch-audit` | Git: Audit branches with retired names (master, develop, qa, ...) across |
+
+### Version Control: Bitbucket Cloud API Helpers
+| Command | Description |
+|---|---|
+| `bb-pr` | Bitbucket: List a repository's pull requests, show one pull request's |
+
+### Version Control: Bitbucket Pipelines, Environments and Variables
+| Command | Description |
+|---|---|
+| `bb-deployments` | Bitbucket: Show deployment history -- the latest deployment of every |
+| `bb-env` | Bitbucket: List or create deployment environments |
+| `bb-pipeline-run` | Bitbucket: Trigger a pipeline on a branch or commit -- the default pipeline |
+| `bb-pipelines` | Bitbucket: List recent pipeline runs, show a run's steps, or print a |
+| `bb-var` | Bitbucket: List or add pipeline variables, repository-wide or per environment. |
+
+### Version Control: Confluence Cloud Read and Write Helpers
+| Command | Description |
+|---|---|
+| `conf-folder` | Confluence: List a folder's direct children (pages, folders, ...) |
+| `conf-get` | Confluence: Read a page as plain text (or raw storage-format HTML) |
+| `conf-put` | Confluence: Replace a page's body (storage-format XHTML) with a new version, |
+| `conf-search` | Confluence: Search with a text term or a raw CQL query |
 
 ### Workflow Gap / Backlog Capture
 | Command | Description |

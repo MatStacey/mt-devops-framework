@@ -3,6 +3,7 @@
 [![Release](https://github.com/MatStacey/mt-devops-framework/actions/workflows/release.yml/badge.svg)](https://github.com/MatStacey/mt-devops-framework/actions/workflows/release.yml)
 [![Latest Release](https://img.shields.io/github/v/release/MatStacey/mt-devops-framework)](https://github.com/MatStacey/mt-devops-framework/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/MatStacey/mt-devops-framework)](LICENSE)
+[![Stability: stable](https://img.shields.io/badge/stability-stable-brightgreen)](docs/PUBLIC_INTERFACE.md)
 
 A high-performance, fully modular Bash environment engineered specifically for Senior GCP, Platform, and DevOps Engineers. Built for Windows Subsystem for Linux (WSL2) and Ubuntu/Debian, with best-effort support for macOS (see [Prerequisites](#-prerequisites)).
 
@@ -10,6 +11,7 @@ This configuration adheres to DRY principles, relies on native Bash and standalo
 
 ## 🚀 Recent Updates & Enhancements
 
+- **v1.0.0, the first stable release.** From this version, [`docs/PUBLIC_INTERFACE.md`](docs/PUBLIC_INTERFACE.md) is a promise: a public command, documented flag, exit code, `config.yaml` key or output format changes incompatibly only in a new major version. Renamed commands and flags keep working, with a one-time warning, until 2.0.0 (see "Deprecation and removal" in `CONTRIBUTING.md`). `COMMANDS.md` is regenerated and now lists every command added since November, without the deprecated names.
 - The README now states which platforms are supported: Ubuntu (tested in CI), Debian and WSL2 are supported; macOS with Homebrew Bash 4+ is best effort; other distributions aren't supported. Under Bash 3 (macOS's built-in `/bin/bash`), `.bashrc` and `install.sh` now print one line and stop instead of half-loading the framework. A new macOS CI job runs the test suite on every pull request without blocking merges; the remaining macOS gaps are tracked in [#525](https://github.com/MatStacey/mt-devops-framework/issues/525). Fixed on macOS: deleting a secret that has no paired variable could empty the whole secrets file, `install.sh` failed on BSD `sed -i`, and HTTP error redaction failed on output that isn't valid UTF-8. Deleting a secret now leaves the file untouched and returns 1 if the file can't be rewritten.
 - Fixed the first shell on a new machine: when `~/.cache/mt-devops-framework` didn't exist yet, loading the framework failed to write `.env.cache`, left `CACHE_DIR` empty and printed errors as later modules tried to write their caches under `/`. The cache directory is now created first, and a new test loads the framework into an empty home directory twice and requires a clean start both times.
 - [`docs/PUBLIC_INTERFACE.md`](docs/PUBLIC_INTERFACE.md) now defines what the version number promises: which commands, documented flags, exit codes, `config.yaml` keys and output formats are public, and what counts as a breaking change. A new test fails when a public command or config key disappears, or when a new one isn't recorded, so nothing leaves the interface by accident. The pull request template asks whether a change touches it.
