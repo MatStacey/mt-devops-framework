@@ -71,7 +71,10 @@ write_snapshot() {
 setup_file() {
   export FRAMEWORK_HOME="$BATS_FILE_TMPDIR/home"
   copy_framework "$FRAMEWORK_HOME"
-  public_commands "$FRAMEWORK_HOME" > "$BATS_FILE_TMPDIR/commands"
+  public_commands "$FRAMEWORK_HOME" > "$BATS_FILE_TMPDIR/commands" || {
+    cat "$FRAMEWORK_HOME/load.err" >&2
+    return 1
+  }
   config_keys "$FRAMEWORK_HOME" > "$BATS_FILE_TMPDIR/config_keys"
   if [ -n "${UPDATE_PUBLIC_INTERFACE:-}" ]; then
     write_snapshot "$BATS_TEST_DIRNAME/$COMMANDS_SNAPSHOT" "$BATS_FILE_TMPDIR/commands" "Public commands"

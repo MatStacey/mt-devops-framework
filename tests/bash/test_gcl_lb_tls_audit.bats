@@ -20,9 +20,9 @@ setup() {
   export CALLS PROBES FIXTURES SERVED
   cp -r "$repo_root/tests/bash/fixtures/gcl_lb_tls" "$FIXTURES"
   local soon later
-  soon=$(date -u -d "+10 days +1 hour" +%Y-%m-%dT%H:%M:%S.000+00:00)
-  later=$(date -u -d "+200 days" +%Y-%m-%dT%H:%M:%SZ)
-  sed -i "s/@IN_10_DAYS@/$soon/;s/@IN_200_DAYS@/$later/" "$FIXTURES"/*.json
+  soon=$(jq -nr 'now + 10 * 86400 + 3600 | strftime("%Y-%m-%dT%H:%M:%S.000+00:00")')
+  later=$(jq -nr 'now + 200 * 86400 | strftime("%Y-%m-%dT%H:%M:%SZ")')
+  sed -i.bak "s/@IN_10_DAYS@/$soon/;s/@IN_200_DAYS@/$later/" "$FIXTURES"/*.json
 
   cat > "$BATS_TEST_TMPDIR/bin/gcloud" << 'STUB'
 #!/usr/bin/env bash

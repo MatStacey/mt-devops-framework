@@ -32,4 +32,4 @@ jobs:
         run: |
           bash --version | head -n 1
           mkdir -p "$RUNNER_TEMP/home"
-          HOME="$RUNNER_TEMP/home" bats tests/bash/
+          HOME="$RUNNER_TEMP/home" bats --print-output-on-failure tests/bash/

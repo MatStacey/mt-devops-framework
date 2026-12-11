@@ -88,7 +88,8 @@ if [ ! -s "$CONFIG_FILE" ] && [ -f "$TEMPLATE_FILE" ]; then
   # install.sh was executed. Matches on the value itself (not a specific
   # key) so it rebinds both paths.* keys that default to this same path.
   echo "🔗 Binding sync repository path to extraction directory..."
-  sed -i "s|~/vcs/personal/mt-devops-framework|$REPO_DIR|g" "$CONFIG_FILE"
+  sed -i.bak "s|~/vcs/personal/mt-devops-framework|$REPO_DIR|g" "$CONFIG_FILE"
+  rm -f "$CONFIG_FILE.bak"
 fi
 
 echo "✅ Files successfully synced to home directory."

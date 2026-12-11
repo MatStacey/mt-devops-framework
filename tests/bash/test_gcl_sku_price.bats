@@ -122,7 +122,7 @@ setup() {
 
 @test "a cache older than the TTL is refetched" {
   gcl-sku-price "Cloud Run" > /dev/null
-  touch -d '8 days ago' "$CACHE_DIR/gcp_billing_services.tsv"
+  touch -t "$(jq -nr 'now - 8 * 86400 | strftime("%Y%m%d%H%M")')" "$CACHE_DIR/gcp_billing_services.tsv"
   gcl-sku-price "Cloud Run" > /dev/null
   [ "$(grep -c 'v1/services ' "$CALLS")" -eq 2 ]
 }

@@ -162,5 +162,5 @@ STUB
   run bash -c "echo '{\"name\":\"x\",\"httpTarget\":{\"uri\":\"https://user:pw@h.example.test/p?k=v\",\"headers\":{\"A\":\"s\"}},\"pubsubTarget\":{\"attributes\":{\"k\":\"secret\"}},\"appEngineHttpTarget\":{\"relativeUri\":\"/a?token=1\",\"headers\":{\"B\":\"s\"}}}' | jq -c -f '$repo_root/.bash.d/lib/jq/gcl_scheduler_describe.jq'"
   [ "$status" -eq 0 ]
   [[ "$output" != *secret* && "$output" != *pw* && "$output" != *token* && "$output" != *'"s"'* ]]
-  [ "$(jq -r '.httpTarget.uri, .appEngineHttpTarget.relativeUri' <<< "$output" | paste -sd' ')" = "https://h.example.test/p /a" ]
+  [ "$(jq -r '.httpTarget.uri, .appEngineHttpTarget.relativeUri' <<< "$output" | paste -sd' ' -)" = "https://h.example.test/p /a" ]
 }

@@ -79,7 +79,7 @@ docs="projects/proj-a/databases/(default)/documents"
   run __mt_gcl_firestore_query "$docs" devices "n:desc" 10 1 'n>1' 'n<9'
   [ "$(jq -c '.where.compositeFilter | [.op, (.filters | length)]' <<< "$output")" = '["AND",2]' ]
   [ "$(jq -c '.orderBy' <<< "$output")" = '[{"field":{"fieldPath":"n"},"direction":"DESCENDING"}]' ]
-  [ "$(jq -c '.limit, .from[0].allDescendants' <<< "$output" | paste -sd' ')" = "10 true" ]
+  [ "$(jq -c '.limit, .from[0].allDescendants' <<< "$output" | paste -sd' ' -)" = "10 true" ]
 }
 
 @test "get unwraps nested map, array, timestamp, reference, geopoint, double and null values" {
