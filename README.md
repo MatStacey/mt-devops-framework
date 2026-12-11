@@ -4,12 +4,13 @@
 [![Latest Release](https://img.shields.io/github/v/release/MatStacey/mt-devops-framework)](https://github.com/MatStacey/mt-devops-framework/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/MatStacey/mt-devops-framework)](LICENSE)
 
-A high-performance, fully modular Bash environment engineered specifically for Senior GCP, Platform, and DevOps Engineers. Originally built for Windows Subsystem for Linux (WSL2), it now natively supports macOS (Darwin) and standard Linux distributions.
+A high-performance, fully modular Bash environment engineered specifically for Senior GCP, Platform, and DevOps Engineers. Built for Windows Subsystem for Linux (WSL2) and Ubuntu/Debian, with best-effort support for macOS (see [Prerequisites](#-prerequisites)).
 
 This configuration adheres to DRY principles, relies on native Bash and standalone Python script execution for zero-latency loading, and aggregates modern CLI tools for Google Cloud Platform, Kubernetes, Terraform, and Python development.
 
 ## 🚀 Recent Updates & Enhancements
 
+- The README now states which platforms are supported: Ubuntu (tested in CI), Debian and WSL2 are supported; macOS with Homebrew Bash 4+ is best effort; other distributions aren't supported. Under Bash 3 (macOS's built-in `/bin/bash`), `.bashrc` and `install.sh` now print one line and stop instead of half-loading the framework. A new macOS CI job runs the test suite on every pull request without blocking merges; the remaining macOS gaps are tracked in [#525](https://github.com/MatStacey/mt-devops-framework/issues/525). Fixed on macOS: deleting a secret that has no paired variable could empty the whole secrets file, `install.sh` failed on BSD `sed -i`, and HTTP error redaction failed on output that isn't valid UTF-8. Deleting a secret now leaves the file untouched and returns 1 if the file can't be rewritten.
 - Fixed the first shell on a new machine: when `~/.cache/mt-devops-framework` didn't exist yet, loading the framework failed to write `.env.cache`, left `CACHE_DIR` empty and printed errors as later modules tried to write their caches under `/`. The cache directory is now created first, and a new test loads the framework into an empty home directory twice and requires a clean start both times.
 - [`docs/PUBLIC_INTERFACE.md`](docs/PUBLIC_INTERFACE.md) now defines what the version number promises: which commands, documented flags, exit codes, `config.yaml` keys and output formats are public, and what counts as a breaking change. A new test fails when a public command or config key disappears, or when a new one isn't recorded, so nothing leaves the interface by accident. The pull request template asks whether a change touches it.
 - Every Google Cloud command now starts with `gcl-`. Nine commands were renamed: `gcp-login` → `gcl-login`, `gcp-login-adc` → `gcl-login-adc`, `gcp-set-project` → `gcl-set-project`, `gcp-iam-show` → `gcl-iam-show`, `gcp-get-secret` → `gcl-get-secret`, `gcp-crf-logs` → `gcl-crf-logs`, `gcp-crf-ls` → `gcl-crf-ls`, `gcp-gar-docker` → `gcl-gar-docker` and `gcp-ps-pull` → `gcl-ps-pull`. The old names still work and warn once per shell until the next major release. Update any scripts or personal aliases that use them. `gcpp`, tab completion, `mt-menu` and `mt-doctor` use the new names, and `gcl-crf-ls` is now a function, so it also works in scripts.
@@ -72,7 +73,11 @@ This configuration adheres to DRY principles, relies on native Bash and standalo
 
 Before installing this terminal environment, ensure your local workstation meets the following baseline requirements:
 
-* **Operating System:** Officially supports WSL2 (Debian/Ubuntu), macOS (via Homebrew), and native Linux.
+* **Operating System:**
+  * **Supported:** Ubuntu (tested in CI), Debian, and WSL2 Ubuntu/Debian.
+  * **Best effort:** macOS with Homebrew Bash 4+ (`brew install bash`). CI runs the test suite on macOS without blocking merges, and some commands still need GNU tools ([#525](https://github.com/MatStacey/mt-devops-framework/issues/525)). macOS becomes supported once that job has been green and blocking for a full minor release cycle.
+  * **Not supported:** other distributions (Arch: [#246](https://github.com/MatStacey/mt-devops-framework/issues/246)).
+* **Bash:** 4 or later. Under an older Bash (such as macOS's built-in `/bin/bash` 3.2), `.bashrc` and `install.sh` print one line and stop without loading or installing anything.
 * **IDE (Optional):** Both **Visual Studio Code** and **JetBrains IntelliJ** are natively supported for launcher integration (`ide`, `git-clone-ide`, configurable via `mt-set-default-ide`). If using VS Code on Windows, ensure the **WSL Extension** is installed.
 * **VSCode Extension Pack & Companion:** If your `DEFAULT_IDE` is VS Code, it is highly recommended to install the standardized extension pack (linting, formatting, and infrastructure integrations like Terraform and Checkov) plus the **MT DevOps Framework Companion** -- a real extension giving command-palette access to the full `mt-` catalog, an activity bar view (Jobs/Repo Radar/Secrets/Status/Doctor/Docker/Kubernetes), a `@mtdevops` AI chat participant, and an Explorer "Copy for LLM" action. Both are released from the same repository: [MatStacey/mt-devops-vscode-extension-pack](https://github.com/MatStacey/mt-devops-vscode-extension-pack).
 * **Git:** Required to clone the initial repository and handle ongoing AI-assisted profile synchronization.
@@ -105,7 +110,7 @@ Before installing this terminal environment, ensure your local workstation meets
 
 ## 🛠️ Setup & Installation
 
-This environment is designed to work out-of-the-box on a fresh WSL2 Debian/Ubuntu instance or macOS machine.
+This environment is designed to work out-of-the-box on a fresh WSL2 Debian/Ubuntu instance or native Ubuntu/Debian machine; macOS needs Homebrew Bash 4+ first.
 
 ### 1. Clone the Repository
 

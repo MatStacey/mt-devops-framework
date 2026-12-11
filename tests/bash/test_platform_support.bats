@@ -6,6 +6,7 @@
 # ${BASH_VERSINFO[0]} replaced by 3. The last test uses the real /bin/bash and
 # runs only where that is older than 4 (macOS).
 
+# shellcheck disable=SC2154  # $stderr is set by `run --separate-stderr`
 bats_require_minimum_version 1.5.0
 
 setup() {

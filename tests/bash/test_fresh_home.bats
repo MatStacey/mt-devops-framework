@@ -14,9 +14,12 @@ setup() {
   fresh_home="$BATS_TEST_TMPDIR/home"
   stubs="$BATS_TEST_TMPDIR/stubs"
   mkdir -p "$fresh_home" "$stubs"
+  # Filtered in the shell: BSD grep and tar lack the GNU options for this
   (cd "$repo_root" && git ls-files -z --cached --others --exclude-standard .bash.d .bashrc |
-    grep -zvE '^\.bash\.d/(40-private|lib/private)/' |
-    tar --null --ignore-failed-read -T - -cf - 2> /dev/null) | tar -xf - -C "$fresh_home"
+    while IFS= read -r -d '' file; do
+      case "$file" in .bash.d/40-private/* | .bash.d/lib/private/*) continue ;; esac
+      [ -e "$file" ] && printf '%s\0' "$file"
+    done | tar --null -T - -cf -) | tar -xf - -C "$fresh_home"
   printf '#!/bin/sh\necho "z() { :; }"\n' > "$stubs/zoxide"
   printf '#!/bin/sh\necho ":"\n' > "$stubs/kubectl"
   printf '#!/bin/sh\nexit 1\n' > "$stubs/gh"
