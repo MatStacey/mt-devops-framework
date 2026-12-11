@@ -148,3 +148,9 @@ fi
 echo -e "\033[0;32m✅ Custom Bash Environment Loaded\033[0m"
 eval "$(uv generate-shell-completion bash)"
 eval "$(uvx --generate-shell-completion bash)"
+
+# Personal additions go in ~/.bashrc.local (or modules in ~/.bash.d/40-private):
+# updates replace this file only while it is unmodified
+if [ -f ~/.bashrc.local ]; then
+    . ~/.bashrc.local
+fi
