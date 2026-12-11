@@ -15,6 +15,7 @@ setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/.bash.d" "$BATS_TEST_TMPDIR/bin"
+  export CACHE_DIR="$BATS_TEST_TMPDIR/cache" # the module caches completions at load
   ln -s "$repo_root/.bash.d/lib" "$HOME/.bash.d/lib"
   export FIXTURES="$BATS_TEST_DIRNAME/fixtures/tf_state" GCLOUD_LOG="$BATS_TEST_TMPDIR/gcloud.log"
   cat > "$BATS_TEST_TMPDIR/bin/gcloud" << 'STUB'
