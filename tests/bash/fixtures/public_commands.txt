@@ -96,6 +96,7 @@ gcl-pubsub-map
 gcl-redis-describe
 gcl-run-compare
 gcl-run-describe
+gcl-run-env
 gcl-run-log-summary
 gcl-sa-audit
 gcl-scheduler

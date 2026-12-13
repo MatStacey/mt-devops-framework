@@ -331,6 +331,24 @@ __mt_menu_tf_state_summary() { __mt_menu_prompt_arg "gs:// bucket, prefix or .tf
 __mt_menu_conftest() { __mt_menu_prompt_arg "File(s) to test against policy/" mt-conftest; }
 __mt_menu_conftest_verify() { mt-conftest --verify; }
 __mt_menu_gcs_summary() { __mt_menu_prompt_arg "GCS location (gs://bucket[/prefix])" gcl-gcs-summary; }
+__mt_menu_run_env_match() {
+  local service region name pattern
+  read -r -p "Cloud Run service name: " service < /dev/tty
+  read -r -p "Region: " region < /dev/tty
+  read -r -p "Environment variable: " name < /dev/tty
+  read -r -p "Secret name pattern (regex): " pattern < /dev/tty
+  gcl-run-env match "$service" -r "$region" --env "$name" --secret-filter "$pattern"
+}
+__mt_menu_run_env_revisions() {
+  local service region name reply
+  read -r -p "Cloud Run service name: " service < /dev/tty
+  read -r -p "Region: " region < /dev/tty
+  read -r -p "Environment variable: " name < /dev/tty
+  gcl-run-env revisions "$service" -r "$region" --env "$name" --delete --dry-run || return
+  read -r -p "Delete the revisions listed for deletion? [y/N]: " reply < /dev/tty
+  [[ "$reply" =~ ^[Yy] ]] || return 0
+  gcl-run-env revisions "$service" -r "$region" --env "$name" --delete
+}
 __mt_menu_run_log_summary() { __mt_menu_prompt_arg "Cloud Run service name" gcl-run-log-summary; }
 __mt_menu_bq_query() { __mt_menu_prompt_arg "Read-only SQL (SELECT/WITH)" gcl-bq-query; }
 __mt_menu_gcl_sku_price() { __mt_menu_prompt_arg "Billing service name (or part of it)" gcl-sku-price; }
@@ -769,7 +787,9 @@ __mt_menu_gcp_data() {
 __mt_menu_gcp_functions() {
   __mt_menu_submenu "⚡ Cloud Run Functions" \
     "List Functions (gcl-crf-ls)" __mt_menu_gcp_crf_ls \
-    "Tail Function Logs (gcl-crf-logs)" __mt_menu_gcp_crf_logs
+    "Tail Function Logs (gcl-crf-logs)" __mt_menu_gcp_crf_logs \
+    "Match Plain Env to Secret (gcl-run-env match)" __mt_menu_run_env_match \
+    "Old Revisions Holding Plain Env (gcl-run-env revisions)" __mt_menu_run_env_revisions
 }
 
 #######################################

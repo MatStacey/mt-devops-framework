@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 13 08:25:23 GMT 2026  
+> Generated: Sun Dec 13 08:33:46 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -3712,6 +3712,126 @@ mt-blueprint() {
   __mt_blueprint_route_cicd
 
   mt-log SUCCESS "Blueprint '$target' applied successfully!"
+}
+```
+
+### 📂 GCP: Cloud Run Plain Env Cleanup
+
+
+#### `gcl-run-env`
+
+> GCP: Finish moving a Cloud Run variable to Secret Manager: find which secret
+
+```bash
+#######################################
+# GCP: Finish moving a Cloud Run variable to Secret Manager: find which secret
+# holds the live literal value, and list or delete old revisions that still
+# hold it. Values and their hashes are never printed, logged or passed as
+# arguments; values are compared byte for byte with the latest version.
+# Usage: gcl-run-env match <service> -r <region> [-p <project>] --env <NAME> (--secret <name>... | --secret-filter <regex>)
+# Usage: gcl-run-env revisions <service> -r <region> [-p <project>] --env <NAME> [--delete [--dry-run] [--yes]]
+# Arguments:
+#   match                   Compare the live value with secrets' latest versions
+#   revisions               Show which revisions hold the value, and which serve
+#   <service>               Cloud Run service name
+# Options:
+#   -r, --region <region>   Region of the service
+#   -p, --project <id>      Project (default: the active gcloud project)
+#   --env <NAME>            Environment variable
+#   --secret <name>         match: secret to compare; repeatable
+#   --secret-filter <regex> match: compare the secrets whose name matches (at most 20;
+#                           every read appears in Data Access audit logs)
+#   --delete                revisions: delete those holding the value that do not serve
+#                           (no traffic and no tag); asks you to type the service name
+#   --dry-run               With --delete: print the plan and stop
+#   --yes                   With --delete: skip the confirmation (required without a terminal)
+#   -h, --help              Show this help menu
+# Returns:
+#   0 on success, 1 on failure, bad usage or no confirmation, 5 if permission was denied
+# Outputs:
+#   match: "secret<TAB>version<TAB>MATCH|differs|denied"
+#   revisions: "revision<TAB>created<TAB>serving<TAB>holds_plain_value", then the deletions
+#######################################
+gcl-run-env() {
+  local action="" service="" region="" project="" name="" pattern="" delete="" dry_run="" assume_yes=""
+  local -a secrets=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --region | -p | --project | --env | --secret | --secret-filter)
+        if [ -z "${2:-}" ]; then
+          echo "$GCL_RUN_ENV_USAGE" >&2
+          return 1
+        fi
+        case "$1" in
+          -r | --region) region="$2" ;;
+          -p | --project) project="$2" ;;
+          --env) name="$2" ;;
+          --secret) secrets+=("$2") ;;
+          --secret-filter) pattern="$2" ;;
+        esac
+        shift
+        ;;
+      --delete) delete="1" ;;
+      --dry-run) dry_run="1" ;;
+      --yes) assume_yes="1" ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *)
+        if [ -z "$action" ]; then
+          action="$1"
+        elif [ -z "$service" ]; then
+          service="$1"
+        else
+          echo "$GCL_RUN_ENV_USAGE" >&2
+          return 1
+        fi
+        ;;
+    esac
+    shift
+  done
+
+  local bad=""
+  { [ -z "$service" ] || [ -z "$region" ] || [ -z "$name" ]; } && bad="1"
+  { [ -z "$delete" ] && [ -n "${dry_run}${assume_yes}" ]; } && bad="1"
+  case "$action" in
+    match)
+      [ -n "$delete" ] && bad="1"
+      { [ "${#secrets[@]}" -eq 0 ] && [ -z "$pattern" ]; } && bad="1"
+      { [ "${#secrets[@]}" -gt 0 ] && [ -n "$pattern" ]; } && bad="1"
+      ;;
+    revisions) { [ "${#secrets[@]}" -gt 0 ] || [ -n "$pattern" ]; } && bad="1" ;;
+    *) bad="1" ;;
+  esac
+  if [ -n "$bad" ]; then
+    echo "$GCL_RUN_ENV_USAGE" >&2
+    return 1
+  fi
+  [[ "$service" =~ ^[A-Za-z0-9_-]+$ && "$region" =~ ^[a-z0-9-]+$ && "$name" =~ $GCL_RUN_ENV_NAME_REGEX ]] || {
+    echo -e "${CB_RED}❌ Invalid service, region or variable name.${C_RESET}" >&2
+    return 1
+  }
+  [ -n "$project" ] && [[ ! "$project" =~ $GCL_PROJECT_ID_REGEX ]] && {
+    echo -e "${CB_RED}❌ Invalid project.${C_RESET}" >&2
+    return 1
+  }
+  __mt_gcl_preflight || return $?
+  [ -n "$project" ] || project=$(gcl-get-project)
+
+  if [ "$action" = "revisions" ]; then
+    __mt_gcl_run_env_revisions "$service" "$region" "$project" "$name" "$delete" "$dry_run" "$assume_yes"
+    return
+  fi
+  local candidates
+  candidates=$(__mt_gcl_run_env_candidates "$project" "$pattern" "${secrets[@]}") || return $?
+  local -a names=()
+  mapfile -t names <<< "$candidates"
+  __mt_gcl_run_env_match "$service" "$region" "$project" "$name" "${names[@]}"
 }
 ```
 
