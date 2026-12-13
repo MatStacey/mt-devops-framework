@@ -615,7 +615,8 @@ polls() { wc -l < "$STATUS_POLLS" | tr -d ' '; }
 }
 
 @test "--merge --wait warns and merges when no status appears within the grace period" {
-  BITBUCKET_PR_STATUS_GRACE_SECONDS=1
+  # SECONDS counts whole seconds, so a 1s grace can end before a second poll
+  BITBUCKET_PR_STATUS_GRACE_SECONDS=2
   STUB_STATUS_SEQ="[]" run bb-pr -r ws/r --merge 9 --wait --yes
 
   [ "$status" -eq 0 ]
