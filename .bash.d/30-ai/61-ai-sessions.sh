@@ -17,10 +17,11 @@ AI_SESSION_USAGE="Usage: ai-session [-l|--list] [-s|--search <regex>] [-n <count
 # Arguments:
 #   $1 - Session file
 #   $2 - "true" to include tool call names (optional)
+#   $3... - Further jq arguments for the filter, e.g. --arg role user
 #######################################
 __ai_session_extract() {
   jq -R 'fromjson? // empty' "$1" |
-    jq -c --argjson tools "${2:-false}" -f "$HOME/.bash.d/lib/jq/ai_session_text.jq"
+    jq -c --argjson tools "${2:-false}" "${@:3}" -f "$HOME/.bash.d/lib/jq/ai_session_text.jq"
 }
 
 #######################################

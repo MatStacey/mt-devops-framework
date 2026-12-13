@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 13 07:51:52 GMT 2026  
+> Generated: Sun Dec 13 08:25:23 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -7043,6 +7043,110 @@ mt-vcs-audit() {
     # shellcheck disable=SC2010
     ls -la "$vcs_dir" | grep -vE "(external|personal|work|workspaces|misc)"
   fi
+}
+```
+
+### 📂 Git: Activity Reports
+
+
+#### `mt-activity`
+
+> Activity: Report what you did since a date: your commits in every repository
+
+```bash
+#######################################
+# Activity: Report what you did since a date: your commits in every repository
+# under a folder and, with --claude, the prompts you typed into Claude Code.
+# Runs locally; only git fetch uses the network. With --claude the output can
+# contain anything typed into a session, including pasted secrets.
+# Usage: mt-activity --since <date> [--until <date>] [--root <dir>] [--author <pattern> | --all-authors] [--no-fetch] [--claude] [--json]
+# Options:
+#   --since <date>       Start, e.g. 2026-12-01 or "2 weeks ago" (required). Anything
+#                        `date -d` reads; without GNU date, ISO dates, today, yesterday
+#                        and "<n> minutes|hours|days|weeks|months|years ago"
+#   --until <date>       End (default: now); a bare YYYY-MM-DD includes that whole day
+#   --root <dir>         Folder to search for repositories (default: $VCS_ROOT)
+#   --author <pattern>   Author to report, as git log --author takes it
+#                        (default: your global user.email, and in a repository
+#                        that sets its own user.email, that one too)
+#   --all-authors        Report every author
+#   --no-fetch           Report local refs without fetching first
+#   --claude             Add your Claude Code prompts
+#   --json               Print {repo, date, sha, subject} objects, and with --claude
+#                        {time, project, prompt} objects, one per line
+#   -h, --help           Show this help menu
+# Globals:
+#   VCS_ROOT, AI_SESSION_ROOT, AI_SESSION_TITLE_CHARS, MT_ACTIVITY_FETCH_TIMEOUT
+# Returns:
+#   0 on success, 1 on bad usage, an unreadable date, a missing root or no author
+# Outputs:
+#   Commits grouped by repository, then prompts; warnings on stderr
+#######################################
+mt-activity() {
+  local since="" until="" root="${VCS_ROOT:-}" author="" all_authors="" fetch="1" claude="" as_json=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      --since | --until | --root | --author)
+        if [ -z "${2:-}" ]; then
+          echo "$MT_ACTIVITY_USAGE" >&2
+          return 1
+        fi
+        case "$1" in
+          --since) since="$2" ;;
+          --until) until="$2" ;;
+          --root) root="$2" ;;
+          --author) author="$2" ;;
+        esac
+        shift
+        ;;
+      --all-authors) all_authors="1" ;;
+      --no-fetch) fetch="" ;;
+      --claude) claude="1" ;;
+      --json) as_json="1" ;;
+      *)
+        echo "$MT_ACTIVITY_USAGE" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [ -z "$since" ] || { [ -n "$author" ] && [ -n "$all_authors" ]; }; then
+    echo "$MT_ACTIVITY_USAGE" >&2
+    return 1
+  fi
+
+  local since_epoch until_epoch
+  [[ "$until" =~ $MT_ACTIVITY_DATE_ONLY_REGEX ]] && until="${until} 23:59:59"
+  since_epoch=$(__mt_activity_epoch "$since") && until_epoch=$(__mt_activity_epoch "${until:-now}") || {
+    echo -e "${CB_RED}❌ Unreadable date.${C_RESET}" >&2
+    echo "$MT_ACTIVITY_USAGE" >&2
+    return 1
+  }
+  since=$(jq -rn --argjson t "$since_epoch" '$t | todate')
+  until=$(jq -rn --argjson t "$until_epoch" '$t | todate')
+
+  if [ -z "$root" ] || [ ! -d "$root" ]; then
+    echo -e "${CB_RED}❌ No such root directory; pass --root or set VCS_ROOT.${C_RESET}" >&2
+    return 1
+  fi
+  root="${root%/}"
+  local mine=""
+  if [ -z "$author" ] && [ -z "$all_authors" ]; then
+    author=$(git config --global user.email) || {
+      echo -e "${CB_RED}❌ git has no global user.email; pass --author or --all-authors.${C_RESET}" >&2
+      return 1
+    }
+    mine="1"
+  fi
+
+  local report
+  report=$(__mt_activity_commits "$root" "$since" "$until" "$author" "$mine" "$fetch" "$as_json")
+  [ -n "$report" ] && printf '%s\n' "$report"
+  [ -z "$claude" ] || __mt_activity_prompts "$since" "$until" "$as_json" "$report"
 }
 ```
 

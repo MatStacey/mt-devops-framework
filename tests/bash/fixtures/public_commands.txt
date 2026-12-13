@@ -166,6 +166,7 @@ mk-status
 mk-stop
 mk-tunnel
 mt
+mt-activity
 mt-add-bitbucket-secret
 mt-add-claude-key
 mt-add-confluence-secret
