@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 13 07:00:37 GMT 2026  
+> Generated: Sun Dec 13 07:21:41 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -5342,7 +5342,7 @@ gcl-bq-query() {
     echo -e "${CB_RED}🚨 Could not read the scan estimate from the BigQuery dry run; not running the query.${C_RESET}" >&2
     return 1
   fi
-  echo -e "${CB_YELLOW}💰 Estimated scan: $(numfmt --to=iec "$estimate") (cap $(numfmt --to=iec "$cap"))${C_RESET}" >&2
+  echo -e "${CB_YELLOW}💰 Estimated scan: $(__mt_gcl_format_bytes "$estimate") (cap $(__mt_gcl_format_bytes "$cap"))${C_RESET}" >&2
   [ -n "$dry_run" ] && return 0
   if [ "$estimate" -gt "$cap" ]; then
     echo -e "${CB_RED}🚫 Estimated scan exceeds the cap; raise it with --max-bytes (or gcp.bq_max_bytes_billed) to run this query.${C_RESET}" >&2
@@ -5425,7 +5425,7 @@ gcl-gcs-summary() {
     fi
     objects=$(gcloud storage ls "${entry}**" 2> /dev/null | grep -vc '/$')
     size=$(gcloud storage du --summarize "$entry" 2> /dev/null | awk '{print $1}')
-    report+=$(printf '%s\t%s\t%s' "${entry#"$location"}" "$objects" "$(numfmt --to=iec "${size:-0}" 2> /dev/null || echo "${size:-0}")")$'\n'
+    report+=$(printf '%s\t%s\t%s' "${entry#"$location"}" "$objects" "$(__mt_gcl_format_bytes "${size:-0}")")$'\n'
     shown=$((shown + 1))
   done <<< "$listing"
   [ "$top_level" -gt 0 ] && report+=$(printf '%s\t%s\t%s' "(top-level objects)" "$top_level" "-")$'\n'
@@ -6613,7 +6613,7 @@ gcl-sa-audit() {
 # Options:
 #   -p, --project <id>   Project to audit, repeatable (default: the active gcloud project)
 #   --warn-days <n>      Flag certificates expiring within n days (default: 30)
-#   --probe              Check the served certificate and DNS (needs openssl, timeout, getent)
+#   --probe              Check the served certificate and DNS (needs openssl)
 #   --json               Print a JSON array
 #   -h, --help           Show this help
 # Returns:
@@ -11710,8 +11710,10 @@ tf-yaml() {
     return 1
   fi
 
-  local tmp_vars
-  tmp_vars=$(mktemp --suffix=.json)
+  # Terraform reads a -var-file as JSON only if its name ends in .json
+  local tmp_dir tmp_vars
+  tmp_dir=$(mktemp -d) || return 1
+  tmp_vars="${tmp_dir}/vars.json"
 
   if [ -n "$env_name" ]; then
     echo -e "${CB_BLUE}🔄 Parsing variables for environment '${env_name}' from ${yaml_file}...${C_RESET}"
@@ -11725,7 +11727,7 @@ tf-yaml() {
 
     if [ "$(command cat "$tmp_env")" = "null" ]; then
       echo -e "${CB_RED}🚨 Error: Environment '${env_name}' not found in ${yaml_file}.${C_RESET}"
-      rm -f "$tmp_vars" "$tmp_globals" "$tmp_env"
+      rm -rf "$tmp_dir" "$tmp_globals" "$tmp_env"
       return 1
     fi
 
@@ -11740,7 +11742,7 @@ tf-yaml() {
   terraform "$@" -var-file="$tmp_vars"
   local tf_exit=$?
 
-  rm -f "$tmp_vars"
+  rm -rf "$tmp_dir"
   return $tf_exit
 }
 ```

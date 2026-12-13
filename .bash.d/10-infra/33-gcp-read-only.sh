@@ -284,7 +284,7 @@ gcl-gcs-summary() {
     fi
     objects=$(gcloud storage ls "${entry}**" 2> /dev/null | grep -vc '/$')
     size=$(gcloud storage du --summarize "$entry" 2> /dev/null | awk '{print $1}')
-    report+=$(printf '%s\t%s\t%s' "${entry#"$location"}" "$objects" "$(numfmt --to=iec "${size:-0}" 2> /dev/null || echo "${size:-0}")")$'\n'
+    report+=$(printf '%s\t%s\t%s' "${entry#"$location"}" "$objects" "$(__mt_gcl_format_bytes "${size:-0}")")$'\n'
     shown=$((shown + 1))
   done <<< "$listing"
   [ "$top_level" -gt 0 ] && report+=$(printf '%s\t%s\t%s' "(top-level objects)" "$top_level" "-")$'\n'
@@ -394,7 +394,26 @@ __mt_gcl_parse_bytes() {
     return 0
   fi
   [[ "$size" =~ ^[0-9]+[KMGT]$ ]] || return 1
-  numfmt --from=iec "$size" 2> /dev/null
+  local units="KMGT" unit="${size: -1}" prefix
+  prefix="${units%%"$unit"*}"
+  echo $((10#${size%?} << (10 * (${#prefix} + 1))))
+}
+
+#######################################
+# GCP: Print a byte count with an IEC suffix, rounded up, e.g. 2.0K or 15G
+# Arguments:
+#   $1 - Bytes
+# Returns:
+#   0 on success
+# Outputs:
+#   The formatted size, or $1 unchanged if it is not a whole number
+#######################################
+__mt_gcl_format_bytes() {
+  if [[ ! "$1" =~ ^[0-9]+$ ]]; then
+    echo "$1"
+    return 0
+  fi
+  awk -v bytes="$1" -f "$HOME/.bash.d/lib/awk/format_iec.awk" < /dev/null
 }
 
 #######################################
@@ -477,7 +496,7 @@ gcl-bq-query() {
     echo -e "${CB_RED}🚨 Could not read the scan estimate from the BigQuery dry run; not running the query.${C_RESET}" >&2
     return 1
   fi
-  echo -e "${CB_YELLOW}💰 Estimated scan: $(numfmt --to=iec "$estimate") (cap $(numfmt --to=iec "$cap"))${C_RESET}" >&2
+  echo -e "${CB_YELLOW}💰 Estimated scan: $(__mt_gcl_format_bytes "$estimate") (cap $(__mt_gcl_format_bytes "$cap"))${C_RESET}" >&2
   [ -n "$dry_run" ] && return 0
   if [ "$estimate" -gt "$cap" ]; then
     echo -e "${CB_RED}🚫 Estimated scan exceeds the cap; raise it with --max-bytes (or gcp.bq_max_bytes_billed) to run this query.${C_RESET}" >&2

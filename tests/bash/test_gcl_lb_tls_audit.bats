@@ -84,6 +84,8 @@ STUB
   # shellcheck disable=SC1091
   source "$repo_root/.bash.d/02-utilities/39-http-client.sh"
   # shellcheck disable=SC1091
+  source "$repo_root/.bash.d/02-utilities/99-utils.sh"
+  # shellcheck disable=SC1091
   source "$repo_root/.bash.d/10-infra/33-gcp-read-only.sh"
   # shellcheck disable=SC1091
   source "$repo_root/.bash.d/10-infra/36-gcp-network.sh"

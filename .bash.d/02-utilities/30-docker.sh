@@ -1347,7 +1347,7 @@ __docker_health_time_probe() {
   timeout_sec=$(jq -r '.config.timeout_sec' <<< "$report")
   echo -e "  ${CB_CYAN}⏱️  Timing the healthcheck command...${C_RESET}"
   started_us=${EPOCHREALTIME/./}
-  timeout "$((${timeout_sec%.*} * 3))" docker exec "$container" "${test_args[@]}" > /dev/null 2>&1
+  __mt_run_with_timeout "$((${timeout_sec%.*} * 3))" docker exec "$container" "${test_args[@]}" > /dev/null 2>&1
   exit_code=$?
   elapsed_us=$((${EPOCHREALTIME/./} - started_us))
 

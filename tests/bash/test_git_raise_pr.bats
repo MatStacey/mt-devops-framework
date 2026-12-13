@@ -2,7 +2,7 @@
 # ------------------------------------------
 # Bats: git-raise-pr prompts without a controlling terminal
 # ------------------------------------------
-# Each case runs under `setsid -w ... < /dev/null`, so there is no
+# Each case runs under helpers/run_with_tty.py none, so there is no
 # controlling terminal and /dev/tty cannot be opened. gh, git and
 # __open_url are stubbed and log their arguments.
 
@@ -35,7 +35,7 @@ EOF
 
 # Runs a snippet in the driver with no controlling terminal.
 run_without_tty() {
-  run setsid -w bash "$DRIVER" "$1" < /dev/null
+  run python3 "$repo_root/tests/bash/helpers/run_with_tty.py" none bash "$DRIVER" "$1" < /dev/null
 }
 
 @test "__mt_has_tty fails without a controlling terminal" {
@@ -44,12 +44,12 @@ run_without_tty() {
 }
 
 @test "__mt_has_tty succeeds inside a pseudo-terminal" {
-  run script -qec "bash -c 'source \"$repo_root/.bash.d/02-utilities/99-utils.sh\"; __mt_has_tty'" /dev/null
+  run python3 "$repo_root/tests/bash/helpers/run_with_tty.py" pty bash -c 'source "$1"; __mt_has_tty' _ "$repo_root/.bash.d/02-utilities/99-utils.sh"
   [ "$status" -eq 0 ]
 }
 
 @test "the browser prompt returns 1 silently and opens nothing without a terminal" {
-  run setsid -w bash -c 'bash "$1" "__git_raise_pr_confirm_open_browser && __open_url https://x; echo \"rc=\$?\"" 2> "$2"' _ "$DRIVER" "$BATS_TEST_TMPDIR/stderr" < /dev/null
+  run python3 "$repo_root/tests/bash/helpers/run_with_tty.py" none bash -c 'bash "$1" "__git_raise_pr_confirm_open_browser && __open_url https://x; echo \"rc=\$?\"" 2> "$2"' _ "$DRIVER" "$BATS_TEST_TMPDIR/stderr" < /dev/null
   [ "$output" = "rc=1" ]
   [ ! -s "$BATS_TEST_TMPDIR/stderr" ]
   [ ! -f "$CALL_LOG" ] || ! grep -q '^open' "$CALL_LOG"
