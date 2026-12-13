@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sat Dec  5 16:57:20 GMT 2026  
+> Generated: Sun Dec 13 06:33:18 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -44,9 +44,7 @@
 - **`refresh`** *(System & Navigation Aliases)*: System: Reload Bash profile and caches
 - **`reload`** *(System & Navigation Aliases)*: System: Reload Bash profile and caches
 - **`sys-update-install`** *(System & Navigation Aliases)*: System: Update, Upgrade, Boostrap, and Reload
-- **`tf-scan`** *(Terraform & Kubernetes Wrappers)*: Terraform: Scan local terraform directory (./terraform) with Checkov
 - **`tf`** *(Terraform Aliases)*: Terraform: Core Execution
-- **`tf-refresh`** *(Terraform Aliases)*: Terraform: Refresh state without applying changes (Modern)
 - **`tfa`** *(Terraform Aliases)*: Terraform: Apply changes
 - **`tfap`** *(Terraform Aliases)*: Terraform: Apply the saved plan file
 - **`tfay`** *(Terraform Aliases)*: Terraform: Apply changes (Auto-Approve)
@@ -60,6 +58,7 @@
 - **`tfp`** *(Terraform Aliases)*: Terraform: Generate execution plan
 - **`tfpd`** *(Terraform Aliases)*: Terraform: Generate destruction plan
 - **`tfpo`** *(Terraform Aliases)*: Terraform: Generate a saved plan file (tfplan)
+- **`tf-refresh`** *(Terraform Aliases)*: Terraform: Refresh state without applying changes (Modern)
 - **`tfs`** *(Terraform Aliases)*: Terraform: State management commands
 - **`tfsh`** *(Terraform Aliases)*: Terraform: Show current state or plan
 - **`tfsls`** *(Terraform Aliases)*: Terraform: List resources in state
@@ -74,6 +73,7 @@
 - **`tfwst`** *(Terraform Aliases)*: Terraform: Select an existing workspace
 - **`tfwsw`** *(Terraform Aliases)*: Terraform: Show the current workspace name
 - **`tfy`** *(Terraform Aliases)*: Terraform: Shortcut alias for tf-yaml
+- **`tf-scan`** *(Terraform & Kubernetes Wrappers)*: Terraform: Scan local terraform directory (./terraform) with Checkov
 - **`git-clean-local`** *(Version Control (Git) - Core Helpers)*: Git: Delete local and remote branches merged into default branch
 - **`mt-hard-reload`** *(Zoxide (Smart cd replacement))*: System: Forcefully clear and rebuild all background caches and reload profile
 - **`mtindp`** *(Zoxide (Smart cd replacement))*: MT-Framework: Update the DevOps-MT-Framework with Shellcheck and Backup Creation
@@ -8075,6 +8075,98 @@ helm-values() {
 ### 📂 Infrastructure as Code
 
 
+#### `tf-state-summary`
+
+> Terraform: Summarise remote state in GCS without 'terraform init'. Only the
+
+```bash
+#######################################
+# Terraform: Summarise remote state in GCS without 'terraform init'. Only the
+# serial, Terraform version, lineage and resource counts or addresses are
+# read; attributes and output values are never printed.
+# Usage: tf-state-summary <gs://bucket/prefix | gs://bucket/x.tfstate>... [--resources] [--json]
+# Arguments:
+#   <gs://...>    State objects, or buckets or prefixes to search for them
+# Options:
+#   --resources   List each resource address under its row
+#   --json        Print a JSON array
+#   -h, --help    Show this help menu
+# Returns:
+#   0 on success, 1 on failure or bad usage, 5 on permission denied
+# Outputs:
+#   "object<TAB>serial<TAB>tf_version<TAB>lineage<TAB>updated<TAB>size<TAB>resources<TAB>flags"
+#   per state; flags are EMPTY, DUP_LINEAGE, UNSUPPORTED or "-"
+#######################################
+tf-state-summary() {
+  local usage="Usage: tf-state-summary <gs://bucket/prefix | gs://bucket/x.tfstate>... [--resources] [--json]"
+  local -a targets=()
+  local with_addresses=false format=tsv
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      --resources) with_addresses=true ;;
+      --json) format=json ;;
+      gs://?*) targets+=("$1") ;;
+      *)
+        echo "$usage" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [ "${#targets[@]}" -eq 0 ]; then
+    echo "$usage" >&2
+    return 1
+  fi
+  __mt_gcl_preflight || return $?
+
+  local -A seen=()
+  local target listing entry object summary shown records="" rc denied="" failed=""
+  for target in "${targets[@]}"; do
+    rc=0
+    listing=$(__mt_tf_state_list "$target") || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      [ "$rc" -eq "$GCL_EXIT_DENIED" ] && denied=1 || failed=1
+      continue
+    fi
+    if [ -z "$listing" ]; then
+      shown=$(__mt_strip_control_chars <<< "$target")
+      if [[ "$target" == *"$TF_STATE_SUFFIX" ]]; then
+        printf '%b🚨 No state object at %s.%b\n' "$CB_RED" "$shown" "$C_RESET" >&2
+        failed=1
+      else
+        printf 'ℹ️  No %s objects under %s\n' "$TF_STATE_SUFFIX" "$shown" >&2
+      fi
+      continue
+    fi
+    while IFS= read -r entry; do
+      object=$(jq -r '.object' <<< "$entry")
+      [ -n "${seen[$object]:-}" ] && continue
+      seen[$object]=1
+      rc=0
+      summary=$(__mt_tf_state_read "$object" "$with_addresses") || rc=$?
+      if [ "$rc" -ne 0 ]; then
+        [ "$rc" -eq "$GCL_EXIT_DENIED" ] && denied=1 || failed=1
+        continue
+      fi
+      if [ "$(jq -r '.supported' <<< "$summary")" != "true" ]; then
+        shown=$(__mt_strip_control_chars <<< "$object")
+        printf '%b⚠️  %s: unsupported state format v%s%b\n' "$CB_YELLOW" "$shown" "$(jq -r '.version // "?"' <<< "$summary")" "$C_RESET" >&2
+      fi
+      records+=$(jq -c --argjson summary "$summary" '. + {summary: $summary}' <<< "$entry")$'\n'
+    done <<< "$listing"
+  done
+
+  jq -rs --arg format "$format" -f "$TF_STATE_REPORT_JQ" <<< "$records" | __mt_strip_control_chars
+  [ -n "$denied" ] && return "$GCL_EXIT_DENIED"
+  [ -n "$failed" ] && return 1
+  return 0
+}
+```
+
 #### `tf-val-all`
 
 > Terraform: Recursively validate and scan all Terraform directories
@@ -9450,7 +9542,7 @@ HDR
     echo "" >> "$out_file"
     echo "Internal functions prefixed with \`_\` or \`__\` used internally by the framework." >> "$out_file"
 
-    find -L "$HOME/.bash.d" -type f -name "*.sh" -not -path "*/40-private/*" -not -path "*/lib/private/*" -exec grep -HnE "^_{1,2}[a-zA-Z0-9_-]+\(\)[ \t]*\{" {} + | while read -r line; do
+    __mt_find_bashd_scripts "$HOME/.bash.d" -not -path "*/40-private/*" -not -path "*/lib/private/*" -exec grep -HnE "^_{1,2}[a-zA-Z0-9_-]+\(\)[ \t]*\{" {} + | while read -r line; do
       local fpath
       fpath=$(echo "$line" | cut -d: -f1)
       local func_name
@@ -11139,7 +11231,7 @@ win-vcs() {
 #######################################
 # System: Diagnostic health-check for the framework's environment --
 # framework version, sync configuration (SYNC_REPO_URL, gh auth, clone
-# state), the sync repo's git state (stuck branches, open/stale PRs, an
+# state), whether ~/.bashrc matches the repo's copy, the sync repo's git state (stuck branches, open/stale PRs, an
 # in-progress merge, uncommitted changes), config.yaml schema drift, and
 # whether the active AI provider's configured model is still listed by
 # that provider's API, and whether the active gcloud token is usable.
@@ -11179,6 +11271,8 @@ mt-doctor() {
   __mt_doctor_check_version
   [ "$__mt_doctor_json" = "true" ] || echo
   __mt_doctor_check_sync_config
+  [ "$__mt_doctor_json" = "true" ] || echo
+  __mt_doctor_check_bashrc
   [ "$__mt_doctor_json" = "true" ] || echo
   __mt_doctor_check_sync_repo_state
   [ "$__mt_doctor_json" = "true" ] || echo
@@ -13397,13 +13491,19 @@ git-push-all() {
 # Git: Push current branch and raise a Pull Request (GitHub/GitLab/Bitbucket).
 # GitHub uses the gh CLI; Bitbucket uses the API when credentials are set
 # (reusing an already-open PR for the branch); everything else opens the browser.
-# Usage: git-raise-pr [-b target_branch] [-t pr_title] [-m pr_body] [-k]
+# The target branch is merged into the current one before pushing (see -n).
+# Usage: git-raise-pr [-b target_branch] [-t pr_title] [-m pr_body] [-k] [-n]
 # Options:
 #   -b <branch>   Target branch to merge into (defaults to default branch)
 #   -t <title>    Pull Request title
 #   -m <message>  Pull Request body or description
 #   -k            Bitbucket only: keep the source branch after merge (default: close it).
 #                 Ignored on GitHub, where branch deletion is a repository setting
+#   -n            Do not fetch or merge the target; push the branch as it is
+# Returns:
+#   0 on success, 1 on bad usage, a failed merge or a failed push
+# Outputs:
+#   What the sync did, then the pushed branch and its commit SHA
 #######################################
 git-raise-pr() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
@@ -13411,17 +13511,18 @@ git-raise-pr() {
     return 0
   fi
 
-  local target_branch="" pr_title="" pr_body="" pr_close_source=true
+  local target_branch="" pr_title="" pr_body="" pr_close_source=true skip_sync=false
 
   local OPTIND opt
-  while getopts "b:t:m:k" opt; do
+  while getopts "b:t:m:kn" opt; do
     case ${opt} in
       b) target_branch="$OPTARG" ;;
       t) pr_title="$OPTARG" ;;
       m) pr_body="$OPTARG" ;;
       k) pr_close_source=false ;;
+      n) skip_sync=true ;;
       \?)
-        echo "Usage: git-raise-pr [-b <target_branch>] [-t <pr_title>] [-m <pr_body>] [-k]" >&2
+        echo "Usage: git-raise-pr [-b <target_branch>] [-t <pr_title>] [-m <pr_body>] [-k] [-n]" >&2
         return 1
         ;;
     esac
@@ -13446,7 +13547,9 @@ git-raise-pr() {
     return 1
   fi
 
-  __git_raise_pr_sync_with_target || return 1
+  if [ "$skip_sync" = false ]; then
+    __git_raise_pr_sync_with_target || return 1
+  fi
 
   local is_github=false
   local origin_url=""
@@ -15187,7 +15290,7 @@ bb-env() {
 # to finish. Starting a pipeline can deploy, so it asks for confirmation (or
 # --yes, required without a terminal). Variable values are never printed; use
 # --secured-var for secrets so they come from the environment, not the command line.
-# Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha>) [--pattern <custom-pipeline>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>]] [--yes]
+# Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha>) [--pattern <custom-pipeline>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause]] [--yes]
 # Options:
 #   -r, --repo <w/r>         Repository (default: the current directory's Bitbucket remote)
 #   --branch <name>          Run on this branch
@@ -15196,12 +15299,13 @@ bb-env() {
 #   --var <K=V>              Pipeline variable, repeatable (value visible in shell history)
 #   --secured-var <K>        Secured variable whose value is read from the environment variable K
 #   --wait                   Poll until the pipeline completes; exit 0 only if it succeeded
+#   --stop-at-pause          With --wait: also return when the run pauses at a manual step
 #   --timeout <seconds>      With --wait, give up after this long (default: 1800)
 #   --yes                    Skip the confirmation
 #   -h, --help               Show this help menu
 # Returns:
 #   0 on success (with --wait: the pipeline succeeded), 1 on failure, bad usage or a failed pipeline,
-#   124 if --wait timed out, mt-http's code on API failure (with --wait, after 5 failed status
+#   10 if --stop-at-pause stopped at a manual step, 124 if --wait timed out, mt-http's code on API failure (with --wait, after 5 failed status
 #   checks in a row; a single failed check is retried with backoff)
 # Outputs:
 #   The new pipeline's build number and UUID; with --wait, state changes on stderr and the final result
@@ -15209,6 +15313,7 @@ bb-env() {
 bb-pipeline-run() {
   local repo="" branch="" commit="" pattern="" wait_for="" timeout="$BITBUCKET_PIPELINE_WAIT_TIMEOUT" assume_yes=""
   local -a var_args=() secured_keys=()
+  local stop_at_pause=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h | --help)
@@ -15240,6 +15345,7 @@ bb-pipeline-run() {
         shift
         ;;
       --wait) wait_for="1" ;;
+      --stop-at-pause) stop_at_pause="1" ;;
       --timeout)
         timeout="${2:-}"
         shift
@@ -15253,8 +15359,9 @@ bb-pipeline-run() {
     shift
   done
 
-  local usage="Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>]] [--yes]"
-  if { [ -z "$branch" ] && [ -z "$commit" ]; } || { [ -n "$branch" ] && [ -n "$commit" ]; }; then
+  local usage="Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause]] [--yes]"
+  if { [ -z "$branch" ] && [ -z "$commit" ]; } || { [ -n "$branch" ] && [ -n "$commit" ]; } ||
+    { [ -n "$stop_at_pause" ] && [ -z "$wait_for" ]; }; then
     echo "$usage" >&2
     return 1
   fi
@@ -15334,7 +15441,7 @@ bb-pipeline-run() {
   echo -e "${CB_GREEN}✅ Triggered pipeline #${build} ${uuid}${C_RESET}"
   [ -z "$wait_for" ] && return 0
 
-  __mt_bb_wait_pipeline "$repo" "$(__mt_bb_encode_uuid "$uuid")" "$build" "$timeout"
+  __mt_bb_wait_pipeline "$repo" "$(__mt_bb_encode_uuid "$uuid")" "$build" "$timeout" "$stop_at_pause"
   return $?
 }
 ```
@@ -15349,7 +15456,7 @@ bb-pipeline-run() {
 # step's log tail with credentials redacted
 # Usage: bb-pipelines [-r <workspace/repo>] [-n <count>] [--selector <pattern>] [<build#|uuid> [--log <step#|uuid>] [--tail <lines>]]
 # Usage: bb-pipelines [-r <w/r>] [-n <count>] [--selector <pattern>] --by-selector
-# Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>]
+# Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>] [--stop-at-pause]
 # Arguments:
 #   <build#|uuid>        Pipeline build number or UUID (omit to list recent runs)
 # Options:
@@ -15363,14 +15470,15 @@ bb-pipeline-run() {
 #   --log <step>         Print the log of a step, by 1-based number or UUID
 #   --tail <lines>       Lines of log to keep (default: 100)
 #   --wait               Wait for the run to finish, then print its step table
+#   --stop-at-pause      With --wait: also return when the run pauses at a manual step
 #   --commit <sha>       With --wait: wait for the run triggered by this commit (7-40 hex
 #                        characters), which may not exist yet; replaces <build#|uuid>
 #   --timeout <seconds>  With --wait, give up after this long (default: 1800)
 #   -h, --help           Show this help menu
 # Returns:
 #   0 on success (with --wait: the pipeline succeeded), 1 on bad usage, a failed/stopped/errored
-#   pipeline or missing credentials, 124 if --wait timed out, mt-http's code on API failure
-#   (with --wait, after 5 failed polls in a row)
+#   pipeline or missing credentials, 10 if --stop-at-pause stopped at a manual step, 124 if
+#   --wait timed out, mt-http's code on API failure (with --wait, after 5 failed polls in a row)
 # Outputs:
 #   Runs as "#build<TAB>state<TAB>duration<TAB>branch<TAB>creator<TAB>created<TAB>selector"
 #   lines; a selector is "<type>:<pattern>", "default" or "-", plus " (imported: <name>)"
@@ -15380,13 +15488,15 @@ bb-pipeline-run() {
 #   lines (- when not yet set); logs as redacted text; --by-selector as
 #   "selector<TAB>#build<TAB>state<TAB>created" lines, with a warning on stderr when
 #   older runs exist beyond the scan; with --wait, state changes on stderr, then
-#   "#build RESULT" and the step table on stdout
+#   "#build RESULT" (with --stop-at-pause, possibly "#build PAUSED <step>") and the step
+#   table on stdout
 # Example: bb-pipelines --commit "$(git rev-parse HEAD)" --wait --timeout 900
 # Example: bb-pipelines --by-selector -n 1000
 #######################################
 bb-pipelines() {
   local repo="" count="$BITBUCKET_PIPELINES_DEFAULT_COUNT" count_set="" ref="" log_step="" tail_lines="$BITBUCKET_LOG_DEFAULT_TAIL"
   local wait_for="" commit="" timeout="$BITBUCKET_PIPELINE_WAIT_TIMEOUT" timeout_set="" selector="" by_selector=""
+  local stop_at_pause=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h | --help)
@@ -15416,6 +15526,7 @@ bb-pipelines() {
         shift
         ;;
       --wait) wait_for="1" ;;
+      --stop-at-pause) stop_at_pause="1" ;;
       --commit)
         commit="${2:-}"
         shift
@@ -15441,13 +15552,13 @@ bb-pipelines() {
     echo "Usage: bb-pipelines [-r <w/r>] <build#|uuid> --log <step#|uuid>" >&2
     return 1
   fi
-  if [ -z "$wait_for" ] && { [ -n "$commit" ] || [ -n "$timeout_set" ]; }; then
-    echo "Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>]" >&2
+  if [ -z "$wait_for" ] && { [ -n "$commit" ] || [ -n "$timeout_set" ] || [ -n "$stop_at_pause" ]; }; then
+    echo "Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>] [--stop-at-pause]" >&2
     return 1
   fi
   if [ -n "$wait_for" ]; then
     if { [ -z "$ref" ] && [ -z "$commit" ]; } || { [ -n "$ref" ] && [ -n "$commit" ]; } || [ -n "$log_step" ]; then
-      echo "Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>]" >&2
+      echo "Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>] [--stop-at-pause]" >&2
       return 1
     fi
     if [ -n "$commit" ] && [[ ! "$commit" =~ $BITBUCKET_COMMIT_REGEX ]]; then
@@ -15476,7 +15587,7 @@ bb-pipelines() {
   fi
   repo=$(__mt_bb_resolve_repo "$repo") || return 1
   if [ -n "$wait_for" ]; then
-    __mt_bb_wait_existing_pipeline "$repo" "$ref" "$commit" "$timeout"
+    __mt_bb_wait_existing_pipeline "$repo" "$ref" "$commit" "$timeout" "$stop_at_pause"
     return $?
   fi
 

@@ -172,7 +172,7 @@ __git_sync_copy_files() {
 # local-only user content that never gets synced into the framework
 # repo (see __git_sync_copy_files), so a lint issue in one of them would
 # otherwise block every future push regardless of relevance to the
-# actual framework code being shipped.
+# actual framework code being shipped. Hidden folders are left out too.
 # Returns:
 #   0 if ShellCheck passed or is unavailable, 1 if it found errors
 #######################################
@@ -182,7 +182,7 @@ __mt_push_update_run_shellcheck() {
     echo -e "${CB_YELLOW}⚠️ ShellCheck is not installed locally. Skipping...${C_RESET}"
     return 0
   fi
-  if ! find -L "$HOME/.bash.d" -type f -name "*.sh" -not -path "*/data/cache/*" -not -path "*/40-private/*" -not -path "*/lib/private/*" -print0 | xargs -0 shellcheck -e SC1090,SC1091,SC2119,SC2120,SC2207,SC2015,SC2317,SC2016,SC2129,SC2028,SC1003; then
+  if ! __mt_find_bashd_scripts "$HOME/.bash.d" -not -path "*/data/cache/*" -not -path "*/40-private/*" -not -path "*/lib/private/*" -print0 | xargs -0 shellcheck -e SC1090,SC1091,SC2119,SC2120,SC2207,SC2015,SC2317,SC2016,SC2129,SC2028,SC1003; then
     echo -e "${CB_RED}🚨 ShellCheck failed! Please fix the errors above before syncing.${C_RESET}"
     return 1
   fi
