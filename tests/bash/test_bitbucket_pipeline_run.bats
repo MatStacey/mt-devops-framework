@@ -68,12 +68,7 @@ setup() {
       */steps/\?*)
         if [[ " ${STUB_STATES:-} " == *" PAUSED "* ]]; then
           [ -z "${STUB_STEPS_FAIL:-}" ] || return 4
-          echo '{"values":[{"name":"Build","state":{"name":"COMPLETED","result":{"name":"SUCCESSFUL"}},"trigger":{"type":"pipeline_step_trigger_automatic"},"uuid":"{s-1}"},{"name":"Smoke test","state":{"name":"PENDING","stage":{"name":"PENDING"}},"trigger":{"type":"pipeline_step_trigger_manual"},"uuid":"{s-2}"},{"name":"Deploy prod","state":{"name":"PENDING","stage":{"name":"PAUSED"}},"trigger":{"type":"pipeline_step_trigger_manual"},"uuid":"{s-3}"}]}' |
-            if [ -n "${STUB_NEXT_STEP_AT:-}" ] && [ "$(wc -l < "$POLLS")" -gt "$STUB_NEXT_STEP_AT" ]; then
-              sed -e 's/Deploy prod/Deploy eu/' -e 's/{s-3}/{s-4}/'
-            else
-              cat
-            fi
+          echo '{"values":[{"name":"Build","state":{"name":"COMPLETED","result":{"name":"SUCCESSFUL"}},"trigger":{"type":"pipeline_step_trigger_automatic"},"uuid":"{s-1}"},{"name":"Smoke test","state":{"name":"PENDING","stage":{"name":"PENDING"}},"trigger":{"type":"pipeline_step_trigger_manual"},"uuid":"{s-2}"},{"name":"Deploy prod","state":{"name":"PENDING","stage":{"name":"PAUSED"}},"trigger":{"type":"pipeline_step_trigger_manual"},"uuid":"{s-3}"}]}'
           return 0
         fi
         echo '{"values":[{"name":"Build","state":{"name":"COMPLETED","result":{"name":"SUCCESSFUL"}},"duration_in_seconds":5,"uuid":"{s-1}"}]}'
@@ -300,13 +295,13 @@ notices() { grep -c 'is waiting for a manual trigger' <<< "$stderr"; }
   [ "$(wc -l < "$POLLS")" -eq 3 ]
 }
 
-@test "a later manual step gets its own notice, even with no poll in between" {
-  STUB_NEXT_STEP_AT=2 STUB_STATES="PAUSED PAUSED PAUSED COMPLETED/SUCCESSFUL" \
+@test "a long pause reads the steps once" {
+  STUB_STATES="PAUSED PAUSED PAUSED COMPLETED/SUCCESSFUL" \
     run --separate-stderr bb-pipeline-run -r ws/r --branch x --wait --yes
 
   [ "$status" -eq 0 ]
-  [ "$(notices)" -eq 2 ]
-  [[ "$stderr" == *"step 'Deploy prod'"*"step 'Deploy eu'"* ]]
+  [ "$(notices)" -eq 1 ]
+  [ "$(grep -c 'steps/' "$HTTP_LOG")" -eq 1 ]
 }
 
 @test "a run that resumes and pauses again is noted again" {

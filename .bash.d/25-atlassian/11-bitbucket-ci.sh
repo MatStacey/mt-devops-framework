@@ -112,7 +112,7 @@ __mt_bb_paused_step() {
 
 #######################################
 # Bitbucket: Poll a pipeline until it completes or the timeout passes. Prints
-# state changes on stderr, a notice there for each manual step it waits on, and
+# state changes on stderr, a notice there each time the run pauses at a manual step, and
 # "#<label> <RESULT>" on stdout once completed. A failed status check is
 # retried with backoff.
 # Arguments:
@@ -163,8 +163,8 @@ __mt_bb_wait_pipeline() {
       fi
       if [ "$(jq -r '.state.stage.name // empty' <<< "$response")" != "PAUSED" ]; then
         noticed_step=""
-      else
-        # Looked up on every paused poll: the run can move to a later manual step between two
+      elif [ -z "$noticed_step" ]; then
+        # Looked up once per pause, so a long wait for approval adds no API calls
         found=$(__mt_bb_paused_step "$repo" "$encoded_uuid") || found=""
         step_id="${found%%$'\t'*}"
         step_name="${found#*$'\t'}"
@@ -176,10 +176,8 @@ __mt_bb_wait_pipeline() {
           printf "⏸️  #%s is waiting for a manual trigger on step '%s'\n" "$label" "$step_name" >&2
           return "$BITBUCKET_EXIT_WAIT_PAUSED"
         fi
-        if [ -z "$noticed_step" ] || { [ -n "$found" ] && [ "$step_id" != "$noticed_step" ]; }; then
-          printf "⏸️  #%s is waiting for a manual trigger on step '%s' (--stop-at-pause returns here)\n" "$label" "$step_name" >&2
-          noticed_step="$step_id"
-        fi
+        printf "⏸️  #%s is waiting for a manual trigger on step '%s' (--stop-at-pause returns here)\n" "$label" "$step_name" >&2
+        noticed_step="$step_id"
       fi
     fi
     if [ $((SECONDS - started)) -ge "$timeout" ]; then
