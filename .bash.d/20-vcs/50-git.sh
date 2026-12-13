@@ -517,22 +517,58 @@ git-clean-merged() {
 alias git-clean-local='git-clean-merged'
 
 #######################################
-# Git: Fetch the target branch and merge it into the current branch
+# Git: Fetch the target branch and merge it into the current branch, saying
+# whether a merge commit was made
 # Globals (read, set by git-raise-pr):
 #   current_branch, target_branch
+# Returns:
+#   0 once the branch contains the target, 1 on a conflict, a merge already
+#   in progress or any other merge failure
 #######################################
 __git_raise_pr_sync_with_target() {
-  echo -e "${CB_BLUE}🔄 Fetching latest from origin...${C_RESET}"
-  git fetch origin "$target_branch" > /dev/null 2>&1
-
-  echo -e "${CB_BLUE}🔄 Ensuring ${current_branch} is up to date with origin/${target_branch}...${C_RESET}"
-  if ! git merge "origin/$target_branch" --no-edit > /dev/null 2>&1; then
-    echo -e "${CB_RED}💥 Merge conflict detected with origin/${target_branch}!${C_RESET}"
-    echo -e "${CB_YELLOW}The process has been gracefully aborted to preserve your code. Please resolve the conflicts manually, commit, and run 'git-raise-pr' again.${C_RESET}"
-    git merge --abort > /dev/null 2>&1
+  # A later 'merge --abort' would throw away the caller's own unfinished merge
+  if git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
+    echo -e "${CB_RED}🚨 A merge is already in progress. Commit or abort it, then run 'git-raise-pr' again.${C_RESET}"
     return 1
   fi
-  echo -e "${CB_GREEN}✅ Branch is up to date.${C_RESET}"
+
+  echo -e "${CB_BLUE}🔄 Fetching latest from origin...${C_RESET}"
+  if ! git fetch origin "$target_branch" > /dev/null 2>&1; then
+    echo -e "${CB_YELLOW}⚠️  Could not fetch origin/${target_branch}; merging the last fetched copy.${C_RESET}"
+  fi
+
+  echo -e "${CB_BLUE}🔄 Ensuring ${current_branch} is up to date with origin/${target_branch}...${C_RESET}"
+  local before after merge_output
+  before=$(git rev-parse HEAD)
+  if ! merge_output=$(git merge "origin/$target_branch" --no-edit 2>&1); then
+    if git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
+      echo -e "${CB_RED}💥 Merge conflict detected with origin/${target_branch}!${C_RESET}"
+      echo -e "${CB_YELLOW}The process has been gracefully aborted to preserve your code. Please resolve the conflicts manually, commit, and run 'git-raise-pr' again.${C_RESET}"
+      git merge --abort > /dev/null 2>&1
+    else
+      echo -e "${CB_RED}🚨 Could not merge origin/${target_branch}:${C_RESET}"
+      printf '%s\n' "$merge_output" >&2
+    fi
+    return 1
+  fi
+
+  after=$(git rev-parse HEAD)
+  if [ "$before" = "$after" ]; then
+    echo -e "${CB_GREEN}✅ Branch is up to date with origin/${target_branch}.${C_RESET}"
+  else
+    echo -e "${CB_YELLOW}🔀 Merged origin/${target_branch} into ${current_branch} (new commit $(git rev-parse --short HEAD)).${C_RESET}"
+  fi
+}
+
+#######################################
+# Git: Print the commit a push just sent, so a caller can wait on that SHA
+# Globals (read, set by git-raise-pr):
+#   current_branch
+# Outputs:
+#   One line with the branch and its full commit SHA
+#######################################
+__git_raise_pr_report_pushed() {
+  echo -e "${CB_GREEN}📌 Pushed ${current_branch} at $(git rev-parse "$current_branch").${C_RESET}"
 }
 
 #######################################
@@ -559,8 +595,12 @@ __git_raise_pr_handle_dead_pr() {
   if [ "$pr_state" = "OPEN" ]; then
     echo -e "${CB_GREEN}✅ An open PR already exists for this branch.${C_RESET}"
     echo -e "${CB_BLUE}🚀 Pushing latest changes to origin...${C_RESET}"
-    git push origin "$current_branch"
-    __git_raise_pr_dead_pr_action="done"
+    if git push origin "$current_branch"; then
+      __git_raise_pr_report_pushed
+      __git_raise_pr_dead_pr_action="done"
+    else
+      __git_raise_pr_dead_pr_action="error"
+    fi
   elif [ "$pr_state" = "MERGED" ] || [ "$pr_state" = "CLOSED" ]; then
     if ! __mt_has_tty; then
       echo -e "${CB_YELLOW}⚠️  This branch has a ${pr_state} PR. Run git-raise-pr from a terminal to recycle it, or check out a new branch.${C_RESET}"
@@ -609,6 +649,7 @@ __git_raise_pr_push_branch() {
     fi
     return 1
   fi
+  __git_raise_pr_report_pushed
 }
 
 #######################################
@@ -745,13 +786,19 @@ ${pr_body}"
 # Git: Push current branch and raise a Pull Request (GitHub/GitLab/Bitbucket).
 # GitHub uses the gh CLI; Bitbucket uses the API when credentials are set
 # (reusing an already-open PR for the branch); everything else opens the browser.
-# Usage: git-raise-pr [-b target_branch] [-t pr_title] [-m pr_body] [-k]
+# The target branch is merged into the current one before pushing (see -n).
+# Usage: git-raise-pr [-b target_branch] [-t pr_title] [-m pr_body] [-k] [-n]
 # Options:
 #   -b <branch>   Target branch to merge into (defaults to default branch)
 #   -t <title>    Pull Request title
 #   -m <message>  Pull Request body or description
 #   -k            Bitbucket only: keep the source branch after merge (default: close it).
 #                 Ignored on GitHub, where branch deletion is a repository setting
+#   -n            Do not fetch or merge the target; push the branch as it is
+# Returns:
+#   0 on success, 1 on bad usage, a failed merge or a failed push
+# Outputs:
+#   What the sync did, then the pushed branch and its commit SHA
 #######################################
 git-raise-pr() {
   if [[ "$1" == "-h" || "$1" == "--help" ]]; then
@@ -759,17 +806,18 @@ git-raise-pr() {
     return 0
   fi
 
-  local target_branch="" pr_title="" pr_body="" pr_close_source=true
+  local target_branch="" pr_title="" pr_body="" pr_close_source=true skip_sync=false
 
   local OPTIND opt
-  while getopts "b:t:m:k" opt; do
+  while getopts "b:t:m:kn" opt; do
     case ${opt} in
       b) target_branch="$OPTARG" ;;
       t) pr_title="$OPTARG" ;;
       m) pr_body="$OPTARG" ;;
       k) pr_close_source=false ;;
+      n) skip_sync=true ;;
       \?)
-        echo "Usage: git-raise-pr [-b <target_branch>] [-t <pr_title>] [-m <pr_body>] [-k]" >&2
+        echo "Usage: git-raise-pr [-b <target_branch>] [-t <pr_title>] [-m <pr_body>] [-k] [-n]" >&2
         return 1
         ;;
     esac
@@ -794,7 +842,9 @@ git-raise-pr() {
     return 1
   fi
 
-  __git_raise_pr_sync_with_target || return 1
+  if [ "$skip_sync" = false ]; then
+    __git_raise_pr_sync_with_target || return 1
+  fi
 
   local is_github=false
   local origin_url=""
