@@ -169,6 +169,12 @@ request_log() {
   grep -qF 'logName="projects/proj-1/logs/run.googleapis.com%2Frequests"' "$CALLS"
 }
 
+@test "log template masks whole hex words only, including neighbours" {
+  run sed -E -f "$GCL_LOG_TEMPLATE_SED" <<< "0f9a8b7c6d5e4f3a 0f9a8b7c6d5e4f3b,zz0f9a8b7c6d5e4f3a"
+
+  [[ "$output" == "HEX HEX,zz"* && "$output" != *HEXHEX* && "$output" != "HEX HEX,zzHEX" ]]
+}
+
 @test "run log summary --by-logger counts by severity and logger name" {
   export STUB_LOG_DIR="$BATS_TEST_TMPDIR/logs"
   mkdir -p "$STUB_LOG_DIR"
