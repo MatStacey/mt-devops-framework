@@ -353,6 +353,8 @@ __mt_menu_bb_pr_checks_number() { bb-pr --checks "$1"; }
 __mt_menu_bb_pr_checks() { __mt_menu_prompt_arg "Bitbucket PR number" __mt_menu_bb_pr_checks_number; }
 __mt_menu_bb_pipeline_run_pr_number() { bb-pipeline-run --pr "$1" --wait; }
 __mt_menu_bb_pipeline_run_pr() { __mt_menu_prompt_arg "Bitbucket PR number" __mt_menu_bb_pipeline_run_pr_number; }
+__mt_menu_activity_since() { mt-activity --since "$1" --claude; }
+__mt_menu_activity() { __mt_menu_prompt_arg "Since (e.g. 2026-12-01 or 2 weeks ago)" __mt_menu_activity_since; }
 __mt_menu_ai_session() { ai-session --list && __mt_menu_prompt_arg "Session ID or prefix" ai-session; }
 __mt_menu_bb_pr_merge_number() { bb-pr --merge "$1"; }
 __mt_menu_bb_pr_merge() { __mt_menu_prompt_arg "Bitbucket PR number to merge" __mt_menu_bb_pr_merge_number; }
@@ -827,6 +829,7 @@ __mt_menu_git_repos() {
     "Create GitHub Repo for This Directory (git-create-repo)" git-create-repo \
     "List Local Repos (mt-repos)" mt-repos \
     "Repo Radar (mt-radar)" mt-radar \
+    "Activity Report Since a Date (mt-activity)" __mt_menu_activity \
     "Clone Repository (mt-git-clone)" __mt_menu_git_clone \
     "Bulk-Clone a Project (mt-clone -i)" __mt_menu_clone_wizard \
     "Bulk-Update Repos (mt-bulk-update)" __mt_menu_bulk_update \
