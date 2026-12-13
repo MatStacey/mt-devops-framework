@@ -23,32 +23,20 @@ __mt_gcl_run_env_sha256() {
 }
 
 #######################################
-# GCP: Run a gcloud command and pass its JSON straight through
-# gcl_run_env_revisions.jq, so literal values are never held or saved. jq's own
-# errors are dropped, as they can quote the input, and gcloud keeps no log file.
+# GCP: Read Cloud Run JSON through gcl_run_env_revisions.jq
 # Arguments:
 #   $1 - What is being attempted, $2 - jq part, $3 - Variable name,
 #   $4... - gcloud arguments
 # Returns:
-#   0 on success, otherwise __mt_gcl_report_failure's result
+#   As __mt_gcl_read_filtered
 #######################################
 __mt_gcl_run_env_read() {
-  local context="$1" part="$2" name="$3" err_file rc=0 output_flag="-r"
+  local context="$1" part="$2" name="$3" output_flag="-r"
   shift 3
   # The value is hashed byte for byte, so no newline may be added to it
   [ "$part" = "value" ] && output_flag="-j"
-  err_file=$(mktemp) || return 1
-  (
-    set -o pipefail
-    CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 gcloud "$@" --format=json --quiet 2> "$err_file" |
-      jq "$output_flag" --arg part "$part" --arg env "$name" -f "$GCL_RUN_ENV_JQ" 2> /dev/null
-  ) || rc=$?
-  if [ "$rc" -ne 0 ]; then
-    __mt_gcl_report_failure "$context" "$(cat "$err_file")"
-    rc=$?
-  fi
-  rm -f "$err_file"
-  return "$rc"
+  __mt_gcl_read_filtered "$context" "$output_flag" --arg part "$part" --arg env "$name" \
+    -f "$GCL_RUN_ENV_JQ" -- "$@"
 }
 
 #######################################

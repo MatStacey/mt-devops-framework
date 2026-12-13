@@ -317,6 +317,11 @@ Complex bash functions, framework utilities, and automated workflows.
 | `gcl-iam-show` | GCP: View IAM policy for one or more projects, or the roles one member |
 | `gcl-ps-pull` | GCP: Pull and auto-ack one message from a Pub/Sub subscription |
 
+### GCP: Secret and Env Var Consumers (read-only)
+| Command | Description |
+|---|---|
+| `gcl-secret-consumers` | GCP: Find the Cloud Run services and jobs and the Cloud Functions (gen1 and |
+
 ### GCP: Service Account Trust Audit (read-only)
 | Command | Description |
 |---|---|
