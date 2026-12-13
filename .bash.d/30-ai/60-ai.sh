@@ -935,7 +935,7 @@ __ai_fetch_models_claude() {
     -H "x-api-key: ${CLAUDE_API_KEY}" \
     -H "anthropic-version: 2023-06-01")
   http_code=$(echo "$response" | tail -n1)
-  body=$(echo "$response" | head -n -1)
+  body=$(echo "$response" | sed '$d')
 
   [ "$http_code" -eq 200 ] || return 1
 
@@ -966,7 +966,7 @@ __ai_fetch_models_gemini() {
   local response http_code body
   response=$(curl -s -w "\n%{http_code}" -X GET "${URI_GEMINI_MODELS}?key=${GEMINI_API_KEY}&pageSize=1000")
   http_code=$(echo "$response" | tail -n1)
-  body=$(echo "$response" | head -n -1)
+  body=$(echo "$response" | sed '$d')
 
   [ "$http_code" -eq 200 ] || return 1
 

@@ -68,6 +68,22 @@ __mt_has_tty() {
 }
 
 #######################################
+# System: Run a command with a time limit, with or without GNU timeout
+# Arguments:
+#   $1 - Seconds
+#   $2... - Command and its arguments
+# Returns:
+#   The command's exit code, 124 if it ran out of time
+#######################################
+__mt_run_with_timeout() {
+  if command -v timeout > /dev/null 2>&1; then
+    timeout "$@"
+    return
+  fi
+  python3 "$HOME/.bash.d/lib/python/run_with_timeout.py" "$@"
+}
+
+#######################################
 # System: Audit VCS root for unorganized files and directories
 #######################################
 mt-vcs-audit() {

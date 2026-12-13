@@ -670,10 +670,11 @@ __mt_export_cleanup_resolve_targets() {
   [[ "$candidate" != /* ]] && candidate="${export_dir}/${candidate}"
 
   local resolved export_dir_resolved
-  resolved=$(realpath -m "$candidate" 2> /dev/null)
-  export_dir_resolved=$(realpath -m "$export_dir" 2> /dev/null)
+  # Both must exist, so symlinks and .. can be resolved by entering them
+  resolved=$(CDPATH='' cd -- "$candidate" 2> /dev/null && pwd -P)
+  export_dir_resolved=$(CDPATH='' cd -- "$export_dir" 2> /dev/null && pwd -P)
 
-  if [[ "$resolved" != "$export_dir_resolved"/* ]] || [ ! -d "$resolved" ]; then
+  if [ -z "$export_dir_resolved" ] || [[ "$resolved" != "$export_dir_resolved"/* ]]; then
     echo -e "${CB_RED}🚨 Error: '$target_filter' is not a valid subdirectory of EXPORT_DIR ($export_dir).${C_RESET}" >&2
     return 1
   fi

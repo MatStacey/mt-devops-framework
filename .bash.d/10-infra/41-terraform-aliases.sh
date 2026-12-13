@@ -224,8 +224,10 @@ tf-yaml() {
     return 1
   fi
 
-  local tmp_vars
-  tmp_vars=$(mktemp --suffix=.json)
+  # Terraform reads a -var-file as JSON only if its name ends in .json
+  local tmp_dir tmp_vars
+  tmp_dir=$(mktemp -d) || return 1
+  tmp_vars="${tmp_dir}/vars.json"
 
   if [ -n "$env_name" ]; then
     echo -e "${CB_BLUE}🔄 Parsing variables for environment '${env_name}' from ${yaml_file}...${C_RESET}"
@@ -239,7 +241,7 @@ tf-yaml() {
 
     if [ "$(command cat "$tmp_env")" = "null" ]; then
       echo -e "${CB_RED}🚨 Error: Environment '${env_name}' not found in ${yaml_file}.${C_RESET}"
-      rm -f "$tmp_vars" "$tmp_globals" "$tmp_env"
+      rm -rf "$tmp_dir" "$tmp_globals" "$tmp_env"
       return 1
     fi
 
@@ -254,7 +256,7 @@ tf-yaml() {
   terraform "$@" -var-file="$tmp_vars"
   local tf_exit=$?
 
-  rm -f "$tmp_vars"
+  rm -rf "$tmp_dir"
   return $tf_exit
 }
 

@@ -12,7 +12,7 @@ GCL_NETWORK_EMPTY_LIST="[]"
 GCL_LB_TLS_WARN_DAYS=30
 GCL_LB_TLS_PORT=443
 GCL_LB_TLS_PROBE_TIMEOUT_SECONDS=5
-GCL_LB_TLS_PROBE_TOOLS=(openssl timeout getent)
+GCL_LB_TLS_PROBE_TOOLS=(openssl)
 GCL_LB_TLS_JQ="$HOME/.bash.d/lib/jq/gcl_lb_tls.jq"
 GCL_LB_TLS_ROWS_TSV_JQ='.[] | [.project, .forwarding_rule, "\(.ip):\(.port)", .certificate, .type, .expires, (.days_left // "-" | tostring), (.sans | if . == [] then "-" else join(",") end), (.flags | if . == [] then "-" else join(",") end)] | @tsv'
 GCL_LB_TLS_SUMMARY_JQ='"\([.[] | select(.certificate != "-") | [.project, .certificate]] | unique | length) certificates on \([.[] | [.project, .forwarding_rule, .ip]] | unique | length) HTTPS forwarding rules; \([.[] | select(.flags != [])] | length) flagged"'
@@ -444,6 +444,21 @@ __mt_gcl_lb_tls_join() {
 }
 
 #######################################
+# GCP: Look up a host's addresses, with getent where there is one
+# Arguments:
+#   $1 - Host name
+# Outputs:
+#   One address per line, sorted and unique; nothing if it does not resolve
+#######################################
+__mt_gcl_resolve_host() {
+  if command -v getent > /dev/null 2>&1; then
+    getent ahosts "$1" 2> /dev/null | awk '{print $1}' | sort -u
+    return 0
+  fi
+  python3 "$HOME/.bash.d/lib/python/resolve_host.py" "$1" | sort -u
+}
+
+#######################################
 # GCP: Open a TLS handshake to one load balancer IP and resolve the host name.
 # No HTTP request is sent.
 # Arguments:
@@ -454,13 +469,13 @@ __mt_gcl_lb_tls_join() {
 __mt_gcl_lb_tls_probe() {
   local ip="$1" port="$2" host="$3" address="$1" served resolved not_after sans ok=false
   [[ "$ip" == *:* ]] && address="[${ip}]"
-  served=$(timeout "$GCL_LB_TLS_PROBE_TIMEOUT_SECONDS" openssl s_client -connect "${address}:${port}" \
+  served=$(__mt_run_with_timeout "$GCL_LB_TLS_PROBE_TIMEOUT_SECONDS" openssl s_client -connect "${address}:${port}" \
     -servername "$host" < /dev/null 2> /dev/null | openssl x509 -noout -enddate -ext subjectAltName 2> /dev/null)
   served=$(__mt_strip_control_chars <<< "$served")
   not_after=$(sed -n 's/^notAfter=//p' <<< "$served")
   [ -n "$not_after" ] && ok=true
   sans=$(grep -oE 'DNS:[^, ]+' <<< "$served" | cut -d: -f2-)
-  resolved=$(getent ahosts "$host" 2> /dev/null | awk '{print $1}' | sort -u)
+  resolved=$(__mt_gcl_resolve_host "$host")
   jq -n -c --arg ip "$ip" --arg port "$port" --arg host "$host" --argjson ok "$ok" --arg not_after "$not_after" \
     --arg sans "$sans" --arg resolved "$resolved" \
     '{ip: $ip, port: $port, host: $host, ok: $ok, not_after: $not_after,
@@ -532,7 +547,7 @@ __mt_gcl_lb_tls_run() {
 # Options:
 #   -p, --project <id>   Project to audit, repeatable (default: the active gcloud project)
 #   --warn-days <n>      Flag certificates expiring within n days (default: 30)
-#   --probe              Check the served certificate and DNS (needs openssl, timeout, getent)
+#   --probe              Check the served certificate and DNS (needs openssl)
 #   --json               Print a JSON array
 #   -h, --help           Show this help
 # Returns:

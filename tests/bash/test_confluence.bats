@@ -251,7 +251,7 @@ put_requests() {
 
 @test "conf-put refuses - when stdin is a terminal" {
   write_driver
-  run script -qec "bash '$DRIVER' 'conf-put 12345 - --yes; echo rc=\$?'" /dev/null
+  run python3 "$repo_root/tests/bash/helpers/run_with_tty.py" pty bash "$DRIVER" 'conf-put 12345 - --yes; echo rc=$?'
   [[ "$output" == *"Pipe the page body in"* ]]
   [[ "$output" == *"rc=1"* ]]
   [ ! -f "$HTTP_LOG" ]
@@ -259,7 +259,7 @@ put_requests() {
 
 @test "conf-put without a terminal and without --yes exits 1 with no PUT" {
   write_driver
-  run setsid -w bash "$DRIVER" "conf-put 12345 @$BODY_FILE" < /dev/null
+  run python3 "$repo_root/tests/bash/helpers/run_with_tty.py" none bash "$DRIVER" "conf-put 12345 @$BODY_FILE" < /dev/null
   [ "$status" -eq 1 ]
   [[ "$output" == *"pass --yes"* ]]
   [ "$(put_requests)" -eq 0 ]
