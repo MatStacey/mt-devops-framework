@@ -243,6 +243,11 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `mt-blueprint` | Framework: Scaffold a new repository using standardized DevOps blueprints |
 
+### GCP: Cloud Run Plain Env Cleanup
+| Command | Description |
+|---|---|
+| `gcl-run-env` | GCP: Finish moving a Cloud Run variable to Secret Manager: find which secret |
+
 ### GCP: Configuration & Authentication
 | Command | Description |
 |---|---|
