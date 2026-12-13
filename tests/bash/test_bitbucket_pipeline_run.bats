@@ -40,6 +40,25 @@ setup() {
       prev="$arg"
     done
     [ -n "${STUB_FAIL:-}" ] && return 4
+    case "$last" in
+      */pullrequests/*)
+        [ -z "${STUB_PR_MISSING:-}" ] || return 4
+        jq -nc --arg state "${STUB_PR_STATE:-OPEN}" --arg fork "${STUB_PR_FORK:-ws/r}" '{state: $state,
+          source: {branch: {name: "feature/x"}, commit: {hash: "aaaaaaaaaaaa"}, repository: {full_name: $fork}},
+          destination: {branch: {name: "main"}, commit: {hash: "bbbbbbbbbbbb"}, repository: {full_name: "ws/r"}}}'
+        return 0
+        ;;
+      */commit/*)
+        # The 40-character form repeats the 12-character hash
+        local short="${last##*/}"
+        [ -z "${STUB_COMMIT_EMPTY:-}" ] || short=""
+        echo "{\"hash\":\"${short}${short}${short}${short:0:4}\"}"
+        return 0
+        ;;
+      */pipelines/)
+        [ -z "${STUB_TRIGGER_FAIL:-}" ] || return 4
+        ;;
+    esac
     if [[ "$last" == */pipelines/%7Bp-1%7D && -n "${STUB_POLL_FAILS:-}" ]]; then
       local seen
       seen=$(wc -l < "$POLLS")
@@ -343,5 +362,97 @@ notices() { grep -c 'is waiting for a manual trigger' <<< "$stderr"; }
   run bb-pipeline-run -r ws/r --branch x --stop-at-pause --yes
   [ "$status" -eq 1 ]
   [[ "$output" == *"Usage: bb-pipeline-run"* ]]
+  [ ! -f "$HTTP_LOG" ]
+}
+
+# ---------- pull-request pipelines ----------
+
+# The JSON body of the trigger POST
+posted() { grep '^{' "$HTTP_LOG"; }
+posts() { grep -c '^{' "$HTTP_LOG"; }
+
+@test "--pr posts a pull request target with full hashes and the ** selector" {
+  run bb-pipeline-run -r ws/r --pr 42 --yes
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Triggered pipeline #61"* ]]
+  local full_source full_dest
+  full_source="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  full_dest="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  [ "$(posted | jq -cS .)" = "$(jq -ncS --arg s "$full_source" --arg d "$full_dest" '{target: {type: "pipeline_pullrequest_target",
+    source: "feature/x", destination: "main", destination_commit: {hash: $d}, commit: {type: "commit", hash: $s},
+    pullrequest: {id: 42}, selector: {type: "pull-requests", pattern: "**"}}}')" ]
+}
+
+@test "--pr --pattern sends that glob, and variables still go along" {
+  run bb-pipeline-run -r ws/r --pr 42 --pattern 'feature/*' --var A=1 --yes
+
+  [ "$status" -eq 0 ]
+  [ "$(posted | jq -r '.target.selector | "\(.type) \(.pattern)"')" = "pull-requests feature/*" ]
+  [ "$(posted | jq -r '.variables[0].key')" = "A" ]
+}
+
+@test "--pr --wait follows the run to its result" {
+  run bb-pipeline-run -r ws/r --pr 42 --wait --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"#61 SUCCESSFUL"* ]]
+
+  : > "$POLLS"
+  STUB_STATES="COMPLETED/FAILED" run bb-pipeline-run -r ws/r --pr 42 --wait --yes
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"#61 FAILED"* ]]
+}
+
+@test "--pr refuses a PR that is not open or comes from a fork, without a POST" {
+  STUB_PR_STATE=MERGED run bb-pipeline-run -r ws/r --pr 42 --yes
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"PR #42 is MERGED"* ]]
+
+  STUB_PR_STATE=DECLINED run bb-pipeline-run -r ws/r --pr 42 --yes
+  [ "$status" -eq 1 ]
+
+  STUB_PR_FORK=someone/r run bb-pipeline-run -r ws/r --pr 42 --yes
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"fork"* ]]
+
+  [ "$(posts)" -eq 0 ]
+}
+
+@test "--pr on an unknown PR returns the API code without a POST" {
+  STUB_PR_MISSING=1 run bb-pipeline-run -r ws/r --pr 42 --yes
+
+  [ "$status" -eq 4 ]
+  [ "$(posts)" -eq 0 ]
+}
+
+@test "--pr does not post when a full commit hash can't be read" {
+  STUB_COMMIT_EMPTY=1 run bb-pipeline-run -r ws/r --pr 42 --yes
+
+  [ "$status" -eq 1 ]
+  [ "$(posts)" -eq 0 ]
+}
+
+@test "a failed --pr trigger returns the API code and hints at --pattern" {
+  STUB_TRIGGER_FAIL=1 run bb-pipeline-run -r ws/r --pr 42 --yes
+
+  [ "$status" -eq 4 ]
+  [[ "$output" == *"pass that with --pattern"* ]]
+}
+
+@test "--pr usage errors make no request" {
+  local args
+  for args in "--pr 42 --branch x" "--pr 42 --commit abc1234" "--pr abc" "--pr 0" "--pr" "--branch x --pr"; do
+    # shellcheck disable=SC2086
+    run bb-pipeline-run -r ws/r --yes $args
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Usage: bb-pipeline-run"* ]]
+  done
+  [ ! -f "$HTTP_LOG" ]
+}
+
+@test "--pr without --yes or a terminal makes no request" {
+  run bb-pipeline-run -r ws/r --pr 42
+
+  [ "$status" -eq 1 ]
   [ ! -f "$HTTP_LOG" ]
 }
