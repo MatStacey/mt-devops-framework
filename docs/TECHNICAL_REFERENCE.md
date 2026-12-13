@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 13 07:21:41 GMT 2026  
+> Generated: Sun Dec 13 07:51:52 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -235,6 +235,106 @@ Cover:
       -t "command-explanation" \
       "Explain this terminal command in detail, breaking down what each flag and argument does: $cmd"
   fi
+}
+```
+
+#### `ai-session`
+
+> AI: Read past Claude Code sessions: list or search them, or print one as a
+
+```bash
+#######################################
+# AI: Read past Claude Code sessions: list or search them, or print one as a
+# conversation (your text, Claude's text and the questions it asked). Runs
+# locally and sends nothing anywhere. Transcripts can hold secrets that
+# appeared in tool output, so tool input and output are never printed.
+# Usage: ai-session [-l|--list] [-s|--search <regex>] [-n <count>]
+# Usage: ai-session [--tools] [--json] <session-id|path>
+# Arguments:
+#   <session-id|path>     Session to print: an ID, an ID prefix or a .jsonl file
+# Options:
+#   -l, --list            List sessions, newest first (the default with no session)
+#   -s, --search <regex>  List the sessions whose conversation matches (extended regex)
+#   -n <count>            Most sessions to list (default: 20)
+#   --tools               Also name each tool call
+#   --json                Print {ts, role, text} objects, one per line
+#   -h, --help            Show this help menu
+# Globals:
+#   AI_SESSION_ROOT (${CLAUDE_CONFIG_DIR:-~/.claude}/projects)
+# Returns:
+#   0 on success, 1 on bad usage, no sessions directory, or no single matching session
+# Outputs:
+#   "modified<TAB>project<TAB>session-id<TAB>first prompt" rows, or the
+#   conversation under "## <role> <timestamp>" headings, with terminal control
+#   characters removed
+#######################################
+ai-session() {
+  local list="" pattern="" count="" tools="false" as_json="" session=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -l | --list) list="1" ;;
+      -s | --search | -n)
+        if [ -z "${2:-}" ]; then
+          echo "$AI_SESSION_USAGE" >&2
+          return 1
+        fi
+        if [ "$1" = "-n" ]; then count="$2"; else pattern="$2"; fi
+        shift
+        ;;
+      --tools) tools="true" ;;
+      --json) as_json="1" ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *)
+        if [ -n "$session" ]; then
+          echo "$AI_SESSION_USAGE" >&2
+          return 1
+        fi
+        session="$1"
+        ;;
+    esac
+    shift
+  done
+
+  if { [ -n "$session" ] && [ -n "${list}${pattern}${count}" ]; } ||
+    { [ -z "$session" ] && { [ "$tools" = "true" ] || [ -n "$as_json" ]; }; } ||
+    { [ -n "$count" ] && [[ ! "$count" =~ ^[1-9][0-9]*$ ]]; }; then
+    echo "$AI_SESSION_USAGE" >&2
+    return 1
+  fi
+  if [ -n "$pattern" ]; then
+    local grep_rc=0
+    grep -E -- "$pattern" < /dev/null > /dev/null 2>&1 || grep_rc=$?
+    if [ "$grep_rc" -gt 1 ]; then
+      echo -e "${CB_RED}❌ Invalid search regex.${C_RESET}" >&2
+      return 1
+    fi
+  fi
+  if [ ! -d "$AI_SESSION_ROOT" ] && [[ "$session" != */* && "$session" != *.jsonl ]]; then
+    echo -e "${CB_RED}❌ No Claude Code sessions found: ${AI_SESSION_ROOT} does not exist.${C_RESET}" >&2
+    return 1
+  fi
+
+  if [ -z "$session" ]; then
+    __ai_session_list "${count:-$AI_SESSION_LIST_DEFAULT}" "$pattern"
+    return
+  fi
+
+  local file
+  file=$(__ai_session_find "$session") || return 1
+  if [ -n "$as_json" ]; then
+    __ai_session_extract "$file" "$tools" | jq -c '{ts, role, text}'
+    return
+  fi
+  __ai_session_extract "$file" "$tools" |
+    jq -rs -f "$HOME/.bash.d/lib/jq/ai_session_render.jq" |
+    __mt_strip_control_chars
 }
 ```
 

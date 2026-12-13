@@ -1,0 +1,17 @@
+{"type": "mode", "mode": "default"}
+{"type": "user", "timestamp": "2026-03-01T09:00:00.000Z", "message": {"role": "user", "content": "<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>"}}
+{"type": "user", "timestamp": "2026-03-01T09:00:00.100Z", "message": {"role": "user", "content": "<local-command-stdout>LOCAL-STDOUT-MARKER</local-command-stdout>"}}
+{"type": "user", "timestamp": "2026-03-01T09:00:05.000Z", "message": {"role": "user", "content": "please fix the parser"}, "origin": {"kind": "human"}}
+{"type": "user", "timestamp": "2026-03-01T09:00:06.000Z", "message": {"role": "user", "content": "META-MARKER"}, "isMeta": true}
+{"type": "user", "timestamp": "2026-03-01T09:00:07.000Z", "message": {"role": "user", "content": "SUMMARY-MARKER"}, "isCompactSummary": true}
+{"type": "user", "timestamp": "2026-03-01T09:00:08.000Z", "message": {"role": "user", "content": "NOTIFICATION-MARKER"}, "origin": {"kind": "task-notification"}}
+{"type": "assistant", "timestamp": "2026-03-01T09:00:09.000Z", "message": {"role": "assistant", "content": [{"type": "thinking", "thinking": "THINKING-MARKER"}]}}
+{"type": "assistant", "timestamp": "2026-03-01T09:00:10.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Looking at it now."}]}}
+{"type": "assistant", "timestamp": "2026-03-01T09:00:11.000Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Bash", "input": {"command": "TOOL-INPUT-MARKER"}}]}}
+{"type": "user", "timestamp": "2026-03-01T09:00:12.000Z", "message": {"role": "user", "content": [{"type": "tool_result", "content": "TOOL-OUTPUT-MARKER zebra"}]}}
+{"type": "assistant", "timestamp": "2026-03-01T09:00:13.000Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": "AskUserQuestion", "input": {"questions": [{"question": "Which parser?", "header": "Parser", "options": [{"label": "The old one", "description": "keep it"}, {"label": "A new one"}]}]}}]}}
+{"type": "assistant", "timestamp": "2026-03-01T09:00:14.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "SIDECHAIN-MARKER"}]}, "isSidechain": true}
+{"type": "some-future-record", "payload": "UNKNOWN-MARKER"}
+42
+{"type": "user", "timestamp": "2026-03-01T09:00:20.000Z", "message": {"role": "user", "content": [{"type": "text", "text": "the new one \u001b[31mplease\u001b[0m"}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"TRUNCATED-MAR

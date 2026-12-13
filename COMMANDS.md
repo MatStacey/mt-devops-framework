@@ -137,6 +137,7 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `ai` | AI: Query configured LLM with prompt and optional context |
 | `ai-explain` | AI: Explain a terminal command in detail, grounding the explanation in its |
+| `ai-session` | AI: Read past Claude Code sessions: list or search them, or print one as a |
 | `mt-ai-debug` | AI: Debug and explain the last failed terminal command |
 | `mt-ai-models` | AI: Print the live model catalog for one or both cloud providers, |
 | `mt-ai-quota` | AI: Check API quota and rate limits for the active AI provider |

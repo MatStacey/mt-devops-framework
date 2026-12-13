@@ -2,6 +2,7 @@
 # Regenerate: UPDATE_PUBLIC_INTERFACE=1 bats tests/bash/test_public_interface.bats
 ai
 ai-explain
+ai-session
 base64-cli
 base64-dec
 base64-enc
