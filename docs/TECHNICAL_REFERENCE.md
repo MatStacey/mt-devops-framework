@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 13 06:45:53 GMT 2026  
+> Generated: Sun Dec 13 07:00:37 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -15299,16 +15299,21 @@ bb-env() {
 ```bash
 #######################################
 # Bitbucket: Trigger a pipeline on a branch or commit -- the default pipeline
-# or a named custom one -- with optional variables, and optionally wait for it
-# to finish. Starting a pipeline can deploy, so it asks for confirmation (or
-# --yes, required without a terminal). Variable values are never printed; use
+# or a named custom one -- or the pull-requests pipeline on a PR's head, with
+# optional variables, and optionally wait for it to finish. Starting a
+# pipeline can deploy, so it asks for confirmation (or --yes, required without
+# a terminal). Variable values are never printed; use
 # --secured-var for secrets so they come from the environment, not the command line.
-# Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha>) [--pattern <custom-pipeline>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause]] [--yes]
+# Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha> | --pr <id>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause]] [--yes]
 # Options:
 #   -r, --repo <w/r>         Repository (default: the current directory's Bitbucket remote)
 #   --branch <name>          Run on this branch
 #   --commit <sha>           Run on this commit (7-40 hex characters)
-#   --pattern <name>         Custom pipeline to run (default: the branch/commit's default pipeline)
+#   --pr <id>                Run the pull-requests pipeline on an open pull request's head
+#                            (not for pull requests from forks)
+#   --pattern <name>         Custom pipeline to run (default: the branch/commit's default
+#                            pipeline). With --pr: the pull-requests glob in
+#                            bitbucket-pipelines.yml (default: **)
 #   --var <K=V>              Pipeline variable, repeatable (value visible in shell history)
 #   --secured-var <K>        Secured variable whose value is read from the environment variable K
 #   --wait                   Poll until the pipeline completes; exit 0 only if it succeeded
@@ -15326,7 +15331,7 @@ bb-env() {
 bb-pipeline-run() {
   local repo="" branch="" commit="" pattern="" wait_for="" timeout="$BITBUCKET_PIPELINE_WAIT_TIMEOUT" assume_yes=""
   local -a var_args=() secured_keys=()
-  local stop_at_pause=""
+  local stop_at_pause="" pr_id="" pr_given=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h | --help)
@@ -15343,6 +15348,11 @@ bb-pipeline-run() {
         ;;
       --commit)
         commit="${2:-}"
+        shift
+        ;;
+      --pr)
+        pr_id="${2:-}"
+        pr_given="1"
         shift
         ;;
       --pattern)
@@ -15372,9 +15382,13 @@ bb-pipeline-run() {
     shift
   done
 
-  local usage="Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause]] [--yes]"
-  if { [ -z "$branch" ] && [ -z "$commit" ]; } || { [ -n "$branch" ] && [ -n "$commit" ]; } ||
-    { [ -n "$stop_at_pause" ] && [ -z "$wait_for" ]; }; then
+  local usage="Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha> | --pr <id>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause]] [--yes]"
+  local targets=0 given
+  for given in "$branch" "$commit" "$pr_given"; do
+    [ -n "$given" ] && targets=$((targets + 1))
+  done
+  if [ "$targets" -ne 1 ] || { [ -n "$stop_at_pause" ] && [ -z "$wait_for" ]; } ||
+    { [ -n "$pr_given" ] && [[ ! "$pr_id" =~ $BITBUCKET_PR_ID_REGEX ]]; }; then
     echo "$usage" >&2
     return 1
   fi
@@ -15386,7 +15400,10 @@ bb-pipeline-run() {
     echo -e "${CB_RED}❌ --commit must be 7-40 hex characters.${C_RESET}" >&2
     return 1
   }
-  [ -n "$pattern" ] && [[ ! "$pattern" =~ $BITBUCKET_PATTERN_REGEX ]] && {
+  # A pull-requests selector is a glob from bitbucket-pipelines.yml, so it may hold * { } ?
+  local pattern_regex="$BITBUCKET_PATTERN_REGEX"
+  [ -n "$pr_given" ] && pattern_regex="$BITBUCKET_PR_GLOB_REGEX"
+  [ -n "$pattern" ] && [[ ! "$pattern" =~ $pattern_regex ]] && {
     echo -e "${CB_RED}❌ Invalid --pattern.${C_RESET}" >&2
     return 1
   }
@@ -15421,11 +15438,16 @@ bb-pipeline-run() {
   fi
   repo=$(__mt_bb_resolve_repo "$repo") || return 1
 
-  local ref_label="${branch:-${commit}}"
+  local pr_target="null" description="${pattern:-the default pipeline} on ${branch:-${commit}}"
+  if [ -n "$pr_given" ]; then
+    pattern="${pattern:-$BITBUCKET_PR_SELECTOR_DEFAULT}"
+    pr_target=$(__mt_bb_resolve_pr_target "$repo" "$pr_id") || return $?
+    description="the pull-requests:${pattern} pipeline for PR #${pr_id} ($(jq -r '"\(.source) → \(.destination) @ \(.source_hash[:12])"' <<< "$pr_target" | __mt_strip_control_chars))"
+  fi
   if [ -z "$assume_yes" ]; then
     local keys reply
     keys=$(jq -r 'map(.key) | join(", ")' <<< "$variables")
-    read -r -p "Run ${pattern:-the default pipeline} on ${ref_label} in ${repo}${keys:+ with variables ${keys}}? [y/N] " reply
+    read -r -p "Run ${description} in ${repo}${keys:+ with variables ${keys}}? [y/N] " reply
     [[ "$reply" =~ ^[Yy] ]] || {
       echo "Cancelled."
       return 1
@@ -15433,16 +15455,15 @@ bb-pipeline-run() {
   fi
 
   local body body_file response rc=0
-  body=$(jq -c --arg branch "$branch" --arg commit "$commit" --arg pattern "$pattern" '
-    . as $variables
-    | ((if $branch != "" then {type: "pipeline_ref_target", ref_type: "branch", ref_name: $branch}
-      else {type: "pipeline_commit_target", commit: {type: "commit", hash: $commit}} end)
-     + (if $pattern != "" then {selector: {type: "custom", pattern: $pattern}} else {} end)) as $target
-    | {target: $target} + (if ($variables | length) > 0 then {variables: $variables} else {} end)' <<< "$variables")
+  body=$(jq -c --arg branch "$branch" --arg commit "$commit" --arg pattern "$pattern" --argjson pr "$pr_target" \
+    -f "$BITBUCKET_JQ_DIR/bb_pipeline_trigger_body.jq" <<< "$variables")
   body_file=$(__mt_bb_body_file "$body") || return 1
   response=$(__mt_bb_api "repositories/${repo}/pipelines/" -H "Content-Type: application/json" -d "@${body_file}" --raw) || rc=$?
   rm -rf "$(dirname "$body_file")"
-  [ "$rc" -ne 0 ] && return "$rc"
+  if [ "$rc" -ne 0 ]; then
+    [ -n "$pr_given" ] && echo '💡 bb-pipelines shows the glob of the PR'"'"'s earlier runs in its selector column (pull-requests:<glob>); pass that with --pattern.' >&2
+    return "$rc"
+  fi
 
   local uuid build
   uuid=$(jq -r '.uuid // empty' <<< "$response")
