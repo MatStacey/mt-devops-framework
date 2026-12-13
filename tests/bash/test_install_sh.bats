@@ -108,3 +108,22 @@ run_install() {
 
   grep -qF 'a user edit that must survive updates' "$config_file"
 }
+
+@test "reinstall leaves a locally edited framework .bashrc alone" {
+  run_install
+  echo 'export MY_LOCAL=1' >> "$fake_home/.bashrc"
+
+  run_install
+
+  grep -q 'MY_LOCAL=1' "$fake_home/.bashrc"
+  cmp "$fake_home/.bashrc.mt-new" "$repo_root/.bashrc"
+}
+
+@test "reinstall leaves an unmodified framework .bashrc current, with no extra files" {
+  run_install
+
+  run_install
+
+  cmp "$fake_home/.bashrc" "$repo_root/.bashrc"
+  [ ! -e "$fake_home/.bashrc.mt-new" ]
+}

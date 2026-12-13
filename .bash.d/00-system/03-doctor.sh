@@ -108,6 +108,31 @@ __mt_doctor_check_sync_config() {
 }
 
 #######################################
+# System: Report a ~/.bashrc that differs from the sync repo's copy
+# Globals:
+#   DOTFILES_DIR, SYNC_REPO_DIR
+#   __mt_doctor_issues (written, via __mt_doctor_line)
+#######################################
+__mt_doctor_check_bashrc() {
+  __mt_doctor_section="bashrc"
+  [ "${__mt_doctor_json:-false}" = "true" ] || echo -e "${CB_BLUE}📄 ~/.bashrc${C_RESET}"
+
+  local reference="${DOTFILES_DIR:-$SYNC_REPO_DIR}/.bashrc"
+  if [ ! -f "$reference" ]; then
+    __mt_doctor_line SKIP "No sync repo checkout to compare against."
+    return
+  fi
+
+  # shellcheck disable=SC2088  # "~" is literal text in these messages
+  case "$(__mt_bashrc_state "$reference")" in
+    current) __mt_doctor_line OK "~/.bashrc matches ${reference}." ;;
+    missing) __mt_doctor_line WARN "No ~/.bashrc, so new shells load nothing. Run: cp ${reference} ~/.bashrc" ;;
+    stale) __mt_doctor_line WARN "~/.bashrc is an outdated framework copy. Run 'mt-get-update'." ;;
+    *) __mt_doctor_line WARN "~/.bashrc differs from ${reference}. Move local changes to ~/.bashrc.local, then run: cp ${reference} ~/.bashrc" ;;
+  esac
+}
+
+#######################################
 # System: Inspect the sync repo's git state for the class of problem
 # that strands 'mt-push-update' -- a leftover non-default branch
 # (especially one with a still-open PR that a fast-moving default
@@ -279,7 +304,7 @@ __mt_doctor_check_gcloud_auth() {
 #######################################
 # System: Diagnostic health-check for the framework's environment --
 # framework version, sync configuration (SYNC_REPO_URL, gh auth, clone
-# state), the sync repo's git state (stuck branches, open/stale PRs, an
+# state), whether ~/.bashrc matches the repo's copy, the sync repo's git state (stuck branches, open/stale PRs, an
 # in-progress merge, uncommitted changes), config.yaml schema drift, and
 # whether the active AI provider's configured model is still listed by
 # that provider's API, and whether the active gcloud token is usable.
@@ -319,6 +344,8 @@ mt-doctor() {
   __mt_doctor_check_version
   [ "$__mt_doctor_json" = "true" ] || echo
   __mt_doctor_check_sync_config
+  [ "$__mt_doctor_json" = "true" ] || echo
+  __mt_doctor_check_bashrc
   [ "$__mt_doctor_json" = "true" ] || echo
   __mt_doctor_check_sync_repo_state
   [ "$__mt_doctor_json" = "true" ] || echo

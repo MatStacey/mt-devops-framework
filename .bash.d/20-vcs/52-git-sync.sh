@@ -132,8 +132,9 @@ __git_sync_copy_files() {
     rsync -a --delete --delete-excluded --exclude-from="$syncignore" "$HOME/.bash.d/" "$repo_dir/.bash.d/"
   fi
 
-  if [ -f "$HOME/.bashrc" ]; then
-    cp -f "$HOME/.bashrc" "$repo_dir/.bashrc"
+  # Never copied into the repo: it can be out of date or hold local settings
+  if [ -f "$HOME/.bashrc" ] && [ -f "$repo_dir/.bashrc" ] && ! cmp -s "$HOME/.bashrc" "$repo_dir/.bashrc"; then
+    echo -e "${CB_YELLOW}⚠️  ~/.bashrc differs from ${repo_dir}/.bashrc and was not copied into the repo. Compare: diff ~/.bashrc ${repo_dir}/.bashrc (framework changes go in the repo's file, local ones in ~/.bashrc.local).${C_RESET}"
   fi
 
   # No loop here for install.sh, README.md, .gitignore, .dockerignore,
@@ -1042,6 +1043,9 @@ __mt_get_update_git_pull() {
   fi
   [ -z "$tag_name" ] && tag_name=$(git -C "$repo_dir" describe --tags --abbrev=0 2> /dev/null)
   [ -n "$tag_name" ] && echo "$tag_name" > "$VERSION_FILE"
+
+  # The pull does not touch ~/.bashrc, which is a separate file
+  [ -f "$repo_dir/.bashrc" ] && __mt_bashrc_refresh "$repo_dir/.bashrc"
 
   if [ -f "$CONFIG_MANAGER" ] && [ -f "$CONFIG_FILE" ]; then
     __mt_get_update_run_config_migrate "$verbose"
