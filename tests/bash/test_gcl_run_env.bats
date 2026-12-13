@@ -35,7 +35,8 @@ case "$1 $2 $3" in
     moved=""
     [ -n "${STUB_MOVES:-}" ] && [ "$(grep -c 'services describe' "$CALLS")" -gt 1 ] &&
       moved=',{"revisionName":"svc-00002","percent":10}'
-    printf '{"spec":{"template":{"spec":{"containers":[{"env":[%s]}]}}},"status":{"traffic":[{"revisionName":"svc-00004","percent":100},{"revisionName":"svc-00001","tag":"old"}%s]}}' "$env" "$moved"
+    printf '{"spec":{"template":{"spec":{"containers":[{"env":[%s]}]}},"traffic":[%s]},"status":{"latestCreatedRevisionName":"%s","traffic":[{"revisionName":"svc-00004","percent":100},{"revisionName":"svc-00001","tag":"old"}%s]}}' \
+      "$env" "${STUB_SPEC_TRAFFIC:-}" "${STUB_LATEST_CREATED:-svc-00004}" "$moved"
     ;;
   "run revisions list")
     printf '[%s,%s,%s,%s]' \
@@ -178,6 +179,20 @@ write_delete_driver() {
 delete_typing() {
   write_delete_driver
   run python3 "$repo_root/tests/bash/helpers/run_with_tty.py" type "$1" bash "$BATS_TEST_TMPDIR/driver.sh"
+}
+
+@test "a revision a rollout is moving traffic to counts as serving" {
+  STUB_SPEC_TRAFFIC='{"revisionName":"svc-00002","percent":5}' \
+    run --separate-stderr gcl-run-env revisions "${SERVICE[@]}" --delete --yes
+  [ "$status" -eq 0 ]
+  [ "${lines[1]}" = $'svc-00002\t2026-02-01T00:00:00Z\tyes\tyes' ]
+
+  STUB_SPEC_TRAFFIC='{"latestRevision":true,"percent":100}' STUB_LATEST_CREATED=svc-00002 \
+    run --separate-stderr gcl-run-env revisions "${SERVICE[@]}" --delete --yes
+  [ "$status" -eq 0 ]
+  [ "${lines[1]}" = $'svc-00002\t2026-02-01T00:00:00Z\tyes\tyes' ]
+
+  [ -z "$(deletes)" ]
 }
 
 @test "--dry-run, and no terminal without --yes, delete nothing" {
