@@ -330,6 +330,11 @@ Complex bash functions, framework utilities, and automated workflows.
 | `mt-top-files` | System: Display the top largest files in a directory |
 | `mt-vcs-audit` | System: Audit VCS root for unorganized files and directories |
 
+### Git: Activity Reports
+| Command | Description |
+|---|---|
+| `mt-activity` | Activity: Report what you did since a date: your commits in every repository |
+
 ### Git: Bulk Repository Cloning (mt-clone)
 | Command | Description |
 |---|---|
