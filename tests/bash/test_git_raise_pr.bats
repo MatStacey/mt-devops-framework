@@ -61,8 +61,8 @@ run_without_tty() {
   [[ "$output" == *"action=error" ]]
   [[ "$output" != *"/dev/tty"* ]]
   grep -q '^gh pr view feat' "$CALL_LOG"
-  ! grep -q -- '--delete' "$CALL_LOG"
-  ! grep -qE '^git (checkout|branch)' "$CALL_LOG"
+  run ! grep -q -- '--delete' "$CALL_LOG"
+  run ! grep -qE '^git (checkout|branch)' "$CALL_LOG"
 }
 
 @test "a closed PR without a terminal stops the same way" {
