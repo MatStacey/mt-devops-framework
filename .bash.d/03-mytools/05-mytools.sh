@@ -5,6 +5,21 @@
 # ~/.bash.d/03-mytools/05-mytools.sh
 
 #######################################
+# System: Run find over the framework's shell scripts, leaving out hidden
+# folders: other tools write there, and the loader in .bashrc skips them too
+# Arguments:
+#   $1 - Base directory path (.bash.d)
+#   $2... - Further find tests and the action; an action is required
+# Returns:
+#   find's exit code
+#######################################
+__mt_find_bashd_scripts() {
+  local dir="$1"
+  shift
+  find -L "$dir" -mindepth 1 -type d -name '.*' -prune -o -type f -name '*.sh' "$@"
+}
+
+#######################################
 # System: Get latest modification timestamp across all shell scripts
 # Arguments:
 #   $1 - Base directory path (.bash.d)
@@ -14,9 +29,9 @@
 __bashd_latest_mod() {
   local bashd_dir="$1"
   if [ "$OS_FAMILY" = "macos" ]; then
-    find -L "$bashd_dir" -type f -name "*.sh" -exec stat -f '%m' {} \; 2> /dev/null | sort -n | tail -1
+    __mt_find_bashd_scripts "$bashd_dir" -exec stat -f '%m' {} \; 2> /dev/null | sort -n | tail -1
   else
-    find -L "$bashd_dir" -type f -name "*.sh" -printf '%T@\n' 2> /dev/null | sort -n | tail -1
+    __mt_find_bashd_scripts "$bashd_dir" -printf '%T@\n' 2> /dev/null | sort -n | tail -1
   fi
 }
 
@@ -31,7 +46,7 @@ __rebuild_mytools_cache() {
   local time_file="${cache_file}.time"
 
   local raw_tsv
-  raw_tsv=$(find -L "$bashd_dir" -type f -name "*.sh" -exec awk -f "$bashd_dir/lib/awk/mytools.awk" {} +)
+  raw_tsv=$(__mt_find_bashd_scripts "$bashd_dir" -exec awk -f "$bashd_dir/lib/awk/mytools.awk" {} +)
 
   echo "$raw_tsv" | sort -t$'\t' -k1,1r -k2,2f -k3,3f > "$tsv_index"
 
@@ -917,7 +932,7 @@ HDR
     echo "" >> "$out_file"
     echo "Internal functions prefixed with \`_\` or \`__\` used internally by the framework." >> "$out_file"
 
-    find -L "$HOME/.bash.d" -type f -name "*.sh" -not -path "*/40-private/*" -not -path "*/lib/private/*" -exec grep -HnE "^_{1,2}[a-zA-Z0-9_-]+\(\)[ \t]*\{" {} + | while read -r line; do
+    __mt_find_bashd_scripts "$HOME/.bash.d" -not -path "*/40-private/*" -not -path "*/lib/private/*" -exec grep -HnE "^_{1,2}[a-zA-Z0-9_-]+\(\)[ \t]*\{" {} + | while read -r line; do
       local fpath
       fpath=$(echo "$line" | cut -d: -f1)
       local func_name
