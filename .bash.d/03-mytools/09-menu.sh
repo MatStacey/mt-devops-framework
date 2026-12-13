@@ -353,6 +353,7 @@ __mt_menu_bb_pr_checks_number() { bb-pr --checks "$1"; }
 __mt_menu_bb_pr_checks() { __mt_menu_prompt_arg "Bitbucket PR number" __mt_menu_bb_pr_checks_number; }
 __mt_menu_bb_pipeline_run_pr_number() { bb-pipeline-run --pr "$1" --wait; }
 __mt_menu_bb_pipeline_run_pr() { __mt_menu_prompt_arg "Bitbucket PR number" __mt_menu_bb_pipeline_run_pr_number; }
+__mt_menu_ai_session() { ai-session --list && __mt_menu_prompt_arg "Session ID or prefix" ai-session; }
 __mt_menu_bb_pr_merge_number() { bb-pr --merge "$1"; }
 __mt_menu_bb_pr_merge() { __mt_menu_prompt_arg "Bitbucket PR number to merge" __mt_menu_bb_pr_merge_number; }
 __mt_menu_bb_pr_merge_wait_number() { bb-pr --merge "$1" --wait; }
@@ -566,7 +567,8 @@ __mt_menu_ai() {
     "Explain a Command (ai-explain)" __mt_menu_ai_explain \
     "Debug Last Failed Command (mt-ai-debug)" mt-ai-debug \
     "Check AI Quota (mt-ai-quota)" mt-ai-quota \
-    "View Live Model Catalog (mt-ai-models)" mt-ai-models
+    "View Live Model Catalog (mt-ai-models)" mt-ai-models \
+    "Read a Past Claude Code Session (ai-session)" __mt_menu_ai_session
 }
 
 #######################################

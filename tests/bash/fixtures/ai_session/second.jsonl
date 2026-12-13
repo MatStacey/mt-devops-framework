@@ -1,0 +1,2 @@
+{"type": "user", "timestamp": "2026-03-02T10:00:00.000Z", "message": {"role": "user", "content": "write the\nrelease notes xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"type": "assistant", "timestamp": "2026-03-02T10:00:01.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Here are the notes about the giraffe feature."}]}}
