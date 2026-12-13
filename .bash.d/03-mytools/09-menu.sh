@@ -363,6 +363,16 @@ __mt_menu_run_env_revisions() {
   gcl-run-env revisions "$service" -r "$region" --env "$name" --delete
 }
 __mt_menu_run_log_summary() { __mt_menu_prompt_arg "Cloud Run service name" gcl-run-log-summary; }
+__mt_menu_run_log_compare() {
+  local service rev_a rev_b start
+  local -a args=()
+  read -r -p "Cloud Run service name: " service < /dev/tty
+  read -r -p "Earlier revision: " rev_a < /dev/tty
+  read -r -p "Later revision: " rev_b < /dev/tty
+  read -r -p "Window start, RFC3339 (blank for the last day): " start < /dev/tty
+  [ -n "$start" ] && args=(--start "$start")
+  gcl-run-log-summary "$service" --compare "${rev_a},${rev_b}" --requests "${args[@]}"
+}
 __mt_menu_bq_query() { __mt_menu_prompt_arg "Read-only SQL (SELECT/WITH)" gcl-bq-query; }
 __mt_menu_gcl_sku_price() { __mt_menu_prompt_arg "Billing service name (or part of it)" gcl-sku-price; }
 __mt_menu_metric_read() { __mt_menu_prompt_arg "Metric type (e.g. logging.googleapis.com/byte_count)" gcl-metric-read; }
@@ -734,6 +744,7 @@ __mt_menu_gcp_project() {
     "Check gcloud Token (gcl-auth-check)" gcl-auth-check \
     "Summarise GCS Prefixes (gcl-gcs-summary)" __mt_menu_gcs_summary \
     "Summarise Cloud Run Logs (gcl-run-log-summary)" __mt_menu_run_log_summary \
+    "Compare Two Cloud Run Revisions (gcl-run-log-summary --compare)" __mt_menu_run_log_compare \
     "Run Read-Only BigQuery Query (gcl-bq-query)" __mt_menu_bq_query \
     "Describe Workload Identity Pool (gcl-wif-describe)" __mt_menu_wif_describe \
     "List Audit-Log Changes (gcl-audit-changes)" gcl-audit-changes \
