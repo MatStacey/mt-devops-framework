@@ -23,7 +23,7 @@ GCL_SECRET_CONSUMERS_SOURCES=(
 #   could be read is still appended
 #######################################
 __mt_gcl_secret_consumers_collect() {
-  local project="$1" pattern="$2" out="$3" number source kind part mirrors="[]" rc=0 step_rc
+  local project="$1" pattern="$2" out="$3" number source kind what part mirrors="[]" rc=0 step_rc
   local -a command
   # Secret references may name their project by number
   number=$(gcloud projects describe "$project" --format='value(projectNumber)' --quiet 2> /dev/null)
@@ -32,8 +32,9 @@ __mt_gcl_secret_consumers_collect() {
   for source in "${GCL_SECRET_CONSUMERS_SOURCES[@]}"; do
     kind="${source%%|*}"
     read -ra command <<< "${source#*|}"
+    what="${source#*|}"
     step_rc=0
-    part=$(__mt_gcl_read_filtered "listing ${command[*]% list} in ${project}" \
+    part=$(__mt_gcl_read_filtered "listing ${what% list} in ${project}" \
       -c --arg kind "$kind" --arg project "$project" --arg number "$number" --arg pattern "$pattern" \
       --argjson mirrors "$mirrors" -f "$GCL_SECRET_CONSUMERS_JQ" -- "${command[@]}" --project="$project") || step_rc=$?
     if [ "$step_rc" -ne 0 ] && [ "$rc" -ne "$GCL_EXIT_DENIED" ]; then

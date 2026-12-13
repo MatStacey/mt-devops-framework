@@ -28,6 +28,10 @@ if [ -n "${STUB_DENY:-}" ] && [[ "$*" == *$STUB_DENY* ]]; then
   echo "ERROR: PERMISSION_DENIED: Permission denied" >&2
   exit 1
 fi
+if [ -n "${STUB_DISABLED:-}" ] && [[ "$*" == *$STUB_DISABLED* ]]; then
+  echo "ERROR: (gcloud.functions.list) PERMISSION_DENIED: Cloud Functions API has not been used in project 111 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/cloudfunctions.googleapis.com/overview?project=111 then retry." >&2
+  exit 1
+fi
 [ "$1 $2" = "projects describe" ] && { echo 111; exit 0; }
 [ "$project" = "proj-b" ] && case "$1 $2" in
   "functions list") echo '[]'; exit 0 ;;
@@ -154,6 +158,15 @@ row() {
 
   [ "$status" -eq 5 ]
   [ "$output" = "$(row proj-a run-service europe-west1 gen2fn API_KEY_MIRROR PLAIN)" ]
+}
+
+@test "a project without the Cloud Functions API is complete, not denied" {
+  STUB_DISABLED="functions list" run --separate-stderr gcl-secret-consumers api_key -p proj-b
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(row proj-b run-service us-central1 other API_KEY PLAIN)" ]
+  [[ "$stderr" == *"Skipped listing functions in proj-b: its API is not enabled"* ]]
+  [[ "$stderr" != *INCOMPLETE* && "$stderr" != *"Permission denied"* ]]
 }
 
 @test "regions that did not answer make the result incomplete" {

@@ -15,6 +15,8 @@ GCL_REST_MAX_PAGES=20
 # shellcheck disable=SC2034  # used by 32-, 34- and later GCP modules
 GCL_PROJECT_ID_REGEX='^[a-z0-9][a-z0-9:.-]*$'
 GCL_PARTIAL_RESULT_REGEX='did not respond|unreachable'
+# gcloud's own test for a disabled API (api_lib/util/api_enablement.py)
+GCL_API_DISABLED_REGEX='Enable it by visiting https://console\.(cloud|developers)\.google\.com/apis/api/'
 GCL_RFC3339_FORMAT="%Y-%m-%dT%H:%M:%SZ"
 GCL_RFC3339_REGEX='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
 
@@ -162,10 +164,11 @@ __mt_gcl_time_filter() {
 # Arguments:
 #   $1 - What is being attempted, $2... - jq arguments, "--", gcloud arguments
 # Returns:
-#   0 on success, 1 if gcloud reported regions that did not answer (the output
-#   is then partial), otherwise __mt_gcl_report_failure's result
+#   0 on success, or with no output when the API is not enabled in the project
+#   (so there is nothing to list), 1 if gcloud reported regions that did not
+#   answer (the output is then partial), otherwise __mt_gcl_report_failure's result
 # Outputs:
-#   jq's output
+#   jq's output; a note on stderr when the API is not enabled
 #######################################
 __mt_gcl_read_filtered() {
   local context="$1" err_file rc=0
@@ -182,7 +185,10 @@ __mt_gcl_read_filtered() {
     CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 gcloud "$@" --format=json --quiet 2> "$err_file" |
       jq "${filter[@]}" 2> /dev/null
   ) || rc=$?
-  if [ "$rc" -ne 0 ]; then
+  if [ "$rc" -ne 0 ] && grep -qE "$GCL_API_DISABLED_REGEX" "$err_file"; then
+    echo -e "${CB_BLUE}⏭️  Skipped ${context}: its API is not enabled there.${C_RESET}" >&2
+    rc=0
+  elif [ "$rc" -ne 0 ]; then
     __mt_gcl_report_failure "$context" "$(cat "$err_file")"
     rc=$?
   elif grep -qiE "$GCL_PARTIAL_RESULT_REGEX" "$err_file"; then
