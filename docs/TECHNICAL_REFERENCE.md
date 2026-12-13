@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 13 06:33:18 GMT 2026  
+> Generated: Sun Dec 13 06:45:53 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -14958,7 +14958,7 @@ mt-branch-audit() {
 # metadata, diff, diffstat, comments or checks, edit its title/description, or merge it
 # Usage: bb-pr [-r <workspace/repo>] (--list [--state OPEN|MERGED|DECLINED|SUPERSEDED] | [--diff|--diffstat|--comments|--checks] <pr-number>)
 # Usage: bb-pr [-r <workspace/repo>] <pr-number> [--set-title <text>] [--set-description <@file|->]
-# Usage: bb-pr [-r <workspace/repo>] --merge <pr-number> [--strategy merge_commit|squash|fast_forward] [--keep-branch] [--yes]
+# Usage: bb-pr [-r <workspace/repo>] --merge <pr-number> [--wait [--timeout <s>]] [--strategy merge_commit|squash|fast_forward] [--keep-branch] [--yes]
 # Arguments:
 #   <pr-number>          Pull request number (not accepted with --list)
 # Options:
@@ -14976,13 +14976,18 @@ mt-branch-audit() {
 #                        Set the description from a file (@path) or stdin (-); literal text is
 #                        rejected and an empty description is refused
 #   --merge              Merge an open pull request whose build statuses are all successful
+#   --wait               With --merge: wait for in-progress build statuses, refuse as soon as
+#                        one does not pass, and give a first one 60s to appear. Asks before
+#                        waiting; refuses if commits are pushed meanwhile
+#   --timeout <s>        With --wait: give up after this many seconds (default 1800)
 #   --strategy <s>       With --merge: merge_commit, squash or fast_forward (default: the repository's)
 #   --keep-branch        With --merge: keep the source branch (default: delete it)
 #   --yes                With --merge: skip the confirmation (required without a terminal)
 #   -h, --help           Show this help menu
 # Returns:
 #   0 on success, 1 on bad usage, missing credentials or a refusal (PR not open, build statuses
-#   not all successful, no confirmation), mt-http's code on API failure. --checks returns 0
+#   not all successful, no confirmation), 124 if --wait timed out, mt-http's code on API
+#   failure (with --wait, after 5 failed status checks in a row). --checks returns 0
 #   whenever everything was read, whatever the check states (--merge is the gate)
 # Outputs:
 #   Summary, diff, diffstat, comments, checks or list on stdout, with terminal control
@@ -14997,6 +15002,7 @@ mt-branch-audit() {
 bb-pr() {
   local repo="" mode="summary" read_modes=0 pr_number="" list_mode=0 state=""
   local merge_mode=0 strategy="" keep_branch="" assume_yes="" set_title="" set_description=""
+  local wait_mode="" wait_timeout=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h | --help)
@@ -15015,7 +15021,8 @@ bb-pr() {
       --merge) merge_mode=1 ;;
       --keep-branch) keep_branch="1" ;;
       --yes) assume_yes="1" ;;
-      --state | --strategy | --set-title | --set-description)
+      --wait) wait_mode="1" ;;
+      --state | --strategy | --set-title | --set-description | --timeout)
         if [ -z "${2:-}" ]; then
           echo "$BITBUCKET_PR_USAGE" >&2
           return 1
@@ -15025,6 +15032,7 @@ bb-pr() {
           --strategy) strategy="$2" ;;
           --set-title) set_title="$2" ;;
           --set-description) set_description="$2" ;;
+          --timeout) wait_timeout="$2" ;;
         esac
         shift
         ;;
@@ -15045,7 +15053,7 @@ bb-pr() {
   { [ -n "$set_title" ] || [ -n "$set_description" ]; } && edit_mode=1
   [ "$mode" != "summary" ] && read_mode_given=1
   if [ "$list_mode" -eq 1 ]; then
-    if [ -n "$pr_number" ] || [ "$read_mode_given" -eq 1 ] || [ "$merge_mode" -eq 1 ] || [ "$edit_mode" -eq 1 ]; then
+    if [ -n "$pr_number" ] || [ "$read_mode_given" -eq 1 ] || [ "$merge_mode" -eq 1 ] || [ "$edit_mode" -eq 1 ] || [ -n "$wait_mode$wait_timeout" ]; then
       echo "$BITBUCKET_PR_USAGE" >&2
       return 1
     fi
@@ -15064,10 +15072,15 @@ bb-pr() {
     echo "$BITBUCKET_PR_USAGE" >&2
     return 1
   fi
-  if [ "$merge_mode" -eq 0 ] && { [ -n "$strategy" ] || [ -n "$keep_branch" ] || [ -n "$assume_yes" ]; }; then
+  if [ "$merge_mode" -eq 0 ] && { [ -n "$strategy" ] || [ -n "$keep_branch" ] || [ -n "$assume_yes" ] || [ -n "$wait_mode" ]; }; then
     echo "$BITBUCKET_PR_USAGE" >&2
     return 1
   fi
+  if [ -n "$wait_timeout" ] && { [ -z "$wait_mode" ] || [[ ! "$wait_timeout" =~ ^[0-9]+$ ]]; }; then
+    echo "$BITBUCKET_PR_USAGE" >&2
+    return 1
+  fi
+  [ -n "$wait_mode" ] && wait_timeout="${wait_timeout:-$BITBUCKET_PIPELINE_WAIT_TIMEOUT}"
   if [ -n "$strategy" ]; then
     local valid=false candidate
     for candidate in "${BITBUCKET_MERGE_STRATEGIES[@]}"; do
@@ -15079,7 +15092,7 @@ bb-pr() {
     fi
   fi
   if [ "$merge_mode" -eq 1 ]; then
-    __mt_bb_merge_pr "$repo" "$pr_number" "$strategy" "$keep_branch" "$assume_yes"
+    __mt_bb_merge_pr "$repo" "$pr_number" "$strategy" "$keep_branch" "$assume_yes" "$wait_timeout"
     return $?
   fi
   if [ "$edit_mode" -eq 1 ]; then

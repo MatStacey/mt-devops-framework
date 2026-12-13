@@ -14,9 +14,10 @@ BITBUCKET_PR_DEFAULT_STATE="OPEN"
 BITBUCKET_PR_TITLE_MAX=250
 BITBUCKET_MERGE_STRATEGIES=(merge_commit squash fast_forward)
 BITBUCKET_ANNOTATIONS_MAX=50
+BITBUCKET_PR_STATUS_GRACE_SECONDS=60
 BITBUCKET_PR_USAGE="Usage: bb-pr [-r <workspace/repo>] (--list [--state OPEN|MERGED|DECLINED|SUPERSEDED] | [--diff|--diffstat|--comments|--checks] <pr-number>)
        bb-pr [-r <workspace/repo>] <pr-number> [--set-title <text>] [--set-description <@file|->]
-       bb-pr [-r <workspace/repo>] --merge <pr-number> [--strategy merge_commit|squash|fast_forward] [--keep-branch] [--yes]"
+       bb-pr [-r <workspace/repo>] --merge <pr-number> [--wait [--timeout <s>]] [--strategy merge_commit|squash|fast_forward] [--keep-branch] [--yes]"
 
 #######################################
 # Bitbucket: Print "workspace/repo" for the current directory's Bitbucket
@@ -257,6 +258,71 @@ __mt_bb_edit_pr() {
 }
 
 #######################################
+# Bitbucket: Poll a pull request's build statuses until they all pass. A failed
+# poll is retried with backoff. A state other than SUCCESSFUL or INPROGRESS
+# refuses at once.
+# Arguments:
+#   $1 - API path of the pull request
+#   $2 - Pull request number
+#   $3 - Timeout in seconds
+# Globals:
+#   BITBUCKET_PR_STATUS_GRACE_SECONDS, BITBUCKET_PIPELINE_POLL_SECONDS,
+#   BITBUCKET_POLL_MAX_FAILURES, BITBUCKET_POLL_BACKOFF_MAX_SECONDS,
+#   BITBUCKET_EXIT_WAIT_TIMEOUT
+# Returns:
+#   0 once all are successful, or none was posted within the grace period,
+#   1 if one did not pass, BITBUCKET_EXIT_WAIT_TIMEOUT on timeout, mt-http's
+#   code after too many failed polls in a row
+# Outputs:
+#   Progress on stderr; the statuses as "key<TAB>state<TAB>name" on stdout when
+#   one did not pass
+#######################################
+__mt_bb_wait_pr_statuses() {
+  local pr_path="$1" pr_number="$2" timeout="$3"
+  local started="$SECONDS" statuses pending last_pending="" poll_rc failures=0 delay
+  while true; do
+    poll_rc=0
+    statuses=$(__mt_bb_collect "${pr_path}/statuses") || poll_rc=$?
+    if [ "$poll_rc" -ne 0 ]; then
+      failures=$((failures + 1))
+      if [ "$failures" -ge "$BITBUCKET_POLL_MAX_FAILURES" ]; then
+        echo -e "${CB_RED}🚨 ${failures} status checks in a row failed; not merging PR #${pr_number}.${C_RESET}" >&2
+        return "$poll_rc"
+      fi
+      echo -e "${CB_YELLOW}⚠️  Status check failed (${failures}/${BITBUCKET_POLL_MAX_FAILURES}); retrying.${C_RESET}" >&2
+      delay=$((BITBUCKET_PIPELINE_POLL_SECONDS << failures))
+      [ "$delay" -gt "$BITBUCKET_POLL_BACKOFF_MAX_SECONDS" ] && delay="$BITBUCKET_POLL_BACKOFF_MAX_SECONDS"
+    else
+      failures=0
+      delay="$BITBUCKET_PIPELINE_POLL_SECONDS"
+      if [ "$(jq '[.[] | select(.state != "SUCCESSFUL" and .state != "INPROGRESS")] | length' <<< "$statuses")" -gt 0 ]; then
+        jq -r -f "$BITBUCKET_JQ_DIR/bb_pr_statuses.jq" <<< "$statuses" | __mt_strip_control_chars
+        echo -e "${CB_RED}🚫 Not merging: build statuses are not all successful.${C_RESET}" >&2
+        return 1
+      fi
+      pending=$(jq -r 'if length == 0 then "a first build status"
+        else [.[] | select(.state == "INPROGRESS") | .name // .key] | sort | join(", ") end' <<< "$statuses" |
+        __mt_strip_control_chars)
+      [ "$(jq 'length > 0 and all(.[]; .state == "SUCCESSFUL")' <<< "$statuses")" = "true" ] && return 0
+      if [ "$(jq 'length' <<< "$statuses")" -eq 0 ] && [ $((SECONDS - started)) -ge "$BITBUCKET_PR_STATUS_GRACE_SECONDS" ]; then
+        echo -e "${CB_YELLOW}⚠️  PR #${pr_number} has no build statuses.${C_RESET}" >&2
+        return 0
+      fi
+      if [ "$pending" != "$last_pending" ]; then
+        # Status names are remote text, so they are never passed through echo -e
+        printf '⏳ PR #%s is waiting on %s\n' "$pr_number" "$pending" >&2
+        last_pending="$pending"
+      fi
+    fi
+    if [ $((SECONDS - started)) -ge "$timeout" ]; then
+      echo -e "${CB_YELLOW}⌛ Gave up waiting after ${timeout}s; PR #${pr_number} was not merged.${C_RESET}" >&2
+      return "$BITBUCKET_EXIT_WAIT_TIMEOUT"
+    fi
+    sleep "$delay"
+  done
+}
+
+#######################################
 # Bitbucket: Merge an open pull request whose build statuses are all green.
 # Arguments:
 #   $1 - Optional explicit "workspace/repo"
@@ -264,15 +330,18 @@ __mt_bb_edit_pr() {
 #   $3 - Merge strategy (empty for the repository default)
 #   $4 - "1" to keep the source branch
 #   $5 - "1" to skip the confirmation
+#   $6 - Seconds to wait for the build statuses (empty to check them once)
 # Returns:
 #   0 on success or an accepted asynchronous merge, 1 on refusal (no terminal
-#   without --yes, not open, statuses not green, cancelled), mt-http's code on API failure
+#   without --yes, not open, statuses not green, new commits while waiting,
+#   cancelled), BITBUCKET_EXIT_WAIT_TIMEOUT if the wait timed out, mt-http's
+#   code on API failure
 # Outputs:
 #   All build statuses as "key<TAB>state<TAB>name" when any is not successful,
 #   then the result line
 #######################################
 __mt_bb_merge_pr() {
-  local repo="$1" pr_number="$2" strategy="$3" keep_branch="$4" assume_yes="$5"
+  local repo="$1" pr_number="$2" strategy="$3" keep_branch="$4" assume_yes="$5" wait_timeout="${6:-}"
   if [ -z "$assume_yes" ] && [ ! -t 0 ]; then
     echo -e "${CB_RED}🚫 Merging can deploy; pass --yes when there is no terminal to confirm on.${C_RESET}" >&2
     return 1
@@ -286,13 +355,15 @@ __mt_bb_merge_pr() {
     return 1
   fi
 
-  statuses=$(__mt_bb_collect "${pr_path}/statuses") || return $?
-  if [ "$(jq 'length' <<< "$statuses")" -eq 0 ]; then
-    echo -e "${CB_YELLOW}⚠️  PR #${pr_number} has no build statuses.${C_RESET}" >&2
-  elif [ "$(jq '[.[] | select(.state != "SUCCESSFUL")] | length' <<< "$statuses")" -gt 0 ]; then
-    jq -r -f "$BITBUCKET_JQ_DIR/bb_pr_statuses.jq" <<< "$statuses" | __mt_strip_control_chars
-    echo -e "${CB_RED}🚫 Not merging: build statuses are not all successful.${C_RESET}" >&2
-    return 1
+  if [ -z "$wait_timeout" ]; then
+    statuses=$(__mt_bb_collect "${pr_path}/statuses") || return $?
+    if [ "$(jq 'length' <<< "$statuses")" -eq 0 ]; then
+      echo -e "${CB_YELLOW}⚠️  PR #${pr_number} has no build statuses.${C_RESET}" >&2
+    elif [ "$(jq '[.[] | select(.state != "SUCCESSFUL")] | length' <<< "$statuses")" -gt 0 ]; then
+      jq -r -f "$BITBUCKET_JQ_DIR/bb_pr_statuses.jq" <<< "$statuses" | __mt_strip_control_chars
+      echo -e "${CB_RED}🚫 Not merging: build statuses are not all successful.${C_RESET}" >&2
+      return 1
+    fi
   fi
 
   local close_source="true" branch_action="deleting"
@@ -301,13 +372,31 @@ __mt_bb_merge_pr() {
     branch_action="keeping"
   fi
   if [ -z "$assume_yes" ]; then
-    local reply summary
+    local reply summary question
     summary=$(jq -r '"\"\(.title)\" (\(.source.branch.name) -> \(.destination.branch.name))"' <<< "$pr" | __mt_strip_control_chars)
-    read -r -p "Merge PR #${pr_number} ${summary} in ${repo} using ${strategy:-the repository default}, ${branch_action} the source branch? [y/N] " reply
+    question="Merge PR #${pr_number} ${summary} in ${repo} using ${strategy:-the repository default}, ${branch_action} the source branch?"
+    [ -n "$wait_timeout" ] && question="Wait for build statuses on PR #${pr_number} ${summary} in ${repo} and, if they all pass, merge using ${strategy:-the repository default}, ${branch_action} the source branch?"
+    read -r -p "${question} [y/N] " reply
     [[ "$reply" =~ ^[Yy] ]] || {
       echo "Cancelled."
       return 1
     }
+  fi
+
+  if [ -n "$wait_timeout" ]; then
+    local head_commit
+    head_commit=$(jq -r '.source.commit.hash // empty' <<< "$pr")
+    __mt_bb_wait_pr_statuses "$pr_path" "$pr_number" "$wait_timeout" || return $?
+    pr=$(__mt_bb_api "$pr_path" --raw) || return $?
+    state=$(jq -r '.state // "UNKNOWN"' <<< "$pr")
+    if [ "$state" != "OPEN" ]; then
+      echo -e "${CB_RED}🚫 PR #${pr_number} is ${state}; only open pull requests can be merged.${C_RESET}" >&2
+      return 1
+    fi
+    if [ "$(jq -r '.source.commit.hash // empty' <<< "$pr")" != "$head_commit" ]; then
+      echo -e "${CB_RED}🚫 Not merging: commits were pushed to PR #${pr_number} while waiting.${C_RESET}" >&2
+      return 1
+    fi
   fi
 
   local body body_file response rc=0 merged_state
@@ -372,7 +461,7 @@ __mt_bb_pr_checks() {
 # metadata, diff, diffstat, comments or checks, edit its title/description, or merge it
 # Usage: bb-pr [-r <workspace/repo>] (--list [--state OPEN|MERGED|DECLINED|SUPERSEDED] | [--diff|--diffstat|--comments|--checks] <pr-number>)
 # Usage: bb-pr [-r <workspace/repo>] <pr-number> [--set-title <text>] [--set-description <@file|->]
-# Usage: bb-pr [-r <workspace/repo>] --merge <pr-number> [--strategy merge_commit|squash|fast_forward] [--keep-branch] [--yes]
+# Usage: bb-pr [-r <workspace/repo>] --merge <pr-number> [--wait [--timeout <s>]] [--strategy merge_commit|squash|fast_forward] [--keep-branch] [--yes]
 # Arguments:
 #   <pr-number>          Pull request number (not accepted with --list)
 # Options:
@@ -390,13 +479,18 @@ __mt_bb_pr_checks() {
 #                        Set the description from a file (@path) or stdin (-); literal text is
 #                        rejected and an empty description is refused
 #   --merge              Merge an open pull request whose build statuses are all successful
+#   --wait               With --merge: wait for in-progress build statuses, refuse as soon as
+#                        one does not pass, and give a first one 60s to appear. Asks before
+#                        waiting; refuses if commits are pushed meanwhile
+#   --timeout <s>        With --wait: give up after this many seconds (default 1800)
 #   --strategy <s>       With --merge: merge_commit, squash or fast_forward (default: the repository's)
 #   --keep-branch        With --merge: keep the source branch (default: delete it)
 #   --yes                With --merge: skip the confirmation (required without a terminal)
 #   -h, --help           Show this help menu
 # Returns:
 #   0 on success, 1 on bad usage, missing credentials or a refusal (PR not open, build statuses
-#   not all successful, no confirmation), mt-http's code on API failure. --checks returns 0
+#   not all successful, no confirmation), 124 if --wait timed out, mt-http's code on API
+#   failure (with --wait, after 5 failed status checks in a row). --checks returns 0
 #   whenever everything was read, whatever the check states (--merge is the gate)
 # Outputs:
 #   Summary, diff, diffstat, comments, checks or list on stdout, with terminal control
@@ -411,6 +505,7 @@ __mt_bb_pr_checks() {
 bb-pr() {
   local repo="" mode="summary" read_modes=0 pr_number="" list_mode=0 state=""
   local merge_mode=0 strategy="" keep_branch="" assume_yes="" set_title="" set_description=""
+  local wait_mode="" wait_timeout=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h | --help)
@@ -429,7 +524,8 @@ bb-pr() {
       --merge) merge_mode=1 ;;
       --keep-branch) keep_branch="1" ;;
       --yes) assume_yes="1" ;;
-      --state | --strategy | --set-title | --set-description)
+      --wait) wait_mode="1" ;;
+      --state | --strategy | --set-title | --set-description | --timeout)
         if [ -z "${2:-}" ]; then
           echo "$BITBUCKET_PR_USAGE" >&2
           return 1
@@ -439,6 +535,7 @@ bb-pr() {
           --strategy) strategy="$2" ;;
           --set-title) set_title="$2" ;;
           --set-description) set_description="$2" ;;
+          --timeout) wait_timeout="$2" ;;
         esac
         shift
         ;;
@@ -459,7 +556,7 @@ bb-pr() {
   { [ -n "$set_title" ] || [ -n "$set_description" ]; } && edit_mode=1
   [ "$mode" != "summary" ] && read_mode_given=1
   if [ "$list_mode" -eq 1 ]; then
-    if [ -n "$pr_number" ] || [ "$read_mode_given" -eq 1 ] || [ "$merge_mode" -eq 1 ] || [ "$edit_mode" -eq 1 ]; then
+    if [ -n "$pr_number" ] || [ "$read_mode_given" -eq 1 ] || [ "$merge_mode" -eq 1 ] || [ "$edit_mode" -eq 1 ] || [ -n "$wait_mode$wait_timeout" ]; then
       echo "$BITBUCKET_PR_USAGE" >&2
       return 1
     fi
@@ -478,10 +575,15 @@ bb-pr() {
     echo "$BITBUCKET_PR_USAGE" >&2
     return 1
   fi
-  if [ "$merge_mode" -eq 0 ] && { [ -n "$strategy" ] || [ -n "$keep_branch" ] || [ -n "$assume_yes" ]; }; then
+  if [ "$merge_mode" -eq 0 ] && { [ -n "$strategy" ] || [ -n "$keep_branch" ] || [ -n "$assume_yes" ] || [ -n "$wait_mode" ]; }; then
     echo "$BITBUCKET_PR_USAGE" >&2
     return 1
   fi
+  if [ -n "$wait_timeout" ] && { [ -z "$wait_mode" ] || [[ ! "$wait_timeout" =~ ^[0-9]+$ ]]; }; then
+    echo "$BITBUCKET_PR_USAGE" >&2
+    return 1
+  fi
+  [ -n "$wait_mode" ] && wait_timeout="${wait_timeout:-$BITBUCKET_PIPELINE_WAIT_TIMEOUT}"
   if [ -n "$strategy" ]; then
     local valid=false candidate
     for candidate in "${BITBUCKET_MERGE_STRATEGIES[@]}"; do
@@ -493,7 +595,7 @@ bb-pr() {
     fi
   fi
   if [ "$merge_mode" -eq 1 ]; then
-    __mt_bb_merge_pr "$repo" "$pr_number" "$strategy" "$keep_branch" "$assume_yes"
+    __mt_bb_merge_pr "$repo" "$pr_number" "$strategy" "$keep_branch" "$assume_yes" "$wait_timeout"
     return $?
   fi
   if [ "$edit_mode" -eq 1 ]; then
