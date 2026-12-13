@@ -5,6 +5,8 @@
 # mt-http is replaced by a function that logs its arguments and serves a
 # fixture file chosen by the URL, so no network or real credentials are used.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -14,6 +16,11 @@ setup() {
   source "$repo_root/.bash.d/02-utilities/39-http-client.sh"
   # shellcheck disable=SC1091
   source "$repo_root/.bash.d/25-atlassian/10-bitbucket.sh"
+  # shellcheck disable=SC1091
+  source "$repo_root/.bash.d/25-atlassian/11-bitbucket-ci.sh"
+  BITBUCKET_PIPELINE_POLL_SECONDS=0
+  STATUS_POLLS="$BATS_TEST_TMPDIR/status_polls"
+  PR_FETCHES="$BATS_TEST_TMPDIR/pr_fetches"
   export BITBUCKET_EMAIL="me@example.test" BITBUCKET_API_KEY="key-123"
   SECRETS_MANAGER="$BATS_TEST_TMPDIR/secrets_stub.py"
   printf 'import sys\nopen(sys.argv[0] + ".called", "w").write(" ".join(sys.argv[1:]))\n' > "$SECRETS_MANAGER"
@@ -41,6 +48,17 @@ setup() {
         return 0
         ;;
       */statuses*)
+        echo >> "$STATUS_POLLS"
+        if [ -n "${STUB_STATUS_SEQ:-}" ]; then
+          # One "|"-separated entry per poll, the last one repeating; "fail" fails the poll
+          local seq entry
+          IFS='|' read -r -a seq <<< "$STUB_STATUS_SEQ"
+          entry=$(($(wc -l < "$STATUS_POLLS") - 1))
+          [ "$entry" -lt "${#seq[@]}" ] || entry=$((${#seq[@]} - 1))
+          [ "${seq[entry]}" != "fail" ] || return 4
+          jq -nc --argjson values "${seq[entry]}" '{values: $values}'
+          return 0
+        fi
         local statuses='[{"key":"b1","state":"SUCCESSFUL","name":"Build"}]'
         jq -nc --argjson values "${STUB_STATUSES:-$statuses}" '{values: $values}'
         return 0
@@ -56,7 +74,13 @@ setup() {
           echo '{"id":9,"links":{"html":{"href":"https://bitbucket.org/ws/r/pull-requests/9"}}}'
           return 0
         fi
-        echo '{"id":9,"title":"Add thing","state":"'"${STUB_PR_STATE:-OPEN}"'","reviewers":[{"uuid":"{u-1}","display_name":"Bo"},{"uuid":"{u-2}","display_name":"Cy"}],"author":{"display_name":"Al"},"source":{"branch":{"name":"feat"}},"destination":{"branch":{"name":"main"}},"created_on":"c","updated_on":"u","participants":[{"role":"REVIEWER","approved":true,"user":{"display_name":"Bo"}}],"links":{"html":{"href":"https://bitbucket.org/ws/r/pull-requests/9"}},"description":"Body text"}'
+        echo >> "$PR_FETCHES"
+        local state="${STUB_PR_STATE:-OPEN}" head="aaa111"
+        if [ "$(wc -l < "$PR_FETCHES")" -gt 1 ]; then
+          state="${STUB_PR_STATE_LATER:-$state}"
+          head="${STUB_HEAD_LATER:-$head}"
+        fi
+        echo '{"id":9,"title":"Add thing","state":"'"$state"'","reviewers":[{"uuid":"{u-1}","display_name":"Bo"},{"uuid":"{u-2}","display_name":"Cy"}],"author":{"display_name":"Al"},"source":{"branch":{"name":"feat"},"commit":{"hash":"'"$head"'"}},"destination":{"branch":{"name":"main"}},"created_on":"c","updated_on":"u","participants":[{"role":"REVIEWER","approved":true,"user":{"display_name":"Bo"}}],"links":{"html":{"href":"https://bitbucket.org/ws/r/pull-requests/9"}},"description":"Body text"}'
         ;;
     esac
   }
@@ -543,5 +567,115 @@ stub_checks() {
   run bb-pr -r ws/r --diff --diffstat 9
   [ "$status" -eq 1 ]
   [[ "$output" == *"Usage: bb-pr"* ]]
+  [ ! -f "$HTTP_LOG" ]
+}
+
+# ---------- --merge --wait ----------
+
+RUNNING='[{"key":"s","state":"INPROGRESS","name":"Scan"}]'
+PASSED='[{"key":"s","state":"SUCCESSFUL","name":"Scan"}]'
+FAILED_SCAN='[{"key":"s","state":"FAILED","name":"Scan"},{"key":"b","state":"INPROGRESS","name":"Build"}]'
+
+merges() { grep -c 'merge$' "$HTTP_LOG"; }
+polls() { wc -l < "$STATUS_POLLS" | tr -d ' '; }
+
+@test "--merge --wait waits for a running check, then merges once" {
+  STUB_STATUS_SEQ="$RUNNING|$RUNNING|$PASSED" run --separate-stderr bb-pr -r ws/r --merge 9 --wait --yes
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Merged PR #9"* ]]
+  [ "$(grep -c 'waiting on Scan' <<< "$stderr")" -eq 1 ]
+  [ "$(polls)" -eq 3 ]
+  [ "$(merges)" -eq 1 ]
+}
+
+@test "--merge --wait waits for a running check that has an empty name" {
+  STUB_STATUS_SEQ='[{"key":"s","state":"INPROGRESS","name":""}]' run bb-pr -r ws/r --merge 9 --wait --timeout 0 --yes
+
+  [ "$status" -eq 124 ]
+  [ "$(merges)" -eq 0 ]
+}
+
+@test "--merge --wait refuses on the first failed check without waiting for the rest" {
+  STUB_STATUS_SEQ="$RUNNING|$FAILED_SCAN" run bb-pr -r ws/r --merge 9 --wait --yes
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *$'s\tFAILED\tScan'* ]]
+  [ "$(polls)" -eq 2 ]
+  [ "$(merges)" -eq 0 ]
+}
+
+@test "--merge --wait gives a first status time to appear" {
+  STUB_STATUS_SEQ="[]|$RUNNING|$PASSED" run bb-pr -r ws/r --merge 9 --wait --yes
+
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"has no build statuses"* ]]
+  [ "$(polls)" -eq 3 ]
+  [ "$(merges)" -eq 1 ]
+}
+
+@test "--merge --wait warns and merges when no status appears within the grace period" {
+  BITBUCKET_PR_STATUS_GRACE_SECONDS=1
+  STUB_STATUS_SEQ="[]" run bb-pr -r ws/r --merge 9 --wait --yes
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"has no build statuses"* ]]
+  [ "$(polls)" -gt 1 ]
+  [ "$(merges)" -eq 1 ]
+}
+
+@test "--merge --wait exits 124 without merging when a check is still running" {
+  STUB_STATUS_SEQ="$RUNNING" run bb-pr -r ws/r --merge 9 --wait --timeout 0 --yes
+
+  [ "$status" -eq 124 ]
+  [ "$(merges)" -eq 0 ]
+}
+
+@test "--merge --wait retries a failed poll" {
+  STUB_STATUS_SEQ="fail|$PASSED" run bb-pr -r ws/r --merge 9 --wait --yes
+
+  [ "$status" -eq 0 ]
+  [ "$(merges)" -eq 1 ]
+}
+
+@test "--merge --wait gives up with the API code after repeated failed polls" {
+  STUB_STATUS_SEQ="fail" run bb-pr -r ws/r --merge 9 --wait --yes
+
+  [ "$status" -eq 4 ]
+  [ "$(polls)" -eq 5 ]
+  [ "$(merges)" -eq 0 ]
+}
+
+@test "--merge --wait refuses a PR that was declined during the wait" {
+  STUB_PR_STATE_LATER=DECLINED STUB_STATUS_SEQ="$PASSED" run bb-pr -r ws/r --merge 9 --wait --yes
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"is DECLINED"* ]]
+  [ "$(merges)" -eq 0 ]
+}
+
+@test "--merge --wait refuses when commits are pushed during the wait" {
+  STUB_HEAD_LATER=bbb222 STUB_STATUS_SEQ="$PASSED" run bb-pr -r ws/r --merge 9 --wait --yes
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"commits were pushed"* ]]
+  [ "$(merges)" -eq 0 ]
+}
+
+@test "--merge --wait without --yes or a terminal makes no request" {
+  run bb-pr -r ws/r --merge 9 --wait
+
+  [ "$status" -eq 1 ]
+  [ ! -f "$HTTP_LOG" ]
+}
+
+@test "--wait and --timeout usage errors make no request" {
+  local args
+  for args in "9 --wait" "--merge 9 --timeout 5 --yes" "--merge 9 --wait --timeout x --yes" "--merge 9 --wait --timeout" "--list --wait"; do
+    # shellcheck disable=SC2086
+    run bb-pr -r ws/r $args
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Usage: bb-pr"* ]]
+  done
   [ ! -f "$HTTP_LOG" ]
 }

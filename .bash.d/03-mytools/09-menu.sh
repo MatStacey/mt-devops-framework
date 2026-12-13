@@ -353,6 +353,8 @@ __mt_menu_bb_pr_checks_number() { bb-pr --checks "$1"; }
 __mt_menu_bb_pr_checks() { __mt_menu_prompt_arg "Bitbucket PR number" __mt_menu_bb_pr_checks_number; }
 __mt_menu_bb_pr_merge_number() { bb-pr --merge "$1"; }
 __mt_menu_bb_pr_merge() { __mt_menu_prompt_arg "Bitbucket PR number to merge" __mt_menu_bb_pr_merge_number; }
+__mt_menu_bb_pr_merge_wait_number() { bb-pr --merge "$1" --wait; }
+__mt_menu_bb_pr_merge_wait() { __mt_menu_prompt_arg "Bitbucket PR number to merge" __mt_menu_bb_pr_merge_wait_number; }
 __mt_menu_conf_get() { __mt_menu_prompt_arg "Confluence page ID or URL" conf-get; }
 __mt_menu_conf_search() { __mt_menu_prompt_arg "Confluence search text" conf-search; }
 __mt_menu_html_check() { __mt_menu_prompt_arg "HTML file path" mt-html-check; }
@@ -833,6 +835,7 @@ __mt_menu_git_repos() {
     "Show Bitbucket Pull Request (bb-pr)" __mt_menu_bb_pr \
     "Show Bitbucket PR Checks (bb-pr --checks)" __mt_menu_bb_pr_checks \
     "Merge Bitbucket Pull Request (bb-pr --merge)" __mt_menu_bb_pr_merge \
+    "Merge a PR When Its Checks Pass (bb-pr --merge --wait)" __mt_menu_bb_pr_merge_wait \
     "List Bitbucket Pipeline Runs (bb-pipelines)" __mt_menu_bb_pipelines \
     "Last Run per Pipeline (bb-pipelines --by-selector)" __mt_menu_bb_pipelines_by_selector \
     "List Bitbucket Environments (bb-env)" __mt_menu_bb_env \
