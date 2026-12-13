@@ -1,6 +1,6 @@
 # Keeps the conversation from Claude Code transcript records: one record per
-# input in, {ts, role, text, command} objects out ("command" marks a slash
-# command). Tool input and output, thinking, meta records, compaction
+# input in, {ts, role, text, command} objects out ("command" marks a slash or
+# "!" shell command). Tool and shell output, thinking, meta records, compaction
 # summaries, subagent turns, harness notices and unknown record types are
 # dropped. The transcript format is internal to Claude Code and undocumented.
 # Optional: --argjson tools true (one "→ <name>" line per other tool call),
@@ -15,7 +15,10 @@ def questions:
       (.options[]? | "  - \(.label)" + (if .description then ": \(.description)" else "" end))]
   | join("\n");
 
-def tag($name): (capture("<\($name)>(?<value>[^<]*)</\($name)>").value) // "";
+def tag($name): (capture("<\($name)>(?<value>[\\s\\S]*?)</\($name)>").value) // "";
+
+# Output of local slash commands and of "!" shell commands
+def is_output: test("^<(local-command-|bash-stdout>|bash-stderr>)");
 
 ($ARGS.named.tools // false) as $tools
 | ($ARGS.named.role // "") as $wanted
@@ -34,13 +37,16 @@ def tag($name): (capture("<\($name)>(?<value>[^<]*)</\($name)>").value) // "";
         (if .name == "AskUserQuestion" then questions elif $tools then "→ \(.name)" else empty end)
       else empty end
     | select(. != null and . != "")
-    | select($role != "user" or (startswith("<local-command-") | not))] as $parts
+    | select($role != "user" or (is_output | not))] as $parts
 | select($parts != [])
 | ($parts | join("\n")) as $text
-| ($role == "user" and ($text | test("^<command-(name|message)>"))) as $command
+| ($role == "user" and ($text | test("^<command-(name|message)>"))) as $slash
+| ($role == "user" and ($text | startswith("<bash-input>"))) as $shell
 | {
     ts: (.timestamp // "-"),
     role: $role,
-    text: (if $command then "\($text | tag("command-name")) \($text | tag("command-args"))" | sub(" +$"; "") else $text end),
-    command: $command
+    text: (if $slash then "\($text | tag("command-name")) \($text | tag("command-args"))" | sub(" +$"; "")
+      elif $shell then "! \($text | tag("bash-input"))"
+      else $text end),
+    command: ($slash or $shell)
   }
