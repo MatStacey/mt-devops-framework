@@ -117,6 +117,18 @@ setup() {
   [ "$status" -eq 1 ]
 }
 
+@test "a ! shell command prints as typed, without its output" {
+  local file="$root/-work-beta/cccc.jsonl"
+  jq -nc '{type: "user", timestamp: "t1", message: {content: "<bash-input>wc -l < notes | cat</bash-input>"}},
+    {type: "user", timestamp: "t2", message: {content: "<bash-stdout>SHELL-OUTPUT-MARKER</bash-stdout><bash-stderr></bash-stderr>"}},
+    {type: "user", timestamp: "t3", message: {content: [{type: "text", text: "<bash-stderr>SHELL-ERROR-MARKER</bash-stderr>"}]}}' > "$file"
+
+  run ai-session cccc
+
+  [ "$status" -eq 0 ]
+  [ "$output" = $'## user t1\n! wc -l < notes | cat' ]
+}
+
 @test "bad usage exits 1" {
   local args
   for args in "-n 0" "-n x" "--search" "--tools" "--json" "--list aaaa1111" "aaaa1111 aaaa2222" "--nope"; do
