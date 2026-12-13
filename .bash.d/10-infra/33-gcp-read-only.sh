@@ -14,6 +14,7 @@ GCL_BQ_DEFAULT_MAX_BYTES_BILLED=10737418240
 GCL_REST_MAX_PAGES=20
 # shellcheck disable=SC2034  # used by 32-, 34- and later GCP modules
 GCL_PROJECT_ID_REGEX='^[a-z0-9][a-z0-9:.-]*$'
+GCL_PARTIAL_RESULT_REGEX='did not respond|unreachable'
 GCL_RFC3339_FORMAT="%Y-%m-%dT%H:%M:%SZ"
 GCL_RFC3339_REGEX='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
 
@@ -152,6 +153,44 @@ __mt_gcl_time_filter() {
   read -r start end < <(__mt_gcl_window "$1" "$2" "$3") || return 1
   [ -z "$end" ] && return 1
   printf 'timestamp>="%s" AND timestamp<="%s"\n' "$start" "$end"
+}
+
+#######################################
+# GCP: Run a gcloud command and pass its JSON straight through jq, so what the
+# filter drops (secret and plain env values) is never held or saved. jq's own
+# errors are dropped, as they can quote the input, and gcloud keeps no log file.
+# Arguments:
+#   $1 - What is being attempted, $2... - jq arguments, "--", gcloud arguments
+# Returns:
+#   0 on success, 1 if gcloud reported regions that did not answer (the output
+#   is then partial), otherwise __mt_gcl_report_failure's result
+# Outputs:
+#   jq's output
+#######################################
+__mt_gcl_read_filtered() {
+  local context="$1" err_file rc=0
+  local -a filter=()
+  shift
+  while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+    filter+=("$1")
+    shift
+  done
+  shift
+  err_file=$(mktemp) || return 1
+  (
+    set -o pipefail
+    CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 gcloud "$@" --format=json --quiet 2> "$err_file" |
+      jq "${filter[@]}" 2> /dev/null
+  ) || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    __mt_gcl_report_failure "$context" "$(cat "$err_file")"
+    rc=$?
+  elif grep -qiE "$GCL_PARTIAL_RESULT_REGEX" "$err_file"; then
+    echo -e "${CB_YELLOW}⚠️  Incomplete results ${context}: some regions did not answer.${C_RESET}" >&2
+    rc=1
+  fi
+  rm -f "$err_file"
+  return "$rc"
 }
 
 #######################################

@@ -331,6 +331,19 @@ __mt_menu_tf_state_summary() { __mt_menu_prompt_arg "gs:// bucket, prefix or .tf
 __mt_menu_conftest() { __mt_menu_prompt_arg "File(s) to test against policy/" mt-conftest; }
 __mt_menu_conftest_verify() { mt-conftest --verify; }
 __mt_menu_gcs_summary() { __mt_menu_prompt_arg "GCS location (gs://bucket[/prefix])" gcl-gcs-summary; }
+__mt_menu_run_secret_consumers() {
+  local pattern input reply
+  local -a args=()
+  read -r -p "Name to search for (env var, secret or mount path): " pattern < /dev/tty
+  read -r -p "Projects, space-separated (blank for the active one): " input < /dev/tty
+  local project
+  for project in $input; do
+    args+=(-p "$project")
+  done
+  read -r -p "Also list who can read each secret? [y/N]: " reply < /dev/tty
+  [[ "$reply" =~ ^[Yy] ]] && args+=(--accessors)
+  gcl-secret-consumers "$pattern" "${args[@]}"
+}
 __mt_menu_run_env_match() {
   local service region name pattern
   read -r -p "Cloud Run service name: " service < /dev/tty
@@ -798,7 +811,8 @@ __mt_menu_gcp_functions() {
 __mt_menu_gcp_raw() {
   __mt_menu_submenu "🔧 Secrets & Raw gcloud" \
     "Read Secret Manager Secret (gcl-get-secret)" __mt_menu_gcp_get_secret \
-    "Run gcloud as JSON (gcl-as-json)" __mt_menu_gcl_as_json
+    "Run gcloud as JSON (gcl-as-json)" __mt_menu_gcl_as_json \
+    "Find Consumers of a Secret or Env Var (gcl-secret-consumers)" __mt_menu_run_secret_consumers
 }
 
 #######################################
