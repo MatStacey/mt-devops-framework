@@ -71,6 +71,19 @@ make_repos() {
   [[ "$output" != *"too old"* && "$output" != *theirs* && "$output" != *look-alike* && "$output" != *"merge side"* ]]
 }
 
+@test "a repository's own user.email also counts as yours" {
+  make_repos
+  git -C "$VCS_ROOT/group/beta" config user.email work@example.test
+  commit "$VCS_ROOT/group/beta" 2026-03-21T12:00:00Z "beta as work" work@example.test
+  commit "$VCS_ROOT/alpha" 2026-03-21T12:00:00Z "alpha as work" work@example.test
+
+  run --separate-stderr mt-activity --since 2026-03-01 --until 2026-03-31 --no-fetch
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"## group/beta (2)"*"beta as work"*"beta mine"* ]]
+  [[ "$output" != *"alpha as work"* ]]
+}
+
 @test "--all-authors includes everyone and --until keeps the whole named day" {
   make_repos
 

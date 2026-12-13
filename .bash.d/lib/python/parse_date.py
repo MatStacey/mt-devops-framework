@@ -55,7 +55,7 @@ def parse(text: str, now: datetime) -> datetime:
 def main(text: str) -> int:
     """Print the epoch seconds of text."""
     try:
-        print(int(parse(text, datetime.now()).timestamp()))
+        print(int(parse(text, datetime.now().astimezone()).timestamp()))
     except (ValueError, OverflowError):
         return 1
     return 0

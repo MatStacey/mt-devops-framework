@@ -56,19 +56,18 @@ __mt_activity_repos() {
 # Activity: Print the commits of each repository between two times
 # Arguments:
 #   $1 - Root directory, $2 - since, $3 - until (RFC3339), $4 - Author pattern
-#   (empty for everyone), $5 - "1" if the pattern is literal text, $6 - "1"
-#   to fetch first, $7 - "1" for JSON
+#   (empty for everyone), $5 - "1" if the pattern is your global email, which
+#   is then matched as literal text along with the repository's own
+#   user.email, $6 - "1" to fetch first, $7 - "1" for JSON
 # Outputs:
 #   Per repository with commits, a "## <path> (<n>)" heading and
 #   "date<TAB>sha<TAB>subject" rows, or {repo, date, sha, subject} objects.
 #   Fetch failures and an empty result are reported on stderr
 #######################################
 __mt_activity_commits() {
-  local root="$1" since="$2" until="$3" author="$4" literal="$5" fetch="$6" as_json="$7"
-  local repo name commits found=""
+  local root="$1" since="$2" until="$3" author="$4" mine="$5" fetch="$6" as_json="$7"
+  local repo name commits found="" own_email
   local -a repos=() filter=()
-  [ -n "$author" ] && filter+=("--author=$author")
-  [ -n "$literal" ] && filter+=(--fixed-strings)
   while IFS= read -r repo; do repos+=("$repo"); done < <(__mt_activity_repos "$root")
   [ -n "$fetch" ] && echo "⏳ Fetching ${#repos[@]} repositories..." >&2
 
@@ -79,6 +78,13 @@ __mt_activity_commits() {
       ! GIT_TERMINAL_PROMPT=0 __mt_run_with_timeout "$MT_ACTIVITY_FETCH_TIMEOUT" \
         git -C "$repo" fetch --all --quiet < /dev/null > /dev/null 2>&1; then
       echo -e "${CB_YELLOW}⚠️  Could not fetch ${name}; using its local refs.${C_RESET}" >&2
+    fi
+    filter=()
+    [ -n "$author" ] && filter+=("--author=$author")
+    if [ -n "$mine" ]; then
+      own_email=$(git -C "$repo" config user.email)
+      filter+=(--fixed-strings)
+      [ -n "$own_email" ] && [ "$own_email" != "$author" ] && filter+=("--author=$own_email")
     fi
     # Stashes and notes are refs too, but not work to report
     commits=$(git -C "$repo" log --exclude=refs/stash --exclude='refs/notes/*' --all --no-merges \
@@ -151,7 +157,8 @@ __mt_activity_prompts() {
 #   --until <date>       End (default: now); a bare YYYY-MM-DD includes that whole day
 #   --root <dir>         Folder to search for repositories (default: $VCS_ROOT)
 #   --author <pattern>   Author to report, as git log --author takes it
-#                        (default: your global user.email)
+#                        (default: your global user.email, and in a repository
+#                        that sets its own user.email, that one too)
 #   --all-authors        Report every author
 #   --no-fetch           Report local refs without fetching first
 #   --claude             Add your Claude Code prompts
@@ -217,17 +224,17 @@ mt-activity() {
     return 1
   fi
   root="${root%/}"
-  local literal=""
+  local mine=""
   if [ -z "$author" ] && [ -z "$all_authors" ]; then
     author=$(git config --global user.email) || {
       echo -e "${CB_RED}❌ git has no global user.email; pass --author or --all-authors.${C_RESET}" >&2
       return 1
     }
-    literal="1"
+    mine="1"
   fi
 
   local report
-  report=$(__mt_activity_commits "$root" "$since" "$until" "$author" "$literal" "$fetch" "$as_json")
+  report=$(__mt_activity_commits "$root" "$since" "$until" "$author" "$mine" "$fetch" "$as_json")
   [ -n "$report" ] && printf '%s\n' "$report"
   [ -z "$claude" ] || __mt_activity_prompts "$since" "$until" "$as_json" "$report"
 }
