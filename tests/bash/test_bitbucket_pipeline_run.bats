@@ -5,6 +5,7 @@
 # mt-http is replaced by a function that logs its arguments and any -d @file
 # body, and serves the trigger response and a scripted sequence of pipeline
 # states (STUB_STATES, space-separated "STATE[/RESULT]", last one repeats).
+# PAUSED is a run held at a manual step, shaped as the real API returns it.
 
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
@@ -64,13 +65,29 @@ setup() {
         fi
         ;;
       */pipelines/42) echo '{"uuid":"{p-1}","build_number":42}' ;;
-      */steps/\?*) echo '{"values":[{"name":"Build","state":{"name":"COMPLETED","result":{"name":"SUCCESSFUL"}},"duration_in_seconds":5,"uuid":"{s-1}"}]}' ;;
+      */steps/\?*)
+        if [[ " ${STUB_STATES:-} " == *" PAUSED "* ]]; then
+          [ -z "${STUB_STEPS_FAIL:-}" ] || return 4
+          echo '{"values":[{"name":"Build","state":{"name":"COMPLETED","result":{"name":"SUCCESSFUL"}},"trigger":{"type":"pipeline_step_trigger_automatic"},"uuid":"{s-1}"},{"name":"Smoke test","state":{"name":"PENDING","stage":{"name":"PENDING"}},"trigger":{"type":"pipeline_step_trigger_manual"},"uuid":"{s-2}"},{"name":"Deploy prod","state":{"name":"PENDING","stage":{"name":"PAUSED"}},"trigger":{"type":"pipeline_step_trigger_manual"},"uuid":"{s-3}"}]}' |
+            if [ -n "${STUB_NEXT_STEP_AT:-}" ] && [ "$(wc -l < "$POLLS")" -gt "$STUB_NEXT_STEP_AT" ]; then
+              sed -e 's/Deploy prod/Deploy eu/' -e 's/{s-3}/{s-4}/'
+            else
+              cat
+            fi
+          return 0
+        fi
+        echo '{"values":[{"name":"Build","state":{"name":"COMPLETED","result":{"name":"SUCCESSFUL"}},"duration_in_seconds":5,"uuid":"{s-1}"}]}'
+        ;;
       */pipelines/%7Bp-1%7D)
         local -a states=(${STUB_STATES:-COMPLETED/SUCCESSFUL})
         local n
         n=$(wc -l < "$POLLS")
         echo poll >> "$POLLS"
         local current="${states[$((n < ${#states[@]} ? n : ${#states[@]} - 1))]}"
+        if [ "$current" = PAUSED ]; then
+          echo '{"state":{"name":"IN_PROGRESS","stage":{"name":"PAUSED"}}}'
+          return 0
+        fi
         jq -nc --arg s "${current%%/*}" --arg r "${current#*/}" '{state: ({name: $s} + (if $r != $s then {result: {name: $r}} else {} end))}'
         ;;
     esac
@@ -265,4 +282,71 @@ setup() {
     [ "$status" -eq 1 ]
     [ ! -s "$HTTP_LOG" ]
   done
+}
+
+# ---------- paused at a manual step ----------
+
+# Number of "waiting for a manual trigger" notices in $stderr
+notices() { grep -c 'is waiting for a manual trigger' <<< "$stderr"; }
+
+@test "--wait keeps waiting through a pause, noting it once and only on stderr" {
+  STUB_STATES="PAUSED PAUSED COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
+
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "#42 SUCCESSFUL" ]
+  [[ "$output" != *"PAUSED"* && "$output" != *"manual trigger"* ]]
+  [ "$(notices)" -eq 1 ]
+  [[ "$stderr" == *"step 'Deploy prod' (--stop-at-pause returns here)"* ]]
+  [ "$(wc -l < "$POLLS")" -eq 3 ]
+}
+
+@test "a later manual step gets its own notice, even with no poll in between" {
+  STUB_NEXT_STEP_AT=2 STUB_STATES="PAUSED PAUSED PAUSED COMPLETED/SUCCESSFUL" \
+    run --separate-stderr bb-pipeline-run -r ws/r --branch x --wait --yes
+
+  [ "$status" -eq 0 ]
+  [ "$(notices)" -eq 2 ]
+  [[ "$stderr" == *"step 'Deploy prod'"*"step 'Deploy eu'"* ]]
+}
+
+@test "a run that resumes and pauses again is noted again" {
+  STUB_STATES="PAUSED IN_PROGRESS PAUSED COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
+
+  [ "$status" -eq 0 ]
+  [ "$(notices)" -eq 2 ]
+}
+
+@test "--stop-at-pause returns 10, naming the step and printing the table" {
+  STUB_STATES="IN_PROGRESS PAUSED" run --separate-stderr bb-pipelines -r ws/r 42 --wait --stop-at-pause --timeout 600
+
+  [ "$status" -eq 10 ]
+  [[ "$output" == *"#42 PAUSED Deploy prod"* ]]
+  [[ "$output" == *$'3\t'*"Deploy prod"* ]]
+  [[ "$stderr" == *"#42 is waiting for a manual trigger on step 'Deploy prod'"* ]]
+  [ "$(wc -l < "$POLLS")" -eq 2 ]
+}
+
+@test "--stop-at-pause still returns 10 when the steps can't be read" {
+  STUB_STATES="PAUSED" STUB_STEPS_FAIL=1 run bb-pipelines -r ws/r 42 --wait --stop-at-pause
+
+  [ "$status" -eq 10 ]
+  [[ "$output" == *"#42 PAUSED -"* ]]
+}
+
+@test "bb-pipeline-run --stop-at-pause returns 10 on a paused run" {
+  STUB_STATES="PAUSED" run bb-pipeline-run -r ws/r --branch x --wait --stop-at-pause --yes
+
+  [ "$status" -eq 10 ]
+  [[ "$output" == *"#61 PAUSED Deploy prod"* ]]
+}
+
+@test "--stop-at-pause without --wait is a usage error and triggers nothing" {
+  run bb-pipelines -r ws/r 42 --stop-at-pause
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Usage: bb-pipelines"* ]]
+
+  run bb-pipeline-run -r ws/r --branch x --stop-at-pause --yes
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Usage: bb-pipeline-run"* ]]
+  [ ! -f "$HTTP_LOG" ]
 }
