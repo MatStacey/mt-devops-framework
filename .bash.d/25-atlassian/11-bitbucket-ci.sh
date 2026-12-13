@@ -582,8 +582,9 @@ __mt_bb_resolve_pr_target() {
 #######################################
 # Bitbucket: Trigger a pipeline on a branch or commit -- the default pipeline
 # or a named custom one -- or the pull-requests pipeline on a PR's head, with
-# optional variables, and optionally wait for it to finish. Starting a pipeline can deploy, so it asks for confirmation (or
-# --yes, required without a terminal). Variable values are never printed; use
+# optional variables, and optionally wait for it to finish. Starting a
+# pipeline can deploy, so it asks for confirmation (or --yes, required without
+# a terminal). Variable values are never printed; use
 # --secured-var for secrets so they come from the environment, not the command line.
 # Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha> | --pr <id>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause]] [--yes]
 # Options:
