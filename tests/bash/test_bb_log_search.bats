@@ -36,7 +36,12 @@ setup() {
       echo "🚨 HTTP 500" >&2
       return 4
     }
+    if [ -n "${STUB_REDIRECT:-}" ] && [[ "$last" == */steps/%7Bd?%7D/log && "$*" == *--no-follow* ]]; then
+      echo "https://store.example.test/log?X-Goog-Signature=sig123"
+      return 6
+    fi
     case "$last" in
+      https://store.example.test/*) printf 'Uploaded from storage token=hunter2\n' ;;
       */steps/%7Bd2%7D/log | */steps/%7Bd1%7D/log)
         if [ -n "${STUB_LOG_404:-}" ] && [[ "$last" == *"/pipelines/%7Bp1%7D/"* ]]; then
           echo "🚨 HTTP 404" >&2
@@ -148,4 +153,15 @@ fetched_logs() { grep -c '/log$' "$HTTP_LOG"; }
   [ "$status" -eq 0 ]
   [[ "$output" != *$'\033'* ]]
   [[ "$output" == *'dep\033[31mloy'* ]]
+}
+
+@test "a log behind a redirect is fetched without credentials and searched redacted" {
+  STUB_REDIRECT=1 run --separate-stderr bb-log-search Uploaded -r ws/a -n 1 -s deploy
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Uploaded from storage token=***"* ]]
+  [[ "$output" != *hunter2* ]]
+  second=$(grep '^--raw https://store.example.test/' "$HTTP_LOG")
+  [ -n "$second" ]
+  [[ "$second" != *"-u "* && "$second" != *"key-123"* ]]
 }

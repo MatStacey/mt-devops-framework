@@ -1413,7 +1413,7 @@ bb-log-search() {
         fi
         requests=$((requests + 1))
         api_rc=0
-        data=$(__mt_bb_api "repositories/${repo}/pipelines/$(__mt_bb_encode_uuid "$pipeline_uuid")/steps/$(__mt_bb_encode_uuid "$step_uuid")/log" --raw 2> "$err_file") || api_rc=$?
+        data=$(__mt_bb_step_log "$repo" "$(__mt_bb_encode_uuid "$pipeline_uuid")" "$(__mt_bb_encode_uuid "$step_uuid")" 2> "$err_file") || api_rc=$?
         if [ "$api_rc" -ne 0 ]; then
           failed=$((failed + 1))
           repo_failed=$((repo_failed + 1))
