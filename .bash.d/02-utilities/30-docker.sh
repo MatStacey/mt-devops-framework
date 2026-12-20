@@ -1207,7 +1207,7 @@ DOCKER_MOUNTS_NO_PROJECT="-"
 DOCKER_MOUNTS_NO_ENTRY="-"
 DOCKER_MOUNTS_SEPARATOR="--docker-mounts-resolved--"
 # Run in the container: the mounts, a separator, then each argument's real path
-DOCKER_MOUNTS_SCRIPT='cat /proc/self/mounts; echo "$0"; shift; for d do readlink -f -- "$d" 2>/dev/null || printf "%s\n" "$d"; done'
+DOCKER_MOUNTS_SCRIPT='cat /proc/self/mounts; echo "$0"; for d do readlink -f -- "$d" 2>/dev/null || printf "%s\n" "$d"; done'
 
 #######################################
 # Docker: Check one container's bind mounts against what it really sees

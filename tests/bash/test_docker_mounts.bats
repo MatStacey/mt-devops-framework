@@ -31,7 +31,7 @@ case "$1" in
         {"Type":"volume","Source":"/v","Destination":"/vol"}]}]' ;;
       web) echo '[{"Name":"/web","Config":{"Labels":null},"Mounts":[{"Type":"bind","Source":"/srv","Destination":"/srv"},{"Type":"bind","Source":"/gone","Destination":"/gone"}]}]' ;;
       evil) printf '[{"Name":"/evil","Config":{"Labels":{"com.docker.compose.project":"x\\u001b[2Jy"}},"Mounts":[{"Type":"bind","Source":"/s","Destination":"/s"}]}]' ;;
-      sock) echo '[{"Name":"/sock","Config":{},"Mounts":[{"Type":"bind","Source":"/s","Destination":"/var/run/x.sock"}]}]' ;;
+      sock) echo '[{"Name":"/sock","Config":{},"Mounts":[{"Type":"bind","Source":"/s","Destination":"/var/run/x.sock"},{"Type":"bind","Source":"/h","Destination":"/etc/hosts"}]}]' ;;
       twice) echo '[{"Name":"/twice","Config":{},"Mounts":[{"Type":"bind","Source":"/t","Destination":"/t"}]}]' ;;
       bare) echo '[{"Name":"/bare","Config":{},"Mounts":null}]' ;;
       *) exit 1 ;;
@@ -39,21 +39,35 @@ case "$1" in
   exec)
     [ "$2" = "${STUB_EXEC_FAILS:-}" ] && exit 126
     [ "$3" = sh ] && [ -n "${STUB_NO_SH:-}" ] && exit 127
+    mounts="$BATS_TEST_TMPDIR/mounts.$2"
     case "$2" in
       proxy) printf 'overlay / overlay rw 0 0\ntmpfs /data tmpfs rw 0 0\next4 /my\\040files ext4 rw 0 0\n' ;;
       evil) printf 'tmpfs /s tmpfs rw 0 0\n' ;;
       web) printf 'ext4 /srv ext4 rw 0 0\n' ;;
-      sock) printf 'ext4 /run/x.sock ext4 rw 0 0\n' ;;
+      sock) printf 'ext4 /run/x.sock ext4 rw 0 0\next4 /etc/hosts ext4 rw 0 0\n' ;;
       twice) printf 'ext4 /t ext4 rw 0 0\ntmpfs /t tmpfs rw 0 0\n' ;;
-    esac
+    esac > "$mounts"
     if [ "$3" = sh ]; then
-      echo "$DOCKER_MOUNTS_SEPARATOR"
-      shift 6
-      for d; do case "$d" in /var/run/*) echo "/run/${d#/var/run/}" ;; *) echo "$d" ;; esac; done
+      # The real script, run by a real sh, reading the fixture and the fake readlink
+      script="$5"
+      shift 5
+      PATH="$FAKE_CONTAINER_BIN:$PATH" sh -c "${script//\/proc\/self\/mounts/$mounts}" "$@"
+    else
+      cat "$mounts"
     fi ;;
 esac
 STUB
   chmod +x "$fake_bin/docker"
+
+  # readlink inside the container: /var/run is a symlink to /run
+  export FAKE_CONTAINER_BIN="$BATS_TEST_TMPDIR/container-bin"
+  mkdir -p "$FAKE_CONTAINER_BIN"
+  cat > "$FAKE_CONTAINER_BIN/readlink" << 'STUB'
+#!/usr/bin/env bash
+path="${!#}"
+case "$path" in /var/run/*) echo "/run/${path#/var/run/}" ;; *) echo "$path" ;; esac
+STUB
+  chmod +x "$FAKE_CONTAINER_BIN/readlink"
 
   # shellcheck disable=SC1091
   source "$repo_root/.bash.d/02-utilities/39-http-client.sh"
@@ -136,14 +150,14 @@ execs() { grep -c '^docker exec' "$CALLS"; }
 @test "a destination behind a symlink is matched by its real path, with one exec" {
   run --separate-stderr docker-mounts --all sock
 
-  [ "$output" = $'sock\t/var/run/x.sock\t/s\text4\tok' ]
+  [ "$output" = $'sock\t/var/run/x.sock\t/s\text4\tok\nsock\t/etc/hosts\t/h\text4\tok' ]
   [ "$(execs)" -eq 1 ]
 }
 
 @test "without a shell the plain mounts are read, and a MISSING one carries a symlink note" {
   STUB_NO_SH=1 run --separate-stderr docker-mounts --all sock
 
-  [ "$output" = $'sock\t/var/run/x.sock\t/s\t-\tMISSING' ]
+  [ "$output" = $'sock\t/var/run/x.sock\t/s\t-\tMISSING\nsock\t/etc/hosts\t/h\text4\tok' ]
   [[ "$stderr" == *"has no shell"*"symlink"* ]]
   grep -q 'docker exec sock cat /proc/self/mounts' "$CALLS"
 }
