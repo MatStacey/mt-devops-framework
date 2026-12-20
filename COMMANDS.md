@@ -249,6 +249,11 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `gcl-run-env` | GCP: Finish moving a Cloud Run variable to Secret Manager: find which secret |
 
+### GCP: Compute Engine Diagnostics (read-only)
+| Command | Description |
+|---|---|
+| `gcl-mig-diagnose` | GCP: Diagnose a managed instance group that keeps repairing its instances: |
+
 ### GCP: Configuration & Authentication
 | Command | Description |
 |---|---|
