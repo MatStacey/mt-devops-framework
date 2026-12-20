@@ -406,6 +406,16 @@ __mt_menu_bb_pipeline_stop() { __mt_menu_prompt_arg "Pipeline build number" __mt
 __mt_menu_bb_pipeline_stop_run() { bb-pipelines "$1" --stop; }
 __mt_menu_bb_pipeline_resume() { __mt_menu_prompt_arg "Pipeline build number" __mt_menu_bb_pipeline_resume_run; }
 __mt_menu_bb_pipeline_resume_run() { bb-pipelines "$1" --run-step; }
+__mt_menu_bb_log_search() {
+  local pattern step_glob
+  read -r -p "Regex to search for: " pattern < /dev/tty
+  read -r -p "Step name glob (blank for every step): " step_glob < /dev/tty
+  if [ -n "$step_glob" ]; then
+    bb-log-search "$pattern" -s "$step_glob"
+  else
+    bb-log-search "$pattern"
+  fi
+}
 __mt_menu_bb_env() { bb-env list; }
 __mt_menu_bb_deployments() { bb-deployments; }
 __mt_menu_bb_var() { bb-var list; }
@@ -915,6 +925,7 @@ __mt_menu_git_repos() {
     "Last Run per Pipeline (bb-pipelines --by-selector)" __mt_menu_bb_pipelines_by_selector \
     "Stop a Pipeline Run (bb-pipelines --stop)" __mt_menu_bb_pipeline_stop \
     "Resume a Paused Step (bb-pipelines --run-step)" __mt_menu_bb_pipeline_resume \
+    "Search Pipeline Step Logs (bb-log-search)" __mt_menu_bb_log_search \
     "List Bitbucket Environments (bb-env)" __mt_menu_bb_env \
     "List Bitbucket Deployments (bb-deployments)" __mt_menu_bb_deployments \
     "List Bitbucket Variables (bb-var)" __mt_menu_bb_var \

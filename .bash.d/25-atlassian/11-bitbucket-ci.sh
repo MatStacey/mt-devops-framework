@@ -32,6 +32,10 @@ BITBUCKET_ENV_UNKNOWN_TEXT="not reported by Bitbucket"
 BITBUCKET_HTTP_CONFLICT=409
 BITBUCKET_NO_LOG_ERROR_KEY="file-service.log.not-found"
 BITBUCKET_NO_LOG_TEXT="has no stored log in Bitbucket"
+BITBUCKET_LOG_SEARCH_DEFAULT_RUNS=20
+BITBUCKET_LOG_SEARCH_MAX_RUNS=200
+BITBUCKET_LOG_SEARCH_STEPS_JQ="$HOME/.bash.d/lib/jq/bb_log_search_steps.jq"
+BITBUCKET_LOG_SEARCH_USAGE="Usage: bb-log-search <regex> [-r <workspace/repo>]... [-s <step-name-glob>] [--selector <pattern>] [-n <runs-per-repo>] [-C <lines>]"
 BITBUCKET_WRITE_USAGE="Usage: bb-pipelines [-r <w/r>] <build#|uuid> (--stop | --run-step [<step#|uuid|name>]) [--yes] [--wait [--timeout <s>] [--stop-at-pause]]"
 
 #######################################
@@ -126,6 +130,7 @@ __mt_bb_step_log() {
 #   $1 - workspace/repo
 #   $2 - Number of runs to scan
 #   $3 - Optional selector pattern to filter on (server-side)
+#   $4 - "quiet" to skip the warning about older runs (optional)
 # Returns:
 #   0 on success, mt-http's code on API failure, jq's code on a bad page
 # Outputs:
@@ -149,7 +154,7 @@ __mt_bb_scan_pipelines() {
     [ -z "$next" ] && break
     page_number=$((page_number + 1))
   done
-  if [ -n "$next" ] || [ "$fetched" -gt "$count" ]; then
+  if [ "${4:-}" != "quiet" ] && { [ -n "$next" ] || [ "$fetched" -gt "$count" ]; }; then
     echo -e "${CB_YELLOW}⚠️  Scanned the newest ${count} runs; older runs may exist (raise -n, up to ${BITBUCKET_SELECTOR_SCAN_MAX}).${C_RESET}" >&2
   fi
   jq -c --argjson n "$count" '.[0:$n]' <<< "$runs"
@@ -1246,4 +1251,187 @@ __mt_bb_create_pull_request() {
   rm -rf "$(dirname "$body_file")"
   [ "$rc" -ne 0 ] && return 1
   jq -r -f "$BITBUCKET_JQ_DIR/bb_pr_created.jq" <<< "$created"
+}
+
+#######################################
+# Bitbucket: Print the lines of one step log that match, redacted first
+# Arguments:
+#   $1 - Redacted-text regex, $2 - Context lines, $3 - Row prefix
+#   (repo, build, step, start, tab separated), $4 - Log text, $5 - File to
+#   write the hit count to
+# Outputs:
+#   "<prefix><TAB>line" rows, "--" between context groups
+#######################################
+__mt_bb_search_step_log() {
+  local regex="$1" context="$2" prefix="$3" log="$4" hits_file="$5"
+  local -a context_flag=()
+  [ "$context" -gt 0 ] && context_flag=(-C "$context")
+  printf '%s\n' "$log" | sed -E -f "$BITBUCKET_REDACT_SED" | __mt_strip_control_chars |
+    { grep -n -E "${context_flag[@]}" -- "$regex" || true; } |
+    awk -v prefix="$prefix" -v hits_file="$hits_file" '
+      /^--$/ { print; next }
+      {
+        is_hit = ($0 ~ /^[0-9]+:/)
+        sub(/^[0-9]+[:-]/, "")
+        if (is_hit) hits++
+        printf "%s\t%s\n", prefix, $0
+      }
+      END { print hits + 0 > hits_file }'
+}
+
+#######################################
+# Bitbucket: Search the step logs of recent pipeline runs, in one or more
+# repositories, for a regular expression. Every log is redacted (credentials,
+# signed URLs) before it is searched, so the pattern matches the redacted text
+# and no unredacted line is ever printed. Steps that never started are skipped.
+# A log that cannot be fetched is counted and warned about once per repository.
+# Usage: bb-log-search <regex> [-r <workspace/repo>]... [-s <step-name-glob>] [--selector <pattern>] [-n <runs-per-repo>] [-C <lines>]
+# Arguments:
+#   <regex>                 Extended regular expression (grep -E) to look for
+# Options:
+#   -r, --repo <w/r>        Repository; repeatable (default: the current directory's Bitbucket remote)
+#   -s, --step <glob>       Only steps whose name matches this glob, e.g. 'dep*'
+#   --selector <pattern>    Only runs of this pipeline selector pattern
+#   -n, --runs <n>          Newest runs to search per repository (default: 20, max: 200)
+#   -C, --context <lines>   Lines of context around each hit (default: 0)
+#   -h, --help              Show this help menu
+# Returns:
+#   0 if anything matched, 1 if nothing matched or on bad usage, mt-http's code if every
+#   request failed
+# Outputs:
+#   "repo<TAB>#build<TAB>step<TAB>started_on<TAB>line" per hit (context lines the same,
+#   groups separated by "--"); on stderr "Searched <n> logs in <r> runs across <k> repos; <h> hits"
+#######################################
+bb-log-search() {
+  local regex="" step_glob="" selector="" runs="$BITBUCKET_LOG_SEARCH_DEFAULT_RUNS" context=0
+  local -a repos=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --repo | -s | --step | --selector | -n | --runs | -C | --context)
+        if [ "$#" -lt 2 ]; then
+          echo "$BITBUCKET_LOG_SEARCH_USAGE" >&2
+          return 1
+        fi
+        case "$1" in
+          -r | --repo) repos+=("$2") ;;
+          -s | --step) step_glob="$2" ;;
+          --selector) selector="$2" ;;
+          -n | --runs) runs="$2" ;;
+          -C | --context) context="$2" ;;
+        esac
+        shift
+        ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *)
+        if [ -n "$regex" ]; then
+          echo "$BITBUCKET_LOG_SEARCH_USAGE" >&2
+          return 1
+        fi
+        regex="$1"
+        ;;
+    esac
+    shift
+  done
+  if [ -z "$regex" ]; then
+    echo "$BITBUCKET_LOG_SEARCH_USAGE" >&2
+    return 1
+  fi
+  local grep_rc=0
+  grep -E -- "$regex" <<< "" > /dev/null 2>&1 || grep_rc=$?
+  if [ "$grep_rc" -gt 1 ]; then
+    echo -e "${CB_RED}❌ Invalid regular expression.${C_RESET}" >&2
+    return 1
+  fi
+  if [[ ! "$runs" =~ ^[1-9][0-9]*$ ]] || [ "$runs" -gt "$BITBUCKET_LOG_SEARCH_MAX_RUNS" ]; then
+    echo -e "${CB_RED}❌ -n must be a whole number from 1 to ${BITBUCKET_LOG_SEARCH_MAX_RUNS}.${C_RESET}" >&2
+    return 1
+  fi
+  if [[ ! "$context" =~ ^[0-9]+$ ]]; then
+    echo -e "${CB_RED}❌ -C must be a whole number.${C_RESET}" >&2
+    return 1
+  fi
+  if [ -n "$selector" ] && [[ ! "$selector" =~ $BITBUCKET_PATTERN_REGEX ]]; then
+    echo -e "${CB_RED}❌ Invalid --selector '${selector}'.${C_RESET}" >&2
+    return 1
+  fi
+  if [ -n "$step_glob" ] && [[ ! "$step_glob" =~ $BITBUCKET_PR_GLOB_REGEX ]]; then
+    echo -e "${CB_RED}❌ Invalid --step glob.${C_RESET}" >&2
+    return 1
+  fi
+  if [ "${#repos[@]}" -eq 0 ]; then
+    repos=("$(__mt_bb_resolve_repo "")") || return 1
+  fi
+  local repo
+  for repo in "${repos[@]}"; do
+    __mt_bb_resolve_repo "$repo" > /dev/null || return 1
+  done
+
+  local hits_file requests=0 failed=0 last_rc=0 logs_searched=0 runs_searched=0 total_hits=0
+  hits_file=$(mktemp) || return 1
+  local pipelines build pipeline_uuid steps step_rows step_uuid started step_name data api_rc
+  local repo_failed first_error
+  for repo in "${repos[@]}"; do
+    repo_failed=0
+    first_error=""
+    requests=$((requests + 1))
+    api_rc=0
+    pipelines=$(__mt_bb_scan_pipelines "$repo" "$runs" "$selector" quiet 2> "$hits_file.err") || api_rc=$?
+    if [ "$api_rc" -ne 0 ]; then
+      failed=$((failed + 1))
+      last_rc="$api_rc"
+      echo -e "${CB_YELLOW}⚠️  ${repo}: could not list pipeline runs: $(head -n 1 "$hits_file.err" | __mt_strip_control_chars)${C_RESET}" >&2
+      continue
+    fi
+    while IFS=$'\t' read -r build pipeline_uuid; do
+      [ -n "$build" ] || continue
+      runs_searched=$((runs_searched + 1))
+      requests=$((requests + 1))
+      api_rc=0
+      steps=$(__mt_bb_collect "repositories/${repo}/pipelines/$(__mt_bb_encode_uuid "$pipeline_uuid")/steps/" 2> "$hits_file.err") || api_rc=$?
+      if [ "$api_rc" -ne 0 ]; then
+        failed=$((failed + 1))
+        repo_failed=$((repo_failed + 1))
+        last_rc="$api_rc"
+        [ -n "$first_error" ] || first_error=$(head -n 1 "$hits_file.err")
+        continue
+      fi
+      step_rows=$(jq -r -f "$BITBUCKET_LOG_SEARCH_STEPS_JQ" <<< "$steps")
+      while IFS=$'\t' read -r step_uuid started step_name; do
+        [ -n "$step_uuid" ] || continue
+        # shellcheck disable=SC2053
+        if [ -n "$step_glob" ] && [[ "$step_name" != $step_glob ]]; then
+          continue
+        fi
+        requests=$((requests + 1))
+        api_rc=0
+        data=$(__mt_bb_api "repositories/${repo}/pipelines/$(__mt_bb_encode_uuid "$pipeline_uuid")/steps/$(__mt_bb_encode_uuid "$step_uuid")/log" --raw 2> "$hits_file.err") || api_rc=$?
+        if [ "$api_rc" -ne 0 ]; then
+          failed=$((failed + 1))
+          repo_failed=$((repo_failed + 1))
+          last_rc="$api_rc"
+          [ -n "$first_error" ] || first_error=$(head -n 1 "$hits_file.err")
+          continue
+        fi
+        logs_searched=$((logs_searched + 1))
+        __mt_bb_search_step_log "$regex" "$context" "$(printf '%s\t#%s\t%s\t%s' "$repo" "$build" "$step_name" "$started" | __mt_strip_control_chars)" \
+          "$data" "$hits_file"
+        total_hits=$((total_hits + $(cat "$hits_file")))
+      done <<< "$step_rows"
+    done < <(jq -r '.[] | [.build_number, .uuid] | @tsv' <<< "$pipelines")
+    if [ "$repo_failed" -gt 0 ]; then
+      echo -e "${CB_YELLOW}⚠️  ${repo}: ${repo_failed} request(s) failed (first: $(printf '%s' "$first_error" | __mt_strip_control_chars)); those logs were not searched.${C_RESET}" >&2
+    fi
+  done
+  rm -f "$hits_file" "$hits_file.err"
+  printf 'Searched %s logs in %s runs across %s repos; %s hits\n' "$logs_searched" "$runs_searched" "${#repos[@]}" "$total_hits" >&2
+  [ "$total_hits" -gt 0 ] && return 0
+  [ "$requests" -gt 0 ] && [ "$failed" -eq "$requests" ] && return "$last_rc"
+  return 1
 }
