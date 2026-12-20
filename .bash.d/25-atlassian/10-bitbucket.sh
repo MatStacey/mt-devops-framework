@@ -15,6 +15,9 @@ BITBUCKET_PR_TITLE_MAX=250
 BITBUCKET_MERGE_STRATEGIES=(merge_commit squash fast_forward)
 BITBUCKET_ANNOTATIONS_MAX=50
 BITBUCKET_PR_STATUS_GRACE_SECONDS=60
+BITBUCKET_REPO_SLUG_REGEX='^[a-z0-9][a-z0-9._-]*$'
+BITBUCKET_REPO_CREATE_JQ="$HOME/.bash.d/lib/jq/bb_repo_create.jq"
+BITBUCKET_REPO_CREATE_USAGE="Usage: bb-repo-create <workspace/new-slug> --from <workspace/source-repo> [--description <text>] [--dry-run] [--yes]"
 BITBUCKET_PR_USAGE="Usage: bb-pr [-r <workspace/repo>] (--list [--state OPEN|MERGED|DECLINED|SUPERSEDED] | [--diff|--diffstat|--comments|--checks] <pr-number>)
        bb-pr [-r <workspace/repo>] <pr-number> [--set-title <text>] [--set-description <@file|->]
        bb-pr [-r <workspace/repo>] --merge <pr-number> [--wait [--timeout <s>]] [--strategy merge_commit|squash|fast_forward] [--keep-branch] [--yes]"
@@ -628,4 +631,212 @@ bb-pr() {
       __mt_bb_pr_checks "$repo" "$pr_number"
       ;;
   esac
+}
+
+#######################################
+# Bitbucket: Print a repository-create step's outcome so far, for a failure
+# Arguments:
+#   $1 - New repository, $2 - Pipelines state text, $3 - Variables copied,
+#   $4 - Plain variables to copy, $5 - Key that failed (may be empty)
+# Outputs:
+#   What was done and what was not, on stderr
+#######################################
+__mt_bb_repo_create_report() {
+  local repo="$1" pipelines_text="$2" copied="$3" total="$4" failed_key="$5"
+  {
+    echo -e "${CB_RED}🚨 bb-repo-create stopped part-way; the repository was NOT deleted.${C_RESET}"
+    echo "  Created:   ${repo}"
+    echo "  Pipelines: ${pipelines_text}"
+    echo "  Variables: ${copied} of ${total} copied${failed_key:+ (stopped at ${failed_key})}"
+  } | __mt_strip_control_chars >&2
+}
+
+#######################################
+# Bitbucket: Create a repository modelled on one in the same workspace (project,
+# privacy, fork policy), enable Pipelines if the source has it on, and copy the
+# plain Pipelines variables. Secured variables are never read or copied; they
+# are listed by name for the user to set. A write: the plan (names only, no
+# values) is printed first and confirmed, and nothing is written before that.
+# If a step fails after the repository exists, what was and was not done is
+# reported and the repository is left in place.
+# Usage: bb-repo-create <workspace/new-slug> --from <workspace/source-repo> [--description <text>] [--dry-run] [--yes]
+# Arguments:
+#   <workspace/new-slug>   The repository to create (slug: lowercase letters, digits, . _ -)
+# Options:
+#   --from <w/r>           Source repository, in the same workspace
+#   --description <text>   Description for the new repository (not copied from the source)
+#   --dry-run              Print the plan and stop; makes reads only
+#   --yes                  Do not ask first. Needed without a terminal
+#   -h, --help             Show this help menu
+# Returns:
+#   0 on success or --dry-run, 1 on bad usage, an existing target, a refusal or a declined
+#   confirmation, mt-http's code on an API failure
+# Outputs:
+#   The plan on stderr. On success the new repository's URL, then the secured variables
+#   still to set, on stdout
+#######################################
+bb-repo-create() {
+  local target="" source_repo="" description="" dry_run="" assume_yes=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      --from | --description)
+        if [ "$#" -lt 2 ]; then
+          echo "$BITBUCKET_REPO_CREATE_USAGE" >&2
+          return 1
+        fi
+        if [ "$1" = "--from" ]; then source_repo="$2"; else description="$2"; fi
+        shift
+        ;;
+      --dry-run) dry_run="1" ;;
+      --yes) assume_yes="1" ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *)
+        if [ -n "$target" ]; then
+          echo "$BITBUCKET_REPO_CREATE_USAGE" >&2
+          return 1
+        fi
+        target="$1"
+        ;;
+    esac
+    shift
+  done
+  if [ -z "$target" ] || [ -z "$source_repo" ] || [[ "$target" != */* || "$source_repo" != */* ]]; then
+    echo "$BITBUCKET_REPO_CREATE_USAGE" >&2
+    return 1
+  fi
+  local target_workspace="${target%%/*}" target_slug="${target#*/}" source_workspace="${source_repo%%/*}"
+  if [ "$target_workspace" != "$source_workspace" ]; then
+    echo -e "${CB_RED}❌ Both repositories must be in the same workspace.${C_RESET}" >&2
+    return 1
+  fi
+  if [[ ! "$target_slug" =~ $BITBUCKET_REPO_SLUG_REGEX ]] || [[ "$target_slug" == */* ]]; then
+    echo -e "${CB_RED}❌ Invalid repository slug (lowercase letters, digits, . _ -).${C_RESET}" >&2
+    return 1
+  fi
+  if [[ ! "$source_repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+    echo -e "${CB_RED}❌ Invalid source repository.${C_RESET}" >&2
+    return 1
+  fi
+
+  local work_dir err_file rc=0 source_json pipelines_json variables
+  work_dir=$(mktemp -d) || return 1
+  err_file="${work_dir}/err"
+  source_json=$(__mt_bb_api "repositories/${source_repo}" --raw 2> "$err_file") || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    __mt_strip_control_chars < "$err_file" >&2
+    rm -rf "$work_dir"
+    return "$rc"
+  fi
+  pipelines_json=$(__mt_bb_api "repositories/${source_repo}/pipelines_config" --raw 2> "$err_file") || rc=$?
+  variables=$([ "$rc" -eq 0 ] && __mt_bb_collect "repositories/${source_repo}/pipelines_config/variables" 2>> "$err_file") || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    __mt_strip_control_chars < "$err_file" >&2
+    rm -rf "$work_dir"
+    return "$rc"
+  fi
+  rc=0
+  __mt_bb_api "repositories/${target}" --raw > /dev/null 2> "$err_file" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    rm -rf "$work_dir"
+    echo -e "${CB_RED}🚫 Repository already exists: ${target}${C_RESET}" >&2
+    return 1
+  fi
+  if ! grep -q "HTTP 404" "$err_file"; then
+    __mt_strip_control_chars < "$err_file" >&2
+    rm -rf "$work_dir"
+    return "$rc"
+  fi
+
+  local pipelines_on=false pipelines_text="not enabled (it is off on the source)"
+  [ "$(jq -r '.enabled // false' <<< "$pipelines_json")" = "true" ] && pipelines_on=true
+  [ "$pipelines_on" = true ] && pipelines_text="enabled"
+  local settings plain_names secured_names plain_count secured_count plan
+  settings=$(jq -r --arg part settings --argjson pipelines "$pipelines_on" -f "$BITBUCKET_REPO_CREATE_JQ" <<< "$source_json")
+  plain_names=$(jq -r --arg part plain_names -f "$BITBUCKET_REPO_CREATE_JQ" <<< "$variables")
+  secured_names=$(jq -r --arg part secured_names -f "$BITBUCKET_REPO_CREATE_JQ" <<< "$variables")
+  plain_count=$(jq '[.[] | select(.secured != true)] | length' <<< "$variables")
+  secured_count=$(jq '[.[] | select(.secured == true)] | length' <<< "$variables")
+  plan=$(printf 'Create %s from %s\n  %s\n  %s plain variables to copy: %s\n  %s secured variables need values (not copied): %s' \
+    "$target" "$source_repo" "$settings" "$plain_count" "${plain_names:--}" "$secured_count" "${secured_names:--}")
+
+  if [ -n "$dry_run" ]; then
+    rm -rf "$work_dir"
+    printf '%s\n' "$plan" | __mt_strip_control_chars >&2
+    return 0
+  fi
+  __mt_bb_confirm_write "$plan" "Create ${target}?" "$assume_yes" || {
+    rm -rf "$work_dir"
+    return 1
+  }
+
+  local body body_file
+  body=$(jq -c --arg part body --arg description "$description" -f "$BITBUCKET_REPO_CREATE_JQ" <<< "$source_json")
+  body_file=$(__mt_bb_body_file "$body") || {
+    rm -rf "$work_dir"
+    return 1
+  }
+  rc=0
+  __mt_bb_api "repositories/${target}" -H "Content-Type: application/json" -d "@${body_file}" --raw > "${work_dir}/created.json" 2> "$err_file" || rc=$?
+  rm -rf "$(dirname "$body_file")"
+  if [ "$rc" -ne 0 ]; then
+    __mt_strip_control_chars < "$err_file" >&2
+    echo -e "${CB_RED}🚨 The repository was not created; nothing was changed.${C_RESET}" >&2
+    rm -rf "$work_dir"
+    return "$rc"
+  fi
+  local html_url
+  html_url=$(jq -r '.links.html.href // empty' "${work_dir}/created.json")
+
+  if [ "$pipelines_on" = true ]; then
+    body_file=$(__mt_bb_body_file '{"enabled":true}') || {
+      rm -rf "$work_dir"
+      return 1
+    }
+    rc=0
+    __mt_bb_api "repositories/${target}/pipelines_config" -X PUT -H "Content-Type: application/json" -d "@${body_file}" --raw > /dev/null 2> "$err_file" || rc=$?
+    rm -rf "$(dirname "$body_file")"
+    if [ "$rc" -ne 0 ]; then
+      __mt_strip_control_chars < "$err_file" >&2
+      __mt_bb_repo_create_report "$target" "NOT enabled (the request failed)" 0 "$plain_count" ""
+      rm -rf "$work_dir"
+      return "$rc"
+    fi
+  fi
+
+  local copied=0 failed_key="" variable_body variable_key
+  while IFS= read -r variable_body; do
+    [ -n "$variable_body" ] || continue
+    variable_key=$(jq -r '.key' <<< "$variable_body")
+    body_file=$(__mt_bb_body_file "$variable_body") || {
+      rm -rf "$work_dir"
+      return 1
+    }
+    rc=0
+    __mt_bb_api "repositories/${target}/pipelines_config/variables" -H "Content-Type: application/json" -d "@${body_file}" --raw > /dev/null 2> "$err_file" || rc=$?
+    rm -rf "$(dirname "$body_file")"
+    if [ "$rc" -ne 0 ]; then
+      failed_key="$variable_key"
+      break
+    fi
+    copied=$((copied + 1))
+  done < <(jq -c --arg part plain_bodies -f "$BITBUCKET_REPO_CREATE_JQ" <<< "$variables")
+  if [ -n "$failed_key" ]; then
+    __mt_strip_control_chars < "$err_file" >&2
+    __mt_bb_repo_create_report "$target" "$pipelines_text" "$copied" "$plain_count" "$failed_key"
+    rm -rf "$work_dir"
+    return "$rc"
+  fi
+  rm -rf "$work_dir"
+
+  printf '%s\n' "${html_url:-https://bitbucket.org/${target}}" | __mt_strip_control_chars
+  if [ "$secured_count" -gt 0 ]; then
+    printf 'Secured variables not copied, set them with bb-var add -r %s --secured <KEY>: %s\n' "$target" "$secured_names" | __mt_strip_control_chars
+  fi
 }

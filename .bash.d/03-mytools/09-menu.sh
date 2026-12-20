@@ -416,6 +416,13 @@ __mt_menu_bb_log_search() {
     bb-log-search "$pattern"
   fi
 }
+__mt_menu_bb_repo_create() {
+  local new_repo source_repo
+  read -r -p "New repository (workspace/slug): " new_repo < /dev/tty
+  read -r -p "Source repository (workspace/slug): " source_repo < /dev/tty
+  bb-repo-create "$new_repo" --from "$source_repo" --dry-run || return $?
+  bb-repo-create "$new_repo" --from "$source_repo"
+}
 __mt_menu_bb_env() { bb-env list; }
 __mt_menu_bb_deployments() { bb-deployments; }
 __mt_menu_bb_var() { bb-var list; }
@@ -929,6 +936,7 @@ __mt_menu_git_repos() {
     "List Bitbucket Environments (bb-env)" __mt_menu_bb_env \
     "List Bitbucket Deployments (bb-deployments)" __mt_menu_bb_deployments \
     "List Bitbucket Variables (bb-var)" __mt_menu_bb_var \
+    "Create Repo From Existing (bb-repo-create)" __mt_menu_bb_repo_create \
     "Read Confluence Page (conf-get)" __mt_menu_conf_get \
     "Update Confluence Page (conf-put)" __mt_menu_conf_put \
     "Search Confluence (conf-search)" __mt_menu_conf_search
