@@ -419,7 +419,8 @@ __mt_gcl_run_log_counts() {
 #                          WARNING with --by-logger)
 #   -h, --help             Show this help menu
 # Returns:
-#   0 on success, 1 on failure or bad usage, 5 on permission denied
+#   0 on success (also when the Logging API is not enabled, with a note on
+#   stderr), 1 on failure or bad usage, 5 on permission denied
 # Outputs:
 #   "count<TAB>template" lines, most frequent first. With --requests
 #   "count<TAB>method<TAB>path<TAB>status<TAB>user_agent", with --by-logger
