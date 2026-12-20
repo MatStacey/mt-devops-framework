@@ -8,6 +8,7 @@ base64-dec
 base64-enc
 bb-deployments
 bb-env
+bb-log-search
 bb-pipeline-run
 bb-pipelines
 bb-pr
