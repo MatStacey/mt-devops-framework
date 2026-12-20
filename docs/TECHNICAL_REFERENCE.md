@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 20 21:21:44 GMT 2026  
+> Generated: Sun Dec 20 22:18:09 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -12587,17 +12587,21 @@ tf-yaml() {
 #   -u, --user <u:p>      HTTP basic auth
 #   -b, --bearer <token>  Bearer token auth
 #   --raw                 Do not pretty-print JSON responses
+#   --no-follow           Do not follow redirects: on a 3xx with a Location, print only that URL
+#                         and return 6. The URL may be a pre-signed credential; it is never
+#                         shown in --verbose output
 #   -v, --verbose         Print method, redacted URL and status to stderr
 #   -h, --help            Show this help
 # Returns:
 #   0 on 2xx/3xx, 2 on bad usage, 3 on transport failure (DNS, TLS, timeout:
 #   10s connect, 60s total),
-#   4 on an HTTP 4xx/5xx response (status and body printed to stderr)
+#   4 on an HTTP 4xx/5xx response (status and body printed to stderr),
+#   6 with --no-follow on a redirect (the target URL is on stdout)
 # Outputs:
 #   Response body on stdout
 #######################################
 mt-http() {
-  local method="" body="" has_body=false user="" bearer="" raw=false verbose=false url=""
+  local method="" body="" has_body=false user="" bearer="" raw=false verbose=false no_follow=false url=""
   local -a headers=() queries=()
 
   while [ "$#" -gt 0 ]; do
@@ -12632,6 +12636,7 @@ mt-http() {
         shift
         ;;
       --raw) raw=true ;;
+      --no-follow) no_follow=true ;;
       -v | --verbose) verbose=true ;;
       -*)
         echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
@@ -12656,8 +12661,9 @@ mt-http() {
   fi
   [ -z "$method" ] && { [ "$has_body" = true ] && method="POST" || method="GET"; }
 
-  local -a curl_args=(--silent --show-error --location --request "$method" --config -
+  local -a curl_args=(--silent --show-error --request "$method" --config -
     --connect-timeout "$MT_HTTP_CONNECT_TIMEOUT_SECONDS" --max-time "$MT_HTTP_MAX_TIME_SECONDS")
+  [ "$no_follow" = false ] && curl_args+=(--location)
   local header query
   for header in "${headers[@]}"; do
     curl_args+=(--header "$header")
@@ -12680,7 +12686,7 @@ mt-http() {
     auth_config="header = \"Authorization: Bearer ${escaped_credential}\""
   fi
 
-  local work_dir body_file err_file status curl_rc=0
+  local work_dir body_file err_file status redirect_url="" write_out curl_rc=0
   work_dir=$(mktemp -d)
   body_file="$work_dir/body"
   err_file="$work_dir/err"
@@ -12688,7 +12694,10 @@ mt-http() {
 
   [ "$verbose" = true ] && echo -e "${CB_BLUE}🌐 ${method} $(__mt_http_redact "${secrets[@]}" <<< "$url")${C_RESET}" >&2
 
-  status=$(printf '%s\n' "$auth_config" | curl "${curl_args[@]}" --output "$body_file" --write-out '%{http_code}' -- "$url" 2> "$err_file") || curl_rc=$?
+  write_out=$(printf '%s\n' "$auth_config" | curl "${curl_args[@]}" --output "$body_file" --write-out '%{http_code} %{redirect_url}' -- "$url" 2> "$err_file") || curl_rc=$?
+  status="${write_out%% *}"
+  redirect_url="${write_out#* }"
+  [ "$redirect_url" = "$write_out" ] && redirect_url=""
 
   if [ "$curl_rc" -ne 0 ]; then
     echo -e "${CB_RED}🚨 Request failed before a response was received (curl exit ${curl_rc}):${C_RESET}" >&2
@@ -12698,6 +12707,11 @@ mt-http() {
   fi
   [ "$verbose" = true ] && echo -e "${CB_BLUE}↩️  HTTP ${status}${C_RESET}" >&2
 
+  if [ "$no_follow" = true ] && [ "$status" -ge 300 ] && [ "$status" -lt 400 ] && [ -n "$redirect_url" ]; then
+    printf '%s\n' "$redirect_url"
+    rm -rf "$work_dir"
+    return "$MT_HTTP_EXIT_REDIRECT"
+  fi
   local rc=0
   if [ "$status" -ge 400 ]; then
     echo -e "${CB_RED}🚨 HTTP ${status}${C_RESET}" >&2
@@ -16530,7 +16544,7 @@ bb-pipelines() {
     fi
   fi
   step_uuid=$(__mt_bb_encode_uuid "$step_uuid")
-  data=$(__mt_bb_api "repositories/${repo}/pipelines/${pipeline_uuid}/steps/${step_uuid}/log" --raw) || return $?
+  data=$(__mt_bb_step_log "$repo" "$pipeline_uuid" "$step_uuid" "$log_step") || return $?
   tail -n "$tail_lines" <<< "$data" | sed -E -f "$BITBUCKET_REDACT_SED" | __mt_strip_control_chars
 }
 ```
