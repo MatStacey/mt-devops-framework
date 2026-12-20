@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 20 14:23:10 GMT 2026  
+> Generated: Sun Dec 20 14:29:19 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -3851,7 +3851,8 @@ mt-blueprint() {
 #   --secret-filter <regex> match: compare the secrets whose name matches (at most 20;
 #                           every read appears in Data Access audit logs)
 #   --delete                revisions: delete those holding the value that do not serve
-#                           (no traffic and no tag); asks you to type the service name
+#                           (no traffic and no tag); asks you to type the service name.
+#                           Warns if a revision receiving traffic still holds the value
 #   --dry-run               With --delete: print the plan and stop
 #   --yes                   With --delete: skip the confirmation (required without a terminal)
 #   -h, --help              Show this help menu

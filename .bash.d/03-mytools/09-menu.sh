@@ -357,8 +357,14 @@ __mt_menu_run_env_revisions() {
   read -r -p "Cloud Run service name: " service < /dev/tty
   read -r -p "Region: " region < /dev/tty
   read -r -p "Environment variable: " name < /dev/tty
-  gcl-run-env revisions "$service" -r "$region" --env "$name" --delete --dry-run || return
-  read -r -p "Delete the revisions listed for deletion? [y/N]: " reply < /dev/tty
+  local errors prompt="Delete the revisions listed for deletion? [y/N]: " rc=0
+  errors=$(mktemp) || return 1
+  gcl-run-env revisions "$service" -r "$region" --env "$name" --delete --dry-run 2> "$errors" || rc=$?
+  cat "$errors" >&2
+  grep -qF "$GCL_RUN_ENV_LIVE_WARNING" "$errors" && prompt="The value is still live; delete anyway? [y/N]: "
+  rm -f "$errors"
+  [ "$rc" -eq 0 ] || return "$rc"
+  read -r -p "$prompt" reply < /dev/tty
   [[ "$reply" =~ ^[Yy] ]] || return 0
   gcl-run-env revisions "$service" -r "$region" --env "$name" --delete
 }
