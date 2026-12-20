@@ -104,6 +104,14 @@ STUB
   grep -q 'describe web --zone=europe-west1-b --project=other-proj' "$CALLS"
 }
 
+@test "errors are read only from inside the --since window" {
+  run --separate-stderr gcl-mig-diagnose web -z europe-west1-b --since 2d
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"== Errors (2d) =="* ]]
+  grep -Eq 'list-errors web --zone=europe-west1-b --project=[^ ]+ --filter=timestamp>=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z' "$CALLS"
+}
+
 @test "the latest errors list newest first and at most the configured count" {
   run --separate-stderr gcl-mig-diagnose web -r europe-west1
 

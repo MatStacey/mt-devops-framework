@@ -183,11 +183,12 @@ gcl-mig-diagnose() {
     echo -e "${CB_RED}❌ Invalid project.${C_RESET}" >&2
     return 1
   fi
-  local time_filter
+  local time_filter window_start
   time_filter=$(__mt_gcl_time_filter "$since" "" "") || {
     echo -e "${CB_RED}❌ Invalid --since (use e.g. 6h, 7d).${C_RESET}" >&2
     return 1
   }
+  read -r window_start _ < <(__mt_gcl_window "$since" "" "")
   __mt_gcl_preflight || return $?
   [ -n "$project" ] || project=$(gcl-get-project)
 
@@ -230,10 +231,11 @@ gcl-mig-diagnose() {
     fi
   fi
 
-  echo "== Errors =="
+  echo "== Errors (${since}) =="
   local error_rows error_total=0 count
   step_rc=0
-  error_rows=$(__mt_gcl_mig_read "listing errors of ${mig}" errors compute instance-groups managed list-errors "${group_args[@]}") || step_rc=$?
+  error_rows=$(__mt_gcl_mig_read "listing errors of ${mig}" errors compute instance-groups managed list-errors "${group_args[@]}" \
+    --filter="timestamp>=${window_start}") || step_rc=$?
   rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
   if [ -n "$error_rows" ]; then
     __mt_gcl_mig_tagged C "$error_rows"
@@ -243,7 +245,7 @@ gcl-mig-diagnose() {
     echo "-- latest ${GCL_MIG_RECENT_ERRORS}:"
     __mt_gcl_mig_tagged R "$error_rows"
   elif [ "$step_rc" -eq 0 ]; then
-    echo "no errors recorded"
+    echo "no errors recorded in the window"
   fi
 
   echo "== Instances =="
