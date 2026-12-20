@@ -4,7 +4,7 @@
 # ------------------------------------------
 # A fake HOME holds the gcloud configuration; no gcloud is run.
 
-# shellcheck disable=SC2030,SC2031  # per-test exports
+# shellcheck disable=SC2030,SC2031,SC2034,SC2154  # per-test exports; prompt globals
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
