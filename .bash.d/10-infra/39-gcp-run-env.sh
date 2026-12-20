@@ -8,6 +8,7 @@ GCL_RUN_ENV_MAX_SECRETS=20
 GCL_RUN_ENV_JQ="$HOME/.bash.d/lib/jq/gcl_run_env_revisions.jq"
 GCL_RUN_ENV_NAME_REGEX='^[A-Za-z_][A-Za-z0-9_.-]*$'
 GCL_RUN_ENV_SECRET_REGEX='^[A-Za-z0-9_-]{1,255}$'
+GCL_RUN_ENV_LIVE_WARNING="is still a plain value in serving revision(s)"
 GCL_RUN_ENV_USAGE="Usage: gcl-run-env match <service> -r <region> [-p <project>] --env <NAME> (--secret <name>... | --secret-filter <regex>)
        gcl-run-env revisions <service> -r <region> [-p <project>] --env <NAME> [--delete [--dry-run] [--yes]]"
 
@@ -157,17 +158,19 @@ __mt_gcl_run_env_candidates() {
 #   0 on success, 1 on failure or without confirmation, GCL_EXIT_DENIED
 # Outputs:
 #   "revision<TAB>created<TAB>serving<TAB>holds_plain_value" rows, then what
-#   was, or would be, deleted
+#   was, or would be, deleted. A warning on stderr with --delete when a
+#   revision that receives traffic still holds the value
 #######################################
 __mt_gcl_run_env_revisions() {
   local service="$1" region="$2" project="$3" name="$4" delete="$5" dry_run="$6" assume_yes="$7"
-  local listed serving revision created holds is_serving reply rc=0
-  local -a targets=() deleted=()
+  local listed serving live revision created holds is_serving reply rc=0
+  local -a targets=() deleted=() live_holders=()
   local -a describe=(run services describe "$service" --region="$region" --project="$project")
 
   listed=$(__mt_gcl_run_env_read "listing revisions of ${service}" revisions "$name" \
     run revisions list --service="$service" --region="$region" --project="$project") || return $?
   serving=$(__mt_gcl_run_env_read "describing ${service}" serving "$name" "${describe[@]}") || return $?
+  live=$(__mt_gcl_run_env_read "describing ${service}" live "$name" "${describe[@]}") || return $?
 
   while IFS=$'\t' read -r revision created holds; do
     [ -n "$revision" ] || continue
@@ -175,12 +178,18 @@ __mt_gcl_run_env_revisions() {
     grep -qxF -- "$revision" <<< "$serving" && is_serving="yes"
     printf '%s\t%s\t%s\t%s\n' "$revision" "$created" "$is_serving" "$holds"
     [ "$holds" = "yes" ] && [ "$is_serving" = "no" ] && targets+=("$revision")
+    [ "$holds" = "yes" ] && grep -qxF -- "$revision" <<< "$live" && live_holders+=("$revision")
   done <<< "$listed"
   [ -n "$delete" ] || return 0
 
   if [ "${#targets[@]}" -eq 0 ]; then
     echo "Nothing to delete: no revision that is not serving holds ${name}."
     return 0
+  fi
+  local live_warning=""
+  if [ "${#live_holders[@]}" -gt 0 ]; then
+    live_warning="${name} ${GCL_RUN_ENV_LIVE_WARNING} ${live_holders[*]}: deleting old revisions removes rollback targets without removing the value. Move it to a secret reference first."
+    echo -e "${CB_YELLOW}⚠️  ${live_warning}${C_RESET}" >&2
   fi
   echo "Revisions of ${service} to delete (not serving, holding ${name}):"
   printf '  %s\n' "${targets[@]}"
@@ -190,7 +199,7 @@ __mt_gcl_run_env_revisions() {
       echo -e "${CB_RED}🚫 Not deleting: pass --yes when there is no terminal to confirm on.${C_RESET}" >&2
       return 1
     fi
-    read -r -p "Type the service name to delete ${#targets[@]} revision(s): " reply < /dev/tty
+    read -r -p "${live_warning:+Value still live. }Type the service name to delete ${#targets[@]} revision(s): " reply < /dev/tty
     if [ "$reply" != "$service" ]; then
       echo "Cancelled."
       return 1
@@ -240,6 +249,7 @@ __mt_gcl_run_env_revisions() {
 #   --secret-filter <regex> match: compare the secrets whose name matches (at most 20;
 #                           every read appears in Data Access audit logs)
 #   --delete                revisions: delete those holding the value that do not serve
+#                           (warns if a revision receiving traffic still holds the value)
 #                           (no traffic and no tag); asks you to type the service name
 #   --dry-run               With --delete: print the plan and stop
 #   --yes                   With --delete: skip the confirmation (required without a terminal)

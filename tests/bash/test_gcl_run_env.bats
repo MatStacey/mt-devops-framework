@@ -35,8 +35,8 @@ case "$1 $2 $3" in
     moved=""
     [ -n "${STUB_MOVES:-}" ] && [ "$(grep -c 'services describe' "$CALLS")" -gt 1 ] &&
       moved=',{"revisionName":"svc-00002","percent":10}'
-    printf '{"spec":{"template":{"spec":{"containers":[{"env":[%s]}]}},"traffic":[%s]},"status":{"latestCreatedRevisionName":"%s","traffic":[{"revisionName":"svc-00004","percent":100},{"revisionName":"svc-00001","tag":"old"}%s]}}' \
-      "$env" "${STUB_SPEC_TRAFFIC:-}" "${STUB_LATEST_CREATED:-svc-00004}" "$moved"
+    printf '{"spec":{"template":{"spec":{"containers":[{"env":[%s]}]}},"traffic":[%s]},"status":{"latestCreatedRevisionName":"%s","traffic":[{"revisionName":"%s","percent":100},{"revisionName":"svc-00001","tag":"old"}%s]}}' \
+      "$env" "${STUB_SPEC_TRAFFIC:-}" "${STUB_LATEST_CREATED:-svc-00004}" "${STUB_TRAFFIC_TO:-svc-00004}" "$moved"
     ;;
   "run revisions list")
     printf '[%s,%s,%s,%s]' \
@@ -173,6 +173,30 @@ write_delete_driver() {
     'gcl-auth-check() { return 0; }' \
     'gcl-get-project() { echo proj-a; }' \
     'gcl-run-env revisions svc -r europe-west1 --env API_KEY --delete' > "$BATS_TEST_TMPDIR/driver.sh"
+}
+
+@test "--delete warns when a serving revision still holds the value, and changes nothing else" {
+  STUB_TRAFFIC_TO=svc-00003 run --separate-stderr gcl-run-env revisions "${SERVICE[@]}" --delete --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"to delete"*"svc-00002"* ]]
+  [ -z "$(deletes)" ]
+
+  STUB_TRAFFIC_TO=svc-00001 run --separate-stderr gcl-run-env revisions "${SERVICE[@]}" --delete --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"API_KEY is still a plain value in serving revision(s) svc-00001"* ]]
+  [[ "$stderr" == *"Move it to a secret reference first"* ]]
+  [ -z "$(deletes)" ]
+}
+
+@test "--delete --yes prints the live-value warning too, and no warning without --delete or when only a tag holds it" {
+  STUB_TRAFFIC_TO=svc-00001 run --separate-stderr gcl-run-env revisions "${SERVICE[@]}" --delete --yes
+  [[ "$stderr" == *"still a plain value"* ]]
+
+  STUB_TRAFFIC_TO=svc-00001 run --separate-stderr gcl-run-env revisions "${SERVICE[@]}"
+  [[ "$stderr" != *"still a plain value"* ]]
+
+  run --separate-stderr gcl-run-env revisions "${SERVICE[@]}" --delete --dry-run
+  [[ "$stderr" != *"still a plain value"* ]]
 }
 
 # Runs the driver on a terminal, typing $1 at the prompt
