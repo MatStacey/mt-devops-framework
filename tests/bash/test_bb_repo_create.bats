@@ -48,7 +48,7 @@ setup() {
     case "$last" in
       */ws/src/pipelines_config/variables*) echo '{"values":[{"key":"PLAIN_A","secured":false,"value":"plain-value-a","uuid":"{1}"},{"key":"SECRET_KEY","secured":true,"uuid":"{2}"},{"key":"PLAIN_B","secured":false,"value":"plain value b","uuid":"{3}"}]}' ;;
       */ws/src/pipelines_config) echo "{\"enabled\":${STUB_PIPELINES:-true}}" ;;
-      */ws/src) echo '{"scm":"git","project":{"key":"PRJ"},"is_private":true,"fork_policy":"no_public_forks","description":"source text"}' ;;
+      */ws/src) echo "{\"scm\":\"git\",\"project\":{\"key\":\"PRJ\"},\"is_private\":${STUB_PRIVATE:-true},\"fork_policy\":\"no_public_forks\",\"description\":\"source text\"}" ;;
       */ws/new/pipelines_config/variables)
         echo x >> "$VAR_POSTS"
         if [ "$(wc -l < "$VAR_POSTS")" -eq "${STUB_VAR_FAIL_AT:-0}" ]; then
@@ -107,6 +107,14 @@ writes() { grep -c -e ' -d @' -e '-X PUT' -e '-X DELETE' "$HTTP_LOG" || true; }
   [[ "$output$stderr" != *plain-value-a* && "$output$stderr" != *"plain value b"* ]]
   ! grep -q 'variables/' "$HTTP_LOG"
   ! grep -q 'SECRET_KEY' "$BODIES"
+}
+
+@test "a public source gives a public repo, as the plan says" {
+  STUB_PRIVATE=false run --separate-stderr bb-repo-create ws/new --from ws/src --yes
+
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"private=false"* ]]
+  [ "$(head -n 1 "$BODIES" | jq '.is_private')" = "false" ]
 }
 
 @test "a description is sent only when given" {
