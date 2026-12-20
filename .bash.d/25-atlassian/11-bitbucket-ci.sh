@@ -86,7 +86,7 @@ __mt_bb_resolve_pipeline() {
 #   0 and the raw log on stdout, 1 if the redirect is not an https URL,
 #   otherwise the code of the failing request
 # Outputs:
-#   "Step <label> has no stored log in Bitbucket (it may not have run, or was stopped)." on stderr
+#   "Step <label> has no stored log in Bitbucket (it may not have run or was stopped; Bitbucket also reports this for a while about logs that exist, so if it ran, try again later)." on stderr
 #######################################
 __mt_bb_step_log() {
   local repo="$1" pipeline_uuid="$2" step_uuid="$3" label="${4:-$3}" log_url rc=0 work_dir
@@ -94,7 +94,7 @@ __mt_bb_step_log() {
   log_url=$(__mt_bb_api "repositories/${repo}/pipelines/${pipeline_uuid}/steps/${step_uuid}/log" --raw --no-follow 2> "$work_dir/err") || rc=$?
   if [ "$rc" -ne "$MT_HTTP_EXIT_REDIRECT" ]; then
     if [ "$rc" -ne 0 ] && grep -qF "$BITBUCKET_NO_LOG_ERROR_KEY" "$work_dir/err"; then
-      printf '%b🚫 Step %s %s (it may not have run, or was stopped).%b\n' "$CB_YELLOW" "$label" "$BITBUCKET_NO_LOG_TEXT" "$C_RESET" |
+      printf '%b🚫 Step %s %s (it may not have run or was stopped; Bitbucket also reports this for a while about logs that exist, so if it ran, try again later).%b\n' "$CB_YELLOW" "$label" "$BITBUCKET_NO_LOG_TEXT" "$C_RESET" |
         __mt_strip_control_chars >&2
     else
       cat "$work_dir/err" >&2

@@ -745,7 +745,7 @@ resume_and_wait_stub() {
   STUB_NO_LOG=1 run --separate-stderr bb-pipelines -r ws/r 42 --log 2
 
   [ "$status" -eq 4 ]
-  [[ "$stderr" == *"Step 2 has no stored log in Bitbucket (it may not have run, or was stopped)."* ]]
+  [[ "$stderr" == *"Step 2 has no stored log in Bitbucket (it may not have run or was stopped; Bitbucket also reports this for a while about logs that exist, so if it ran, try again later)."* ]]
   [[ "$stderr" != *"file-service"* && "$stderr" != *"{"* ]]
 }
 
