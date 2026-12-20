@@ -30,6 +30,8 @@ BITBUCKET_RESUMABLE_STAGES=("PAUSED" "HALTED")
 BITBUCKET_STEP_READY_STATE="PENDING"
 BITBUCKET_ENV_UNKNOWN_TEXT="not reported by Bitbucket"
 BITBUCKET_HTTP_CONFLICT=409
+BITBUCKET_NO_LOG_ERROR_KEY="file-service.log.not-found"
+BITBUCKET_NO_LOG_TEXT="has no stored log in Bitbucket"
 BITBUCKET_WRITE_USAGE="Usage: bb-pipelines [-r <w/r>] <build#|uuid> (--stop | --run-step [<step#|uuid|name>]) [--yes] [--wait [--timeout <s>] [--stop-at-pause]]"
 
 #######################################
@@ -73,26 +75,49 @@ __mt_bb_resolve_pipeline() {
 # Bitbucket: Fetch one step's log. A completed step's log is a redirect to a
 # pre-signed storage URL: it is requested without following the redirect, and
 # the URL is then fetched with no credentials, so they never reach the
-# storage host. A running step's log comes back directly.
+# storage host. A running step's log comes back directly. A step with no log
+# in storage (Bitbucket's 404 with error key file-service.log.not-found) gets
+# one plain line and exit 4. A failed storage download prints only its HTTP
+# status, never the response, which can echo the signature.
 # Arguments:
 #   $1 - workspace/repo, $2 - Percent-encoded pipeline UUID,
-#   $3 - Percent-encoded step UUID
+#   $3 - Percent-encoded step UUID, $4 - Label for messages (default: the UUID)
 # Returns:
 #   0 and the raw log on stdout, 1 if the redirect is not an https URL,
 #   otherwise the code of the failing request
+# Outputs:
+#   "Step <label> has no stored log in Bitbucket (it may not have run, or was stopped)." on stderr
 #######################################
 __mt_bb_step_log() {
-  local repo="$1" pipeline_uuid="$2" step_uuid="$3" log_url rc=0
-  log_url=$(__mt_bb_api "repositories/${repo}/pipelines/${pipeline_uuid}/steps/${step_uuid}/log" --raw --no-follow) || rc=$?
+  local repo="$1" pipeline_uuid="$2" step_uuid="$3" label="${4:-$3}" log_url rc=0 work_dir
+  work_dir=$(mktemp -d) || return 1
+  log_url=$(__mt_bb_api "repositories/${repo}/pipelines/${pipeline_uuid}/steps/${step_uuid}/log" --raw --no-follow 2> "$work_dir/err") || rc=$?
   if [ "$rc" -ne "$MT_HTTP_EXIT_REDIRECT" ]; then
-    printf '%s\n' "$log_url"
+    if [ "$rc" -ne 0 ] && grep -qF "$BITBUCKET_NO_LOG_ERROR_KEY" "$work_dir/err"; then
+      printf '%b🚫 Step %s %s (it may not have run, or was stopped).%b\n' "$CB_YELLOW" "$label" "$BITBUCKET_NO_LOG_TEXT" "$C_RESET" |
+        __mt_strip_control_chars >&2
+    else
+      cat "$work_dir/err" >&2
+    fi
+    rm -rf "$work_dir"
+    [ "$rc" -eq 0 ] && printf '%s\n' "$log_url"
     return "$rc"
   fi
   if [[ "$log_url" != https://* ]]; then
+    rm -rf "$work_dir"
     echo -e "${CB_RED}🚨 Bitbucket redirected the log somewhere other than an https URL.${C_RESET}" >&2
     return 1
   fi
-  mt-http --raw "$log_url"
+  rc=0
+  mt-http --raw "$log_url" 2> "$work_dir/err" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    local http_status reason="no HTTP response"
+    http_status=$(sed -n 's/.*HTTP \([0-9][0-9]*\).*/\1/p' "$work_dir/err" | head -n 1)
+    [ -n "$http_status" ] && reason="HTTP ${http_status}"
+    echo -e "${CB_RED}🚨 Could not download the log from storage (${reason}).${C_RESET}" >&2
+  fi
+  rm -rf "$work_dir"
+  return "$rc"
 }
 
 #######################################
@@ -700,7 +725,7 @@ bb-pipelines() {
     fi
   fi
   step_uuid=$(__mt_bb_encode_uuid "$step_uuid")
-  data=$(__mt_bb_step_log "$repo" "$pipeline_uuid" "$step_uuid") || return $?
+  data=$(__mt_bb_step_log "$repo" "$pipeline_uuid" "$step_uuid" "$log_step") || return $?
   tail -n "$tail_lines" <<< "$data" | sed -E -f "$BITBUCKET_REDACT_SED" | __mt_strip_control_chars
 }
 

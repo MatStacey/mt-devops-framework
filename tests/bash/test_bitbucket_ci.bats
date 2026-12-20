@@ -37,6 +37,16 @@ setup() {
       prev="$arg"
     done
     [ -n "${STUB_FAIL:-}" ] && return 4
+    if [ -n "${STUB_NO_LOG:-}" ] && [[ "$last" == */steps/%7Bs2%7D/log ]]; then
+      echo "🚨 HTTP 404" >&2
+      echo '{"type":"error","error":{"key":"file-service.log.not-found","message":"no log"}}' >&2
+      return 4
+    fi
+    if [ -n "${STUB_STORAGE_FAIL:-}" ] && [[ "$last" == https://store.example.test/* ]]; then
+      echo "🚨 HTTP 403" >&2
+      echo '<Error><Code>SignatureDoesNotMatch</Code><SignatureProvided>sigsecret99</SignatureProvided><AWSAccessKeyId>AKIAEXAMPLE</AWSAccessKeyId></Error>' >&2
+      return 4
+    fi
     if [ -n "${STUB_LOG_REDIRECT:-}" ] && [[ "$last" == */steps/%7Bs2%7D/log ]]; then
       [[ "$*" == *--no-follow* ]] && {
         echo "https://store.example.test/log?X-Amz-Signature=sig123"
@@ -729,4 +739,27 @@ resume_and_wait_stub() {
 
   [ "$status" -eq 0 ]
   ! grep -q 'store.example.test' "$HTTP_LOG"
+}
+
+@test "a step with no stored log gets one plain line and exit 4" {
+  STUB_NO_LOG=1 run --separate-stderr bb-pipelines -r ws/r 42 --log 2
+
+  [ "$status" -eq 4 ]
+  [[ "$stderr" == *"Step 2 has no stored log in Bitbucket (it may not have run, or was stopped)."* ]]
+  [[ "$stderr" != *"file-service"* && "$stderr" != *"{"* ]]
+}
+
+@test "another 404 still shows the original error" {
+  STUB_FAIL=1 run --separate-stderr bb-pipelines -r ws/r 42 --log 2
+
+  [ "$status" -eq 4 ]
+  [[ "$stderr" != *"no stored log"* ]]
+}
+
+@test "a failed storage download prints only the status, never the response" {
+  STUB_LOG_REDIRECT=1 STUB_STORAGE_FAIL=1 run --separate-stderr bb-pipelines -r ws/r 42 --log 2
+
+  [ "$status" -eq 4 ]
+  [[ "$stderr" == *"Could not download the log from storage (HTTP 403)."* ]]
+  [[ "$stderr" != *SignatureProvided* && "$stderr" != *sigsecret99* && "$stderr" != *AKIAEXAMPLE* ]]
 }
