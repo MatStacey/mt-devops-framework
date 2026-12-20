@@ -1301,7 +1301,8 @@ __mt_bb_search_step_log() {
 # Outputs:
 #   "repo<TAB>#build<TAB>step<TAB>started_on<TAB>line" per hit (context lines the same,
 #   groups separated by "--"); on stderr "Searched <n> logs in <r> runs across <k> repos; <h> hits",
-#   plus "; <k> steps had no stored log" when Bitbucket keeps no log for some steps (not a failure)
+#   plus "; <k> steps had no stored log (if they ran, try again later)" when Bitbucket returned
+#   no log for some steps (not a failure)
 #######################################
 bb-log-search() {
   local regex="" step_glob="" selector="" runs="$BITBUCKET_LOG_SEARCH_DEFAULT_RUNS" context=0
@@ -1438,7 +1439,7 @@ bb-log-search() {
   done
   rm -rf "$work_dir"
   local no_log_note=""
-  [ "$no_log" -gt 0 ] && no_log_note="; ${no_log} steps had no stored log"
+  [ "$no_log" -gt 0 ] && no_log_note="; ${no_log} steps had no stored log (if they ran, try again later)"
   printf 'Searched %s logs in %s runs across %s repos; %s hits%s\n' "$logs_searched" "$runs_searched" "${#repos[@]}" "$total_hits" "$no_log_note" >&2
   [ "$total_hits" -gt 0 ] && return 0
   [ "$failed" -gt 0 ] && [ "$failed" -eq $((requests - no_log)) ] && return "$last_rc"
