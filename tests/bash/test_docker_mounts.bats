@@ -121,6 +121,7 @@ execs() { grep -c '^docker exec' "$CALLS"; }
   [[ "$output" == *$'proxy\t/data\t/d/data\t-\tUNCHECKED'* ]]
   [[ "$output" == *$'web\t/gone\t/gone\t-\tMISSING'* ]]
   [[ "$stderr" == *"Could not read the mounts inside proxy"* ]]
+  [[ "$stderr" != *"docker-reboot edge"* ]]
   [ "$(execs)" -eq 3 ]
 }
 

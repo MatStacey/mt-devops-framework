@@ -1316,8 +1316,8 @@ __docker_mounts_check() {
 #   usage, an unknown container, or a Docker daemon that is not running
 # Outputs:
 #   "container<TAB>destination<TAB>source<TAB>fstype<TAB>flag" rows. A summary,
-#   and for flagged containers in a Compose project a hint to recreate them
-#   with docker-reboot, go to stderr
+#   and for TMPFS or MISSING mounts in a Compose project a hint to recreate
+#   them with docker-reboot, go to stderr
 # Globals:
 #   DOCKER_MOUNTS_SUSPECT_FSTYPES (default: tmpfs)
 #######################################
@@ -1370,7 +1370,9 @@ docker-mounts() {
     total=$((total + 1))
     if [ "$flag" != "ok" ]; then
       flagged=$((flagged + 1))
-      if [ "$project" != "$DOCKER_MOUNTS_NO_PROJECT" ] && [[ " ${hinted[*]} " != *" ${project} "* ]]; then
+      # Recreating helps a mount that came up wrong, not one that was not read
+      if [ "$flag" != "UNCHECKED" ] && [ "$project" != "$DOCKER_MOUNTS_NO_PROJECT" ] &&
+        [[ " ${hinted[*]} " != *" ${project} "* ]]; then
         hinted+=("$project")
       fi
     fi
