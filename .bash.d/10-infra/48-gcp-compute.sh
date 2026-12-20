@@ -34,6 +34,17 @@ __mt_gcl_mig_read() {
 }
 
 #######################################
+# GCP: Print the rows carrying one tag, without the tag column
+# Arguments:
+#   $1 - Tag (first column), $2 - Tab-separated rows
+# Outputs:
+#   The matching rows minus their first column
+#######################################
+__mt_gcl_mig_tagged() {
+  awk -F'\t' -v tag="$1" '$1 == tag { sub(/^[^\t]*\t/, ""); print }' <<< "$2"
+}
+
+#######################################
 # GCP: Add a failure's code to the running result: a permission denial wins
 # over another failure
 # Arguments:
@@ -225,12 +236,12 @@ gcl-mig-diagnose() {
   error_rows=$(__mt_gcl_mig_read "listing errors of ${mig}" errors compute instance-groups managed list-errors "${group_args[@]}") || step_rc=$?
   rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
   if [ -n "$error_rows" ]; then
-    cut -f2- <<< "$(grep -P '^C\t' <<< "$error_rows" || true)"
-    while IFS=$'\t' read -r _ count _; do
+    __mt_gcl_mig_tagged C "$error_rows"
+    while IFS=$'\t' read -r count _; do
       error_total=$((error_total + count))
-    done < <(grep -P '^C\t' <<< "$error_rows" || true)
+    done < <(__mt_gcl_mig_tagged C "$error_rows")
     echo "-- latest ${GCL_MIG_RECENT_ERRORS}:"
-    cut -f2- <<< "$(grep -P '^R\t' <<< "$error_rows" || true)"
+    __mt_gcl_mig_tagged R "$error_rows"
   elif [ "$step_rc" -eq 0 ]; then
     echo "no errors recorded"
   fi
@@ -240,8 +251,8 @@ gcl-mig-diagnose() {
   step_rc=0
   instances=$(__mt_gcl_mig_read "listing instances of ${mig}" instances compute instance-groups managed list-instances "${group_args[@]}") || step_rc=$?
   rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
-  [ -n "$instances" ] && cut -f2- <<< "$(grep -P '^N\t' <<< "$instances" || true)"
-  ids=$(grep -P '^ID\t' <<< "$instances" | cut -f2 || true)
+  [ -n "$instances" ] && __mt_gcl_mig_tagged N "$instances"
+  ids=$(__mt_gcl_mig_tagged ID "$instances")
   local -a id_list=()
   [ -n "$ids" ] && mapfile -t id_list <<< "$ids"
 
@@ -276,7 +287,7 @@ gcl-mig-diagnose() {
     rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
     if [ -n "$memory" ]; then
       grep -v '^PEAK' <<< "$memory" | sed 's/$/%/'
-      peak=$(sed -n 's/^PEAK\t//p' <<< "$memory")
+      peak=$(__mt_gcl_mig_tagged PEAK "$memory")
       peak="${peak:-0}"
     elif [ "$step_rc" -eq 0 ]; then
       echo "Ops Agent memory metrics not found"
