@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 20 15:19:34 GMT 2026  
+> Generated: Sun Dec 20 21:21:44 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -3942,6 +3942,212 @@ gcl-run-env() {
   local -a names=()
   mapfile -t names <<< "$candidates"
   __mt_gcl_run_env_match "$service" "$region" "$project" "$name" "${names[@]}"
+}
+```
+
+### 📂 GCP: Compute Engine Diagnostics (read-only)
+
+
+#### `gcl-mig-diagnose`
+
+> GCP: Diagnose a managed instance group that keeps repairing its instances:
+
+```bash
+#######################################
+# GCP: Diagnose a managed instance group that keeps repairing its instances:
+# its autohealing configuration, health check, recent errors, per-instance
+# state, kernel out-of-memory kills in Cloud Logging, and Ops Agent memory
+# use. Read-only; log text is never printed, only counts and timestamps. The
+# hint at the end follows fixed rules (memory evidence, else health errors,
+# else none) and guesses nothing beyond them.
+# Usage: gcl-mig-diagnose <mig> (-r <region> | -z <zone>) [-p <project>] [--since <dur>]
+# Arguments:
+#   <mig>                 Managed instance group name
+# Options:
+#   -r, --region <region> Region of a regional group (exactly one of -r and -z)
+#   -z, --zone <zone>     Zone of a zonal group
+#   -p, --project <id>    Project (default: the active gcloud project)
+#   --since <dur>         Window for errors' logs and memory, e.g. 2d, 12h (default: 7d)
+#   -h, --help            Show this help menu
+# Returns:
+#   0 when every source was read, 1 on bad usage or any other failure, 5 if any
+#   source was permission denied (the other sections are still printed)
+# Outputs:
+#   Sections on stdout: configuration, health check, errors (counts and the
+#   latest 5), instances, out-of-memory kills per instance, peak memory per
+#   instance, and one hint line. Notes about missing sources go to stdout too
+#######################################
+gcl-mig-diagnose() {
+  local mig="" region="" zone="" project="" since="$GCL_MIG_DEFAULT_SINCE"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --region | -z | --zone | -p | --project | --since)
+        if [ -z "${2:-}" ]; then
+          echo "$GCL_MIG_USAGE" >&2
+          return 1
+        fi
+        case "$1" in
+          -r | --region) region="$2" ;;
+          -z | --zone) zone="$2" ;;
+          -p | --project) project="$2" ;;
+          --since) since="$2" ;;
+        esac
+        shift
+        ;;
+      -*)
+        echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
+        return 1
+        ;;
+      *)
+        if [ -n "$mig" ]; then
+          echo "$GCL_MIG_USAGE" >&2
+          return 1
+        fi
+        mig="$1"
+        ;;
+    esac
+    shift
+  done
+  if [ -z "$mig" ] || { [ -n "$region" ] && [ -n "$zone" ]; } || { [ -z "$region" ] && [ -z "$zone" ]; }; then
+    echo "$GCL_MIG_USAGE" >&2
+    return 1
+  fi
+  local scope="${region:-$zone}" scope_flag="--zone=${zone}"
+  [ -n "$region" ] && scope_flag="--region=${region}"
+  if [[ ! "$mig" =~ $GCL_MIG_NAME_REGEX || ! "$scope" =~ $GCL_MIG_NAME_REGEX ]]; then
+    echo -e "${CB_RED}❌ Invalid group name, region or zone.${C_RESET}" >&2
+    return 1
+  fi
+  if [ -n "$project" ] && [[ ! "$project" =~ $GCL_PROJECT_ID_REGEX ]]; then
+    echo -e "${CB_RED}❌ Invalid project.${C_RESET}" >&2
+    return 1
+  fi
+  local time_filter window_start
+  time_filter=$(__mt_gcl_time_filter "$since" "" "") || {
+    echo -e "${CB_RED}❌ Invalid --since (use e.g. 6h, 7d).${C_RESET}" >&2
+    return 1
+  }
+  read -r window_start _ < <(__mt_gcl_window "$since" "" "")
+  __mt_gcl_preflight || return $?
+  [ -n "$project" ] || project=$(gcl-get-project)
+
+  local rc=0 step_rc config hc_url hc_rows="" proto="-" port="-" path="-" delay="-"
+  local -a group_args=("$mig" "$scope_flag" "--project=${project}")
+
+  echo "== Configuration: ${mig} =="
+  step_rc=0
+  config=$(__mt_gcl_mig_read "describing ${mig}" config compute instance-groups managed describe "${group_args[@]}") || step_rc=$?
+  rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
+  if [ -n "$config" ]; then
+    local size template_url update_type machine
+    IFS=$'\t' read -r size template_url hc_url delay update_type <<< "$config"
+    printf 'targetSize=%s\ttemplate=%s\tinitialDelaySec=%s\tupdatePolicy=%s\n' "$size" "${template_url##*/}" "$delay" "$update_type"
+    step_rc=0
+    local -a template_args=()
+    [ "$template_url" != "-" ] && mapfile -t template_args < <(__mt_gcl_mig_url_scope "$template_url")
+    if [ "$template_url" != "-" ]; then
+      machine=$(__mt_gcl_mig_read "describing instance template ${template_url##*/}" machine \
+        compute instance-templates describe "${template_url##*/}" --project="$project" "${template_args[@]}") || step_rc=$?
+      rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
+      [ -n "$machine" ] && printf 'machineType=%s\n' "$machine"
+    fi
+    if [ "$hc_url" = "-" ]; then
+      echo "no autohealing health check is configured"
+    else
+      step_rc=0
+      echo "== Health check: ${hc_url##*/} =="
+      local -a hc_scope=()
+      mapfile -t hc_scope < <(__mt_gcl_mig_url_scope "$hc_url")
+      hc_rows=$(__mt_gcl_mig_read "describing health check ${hc_url##*/}" hc compute health-checks describe "${hc_url##*/}" \
+        --project="$project" "${hc_scope[@]}") || step_rc=$?
+      rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
+      if [ -n "$hc_rows" ]; then
+        local interval timeout healthy unhealthy
+        IFS=$'\t' read -r proto port path interval timeout healthy unhealthy <<< "$hc_rows"
+        printf 'protocol=%s\tport=%s\tpath=%s\tinterval=%ss\ttimeout=%ss\thealthy=%s\tunhealthy=%s\n' \
+          "$proto" "$port" "$path" "$interval" "$timeout" "$healthy" "$unhealthy"
+      fi
+    fi
+  fi
+
+  echo "== Errors (${since}) =="
+  local error_rows error_total=0 count
+  step_rc=0
+  error_rows=$(__mt_gcl_mig_read "listing errors of ${mig}" errors compute instance-groups managed list-errors "${group_args[@]}" \
+    --filter="timestamp>=${window_start}") || step_rc=$?
+  rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
+  if [ -n "$error_rows" ]; then
+    __mt_gcl_mig_tagged C "$error_rows"
+    while IFS=$'\t' read -r count _; do
+      error_total=$((error_total + count))
+    done < <(__mt_gcl_mig_tagged C "$error_rows")
+    echo "-- latest ${GCL_MIG_RECENT_ERRORS}:"
+    __mt_gcl_mig_tagged R "$error_rows"
+  elif [ "$step_rc" -eq 0 ]; then
+    echo "no errors recorded in the window"
+  fi
+
+  echo "== Instances =="
+  local instances ids
+  step_rc=0
+  instances=$(__mt_gcl_mig_read "listing instances of ${mig}" instances compute instance-groups managed list-instances "${group_args[@]}") || step_rc=$?
+  rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
+  [ -n "$instances" ] && __mt_gcl_mig_tagged N "$instances"
+  ids=$(__mt_gcl_mig_tagged ID "$instances")
+  local -a id_list=()
+  [ -n "$ids" ] && mapfile -t id_list <<< "$ids"
+
+  local oom_total=0 peak="0"
+  echo "== Out-of-memory kills (${since}) =="
+  if [ "${#id_list[@]}" -eq 0 ]; then
+    echo "no instances to check"
+  else
+    local oom_filter oom_rows id_clause=""
+    local id
+    for id in "${id_list[@]}"; do
+      id_clause+="${id_clause:+ OR }\"${id}\""
+    done
+    oom_filter="resource.type=\"gce_instance\" AND resource.labels.instance_id=(${id_clause}) AND \"${GCL_MIG_OOM_TEXT}\" AND ${time_filter}"
+    step_rc=0
+    oom_rows=$(__mt_gcl_mig_read "reading kernel logs of ${mig}" oom logging read "$oom_filter" \
+      --project="$project" --limit="$GCL_MIG_OOM_LOG_LIMIT") || step_rc=$?
+    rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
+    if [ -n "$oom_rows" ]; then
+      printf '%s\n' "$oom_rows"
+      while IFS=$'\t' read -r _ count _; do
+        oom_total=$((oom_total + count))
+      done <<< "$oom_rows"
+    elif [ "$step_rc" -eq 0 ]; then
+      echo "no kernel OOM lines (requires Ops Agent syslog collection)"
+    fi
+
+    echo "== Memory used, daily maximum (${since}) =="
+    local memory
+    step_rc=0
+    memory=$(__mt_gcl_mig_memory "$project" "$since" "${id_list[@]}") || step_rc=$?
+    rc=$(__mt_gcl_mig_merge_rc "$rc" "$step_rc")
+    if [ -n "$memory" ]; then
+      grep -v '^PEAK' <<< "$memory" | sed 's/$/%/'
+      peak=$(__mt_gcl_mig_tagged PEAK "$memory")
+      peak="${peak:-0}"
+    elif [ "$step_rc" -eq 0 ]; then
+      echo "Ops Agent memory metrics not found"
+    fi
+  fi
+
+  echo "== Hint =="
+  if [ "$oom_total" -gt 0 ] || awk -v peak="$peak" -v high="$GCL_MIG_MEMORY_HIGH_PCT" 'BEGIN { exit !(peak + 0 >= high + 0) }'; then
+    echo "likely memory exhaustion"
+  elif [ "$error_total" -gt 0 ]; then
+    echo "check health-check ${proto}:${port}${path} and initialDelaySec=${delay}s against the app's start time"
+  else
+    echo "no repair errors in window"
+  fi
+  return "$rc"
 }
 ```
 
