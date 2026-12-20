@@ -5,26 +5,34 @@
 # ~/.bash.d/01-ui/10-prompt.sh
 
 #######################################
-# UI: Extract active GCP project and account for the prompt
+# UI: Extract active GCP project and account for the prompt, as gcl-get does
+# (CLOUDSDK_* variables first), with a plain config-file read if gcl-get's
+# helper is not loaded
 # Globals:
 #   __prompt_gcp_proj (Output)
 #   __prompt_gcp_acct (Output)
 #   __prompt_gcp_color (Output)
 #######################################
 __prompt_gcp_info() {
-  local gcp_active="default"
-  [ -f "$HOME/.config/gcloud/active_config" ] && read -r gcp_active < "$HOME/.config/gcloud/active_config"
+  local gcloud_dir="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}"
+  if declare -F __get_gcp_config_val > /dev/null; then
+    __prompt_gcp_proj=$(__get_gcp_config_val project)
+    __prompt_gcp_acct=$(__get_gcp_config_val account)
+  else
+    local gcp_active="default"
+    [ -f "$gcloud_dir/active_config" ] && read -r gcp_active < "$gcloud_dir/active_config"
 
-  local gcp_config_file="$HOME/.config/gcloud/configurations/config_${gcp_active}"
-  if [ -f "$gcp_config_file" ]; then
-    while read -r key _ val; do
-      [ "$key" = "project" ] && __prompt_gcp_proj="$val"
-      [ "$key" = "account" ] && __prompt_gcp_acct="$val"
-    done < "$gcp_config_file"
+    local gcp_config_file="$gcloud_dir/configurations/config_${gcp_active}"
+    if [ -f "$gcp_config_file" ]; then
+      while read -r key _ val; do
+        [ "$key" = "project" ] && __prompt_gcp_proj="$val"
+        [ "$key" = "account" ] && __prompt_gcp_acct="$val"
+      done < "$gcp_config_file"
+    fi
   fi
 
   if [ -n "$__prompt_gcp_acct" ]; then
-    [ -f "$HOME/.config/gcloud/application_default_credentials.json" ] &&
+    [ -f "$gcloud_dir/application_default_credentials.json" ] &&
       __prompt_gcp_color="${CB_GREEN}" ||
       __prompt_gcp_color="${CB_YELLOW}"
   else
