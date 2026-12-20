@@ -31,16 +31,26 @@ case "$1" in
         {"Type":"volume","Source":"/v","Destination":"/vol"}]}]' ;;
       web) echo '[{"Name":"/web","Config":{"Labels":null},"Mounts":[{"Type":"bind","Source":"/srv","Destination":"/srv"},{"Type":"bind","Source":"/gone","Destination":"/gone"}]}]' ;;
       evil) printf '[{"Name":"/evil","Config":{"Labels":{"com.docker.compose.project":"x\\u001b[2Jy"}},"Mounts":[{"Type":"bind","Source":"/s","Destination":"/s"}]}]' ;;
+      sock) echo '[{"Name":"/sock","Config":{},"Mounts":[{"Type":"bind","Source":"/s","Destination":"/var/run/x.sock"}]}]' ;;
+      twice) echo '[{"Name":"/twice","Config":{},"Mounts":[{"Type":"bind","Source":"/t","Destination":"/t"}]}]' ;;
       bare) echo '[{"Name":"/bare","Config":{},"Mounts":null}]' ;;
       *) exit 1 ;;
     esac ;;
   exec)
     [ "$2" = "${STUB_EXEC_FAILS:-}" ] && exit 126
+    [ "$3" = sh ] && [ -n "${STUB_NO_SH:-}" ] && exit 127
     case "$2" in
       proxy) printf 'overlay / overlay rw 0 0\ntmpfs /data tmpfs rw 0 0\next4 /my\\040files ext4 rw 0 0\n' ;;
       evil) printf 'tmpfs /s tmpfs rw 0 0\n' ;;
       web) printf 'ext4 /srv ext4 rw 0 0\n' ;;
-    esac ;;
+      sock) printf 'ext4 /run/x.sock ext4 rw 0 0\n' ;;
+      twice) printf 'ext4 /t ext4 rw 0 0\ntmpfs /t tmpfs rw 0 0\n' ;;
+    esac
+    if [ "$3" = sh ]; then
+      echo "$DOCKER_MOUNTS_SEPARATOR"
+      shift 6
+      for d; do case "$d" in /var/run/*) echo "/run/${d#/var/run/}" ;; *) echo "$d" ;; esac; done
+    fi ;;
 esac
 STUB
   chmod +x "$fake_bin/docker"
@@ -49,6 +59,7 @@ STUB
   source "$repo_root/.bash.d/02-utilities/39-http-client.sh"
   # shellcheck disable=SC1091
   source "$repo_root/.bash.d/02-utilities/30-docker.sh"
+  export DOCKER_MOUNTS_SEPARATOR
   # shellcheck disable=SC2317
   __docker_ensure_running() { return 0; }
   # shellcheck disable=SC2034
@@ -95,7 +106,7 @@ execs() { grep -c '^docker exec' "$CALLS"; }
   [[ "$output" == *$'proxy\t/data\t/d/data\t-\tUNCHECKED'* ]]
   [[ "$output" == *$'web\t/gone\t/gone\t-\tMISSING'* ]]
   [[ "$stderr" == *"Could not read the mounts inside proxy"* ]]
-  [ "$(execs)" -eq 2 ]
+  [ "$(execs)" -eq 3 ]
 }
 
 @test "an unknown container exits 1 before any exec" {
@@ -120,6 +131,27 @@ execs() { grep -c '^docker exec' "$CALLS"; }
 
   [[ "$stderr" != *$'\033'* && "$stderr" != *"docker-reboot"* ]]
   [ "$output" = $'evil\t/s\t/s\ttmpfs\tTMPFS' ]
+}
+
+@test "a destination behind a symlink is matched by its real path, with one exec" {
+  run --separate-stderr docker-mounts --all sock
+
+  [ "$output" = $'sock\t/var/run/x.sock\t/s\text4\tok' ]
+  [ "$(execs)" -eq 1 ]
+}
+
+@test "without a shell the plain mounts are read, and a MISSING one carries a symlink note" {
+  STUB_NO_SH=1 run --separate-stderr docker-mounts --all sock
+
+  [ "$output" = $'sock\t/var/run/x.sock\t/s\t-\tMISSING' ]
+  [[ "$stderr" == *"has no shell"*"symlink"* ]]
+  grep -q 'docker exec sock cat /proc/self/mounts' "$CALLS"
+}
+
+@test "when a path is mounted over twice, the last mount decides" {
+  run --separate-stderr docker-mounts twice
+
+  [ "$output" = $'twice\t/t\t/t\ttmpfs\tTMPFS' ]
 }
 
 @test "bad usage and a stopped daemon exit 1" {

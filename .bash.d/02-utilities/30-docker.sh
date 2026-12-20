@@ -1205,6 +1205,9 @@ DOCKER_MOUNTS_AWK="$HOME/.bash.d/lib/awk/docker_mount_fstype.awk"
 DOCKER_MOUNTS_USAGE="Usage: docker-mounts [-a|--all] [-j|--json] [container...]"
 DOCKER_MOUNTS_NO_PROJECT="-"
 DOCKER_MOUNTS_NO_ENTRY="-"
+DOCKER_MOUNTS_SEPARATOR="--docker-mounts-resolved--"
+# Run in the container: the mounts, a separator, then each argument's real path
+DOCKER_MOUNTS_SCRIPT='cat /proc/self/mounts; echo "$0"; shift; for d do readlink -f -- "$d" 2>/dev/null || printf "%s\n" "$d"; done'
 
 #######################################
 # Docker: Check one container's bind mounts against what it really sees
@@ -1217,8 +1220,8 @@ DOCKER_MOUNTS_NO_ENTRY="-"
 #   a warning on stderr when the mounts could not be read
 #######################################
 __docker_mounts_check() {
-  local container="$1" inspect_json rows mounts name suspect
-  local -a project=() dest=() source=() fstype=()
+  local container="$1" inspect_json rows mounts resolved name suspect line_project line_dest line_source
+  local -a project=() dest=() source=() fstype=() real=()
   inspect_json=$(docker inspect "$container" 2> /dev/null) || return 1
   name=$(jq -r '.[0].Name | ltrimstr("/")' <<< "$inspect_json") || return 1
   rows=$(jq -r -f "$DOCKER_MOUNTS_JQ" <<< "$inspect_json") || return 1
@@ -1231,8 +1234,26 @@ __docker_mounts_check() {
     source+=("$line_source")
   done <<< "$rows"
 
-  if mounts=$(docker exec "$container" cat /proc/self/mounts 2> /dev/null); then
-    mapfile -t fstype < <(MOUNT_DESTS="$(printf '%s\n' "${dest[@]}")" awk -f "$DOCKER_MOUNTS_AWK" <<< "$mounts")
+  local output separator_line="${DOCKER_MOUNTS_SEPARATOR}" resolved_ok=true
+  if output=$(docker exec "$container" sh -c "$DOCKER_MOUNTS_SCRIPT" "$DOCKER_MOUNTS_SEPARATOR" "${dest[@]}" 2> /dev/null) &&
+    [[ "$output" == *$'\n'"${separator_line}"$'\n'* ]]; then
+    mounts="${output%%$'\n'"${separator_line}"$'\n'*}"
+    resolved="${output#*$'\n'"${separator_line}"$'\n'}"
+    mapfile -t real <<< "$resolved"
+    [ "${#real[@]}" -eq "${#dest[@]}" ] || real=("${dest[@]}")
+  elif mounts=$(docker exec "$container" cat /proc/self/mounts 2> /dev/null); then
+    # No sh in the image: destinations cannot be resolved
+    real=("${dest[@]}")
+    resolved_ok=false
+  else
+    mounts=""
+    real=()
+  fi
+  if [ "${#real[@]}" -gt 0 ]; then
+    mapfile -t fstype < <(MOUNT_DESTS="$(printf '%s\n' "${real[@]}")" awk -f "$DOCKER_MOUNTS_AWK" <<< "$mounts")
+    if ! $resolved_ok && [[ " ${fstype[*]} " == *" ${DOCKER_MOUNTS_NO_ENTRY} "* ]]; then
+      echo -e "${CB_YELLOW}⚠️  ${name} has no shell, so a MISSING destination may be behind a symlink (e.g. /var/run).${C_RESET}" >&2
+    fi
   else
     echo -e "${CB_YELLOW}⚠️  Could not read the mounts inside ${name}; its bind mounts are unchecked.${C_RESET}" >&2
     fstype=()
@@ -1259,7 +1280,9 @@ __docker_mounts_check() {
 # Desktop restart a bind mount from a Windows drive can come up as tmpfs
 # while 'docker inspect' still says bind, so each container is asked what it
 # sees in /proc/self/mounts (one 'docker exec' per container, which needs
-# 'cat' in the image). Flags: TMPFS (a filesystem listed in
+# 'sh' and 'cat' in the image; destinations are matched by their real path,
+# as /var/run is usually a symlink to /run. Without 'sh' a second exec reads
+# the mounts alone and a MISSING flag may be a symlink). Flags: TMPFS (a filesystem listed in
 # DOCKER_MOUNTS_SUSPECT_FSTYPES), MISSING (no mount entry for the destination),
 # UNCHECKED (the mounts could not be read), ok. With no container, every
 # running container is checked.
