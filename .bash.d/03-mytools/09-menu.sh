@@ -657,6 +657,7 @@ __mt_menu_docker() {
     "Shell into Container (docker-shell)" docker-shell \
     "Launch Throwaway Sandbox (docker-sandbox)" docker-sandbox \
     "Tail Container Logs (docker-tail)" docker-tail \
+    "Check Bind Mounts (docker-mounts)" docker-mounts \
     "── Compose Projects ──" "" \
     "Restart a Project (docker-reboot)" __mt_menu_docker_reboot \
     "Check for Image Updates (docker-update)" __mt_menu_docker_update \

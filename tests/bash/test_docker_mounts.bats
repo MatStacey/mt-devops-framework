@@ -1,0 +1,126 @@
+#!/usr/bin/env bats
+# ------------------------------------------
+# Bats: docker-mounts in .bash.d/02-utilities/30-docker.sh
+# ------------------------------------------
+# docker is a stub serving inspect and /proc/self/mounts fixtures and logging its argv.
+
+# shellcheck disable=SC2154  # stderr is set by run --separate-stderr
+bats_require_minimum_version 1.5.0
+
+setup() {
+  repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+  HOME="$BATS_TEST_TMPDIR/home"
+  mkdir -p "$HOME"
+  ln -s "$repo_root/.bash.d" "$HOME/.bash.d"
+  fake_bin="$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$fake_bin"
+  PATH="$fake_bin:$PATH"
+  export CALLS="$BATS_TEST_TMPDIR/calls"
+  : > "$CALLS"
+
+  cat > "$fake_bin/docker" << 'STUB'
+#!/usr/bin/env bash
+echo "docker $*" >> "$CALLS"
+case "$1" in
+  ps) printf 'proxy\nweb\n' ;;
+  inspect)
+    case "$2" in
+      proxy) echo '[{"Name":"/proxy","Config":{"Labels":{"com.docker.compose.project":"edge"}},"Mounts":[
+        {"Type":"bind","Source":"/d/data","Destination":"/data"},
+        {"Type":"bind","Source":"/d/my files","Destination":"/my files"},
+        {"Type":"volume","Source":"/v","Destination":"/vol"}]}]' ;;
+      web) echo '[{"Name":"/web","Config":{"Labels":null},"Mounts":[{"Type":"bind","Source":"/srv","Destination":"/srv"},{"Type":"bind","Source":"/gone","Destination":"/gone"}]}]' ;;
+      bare) echo '[{"Name":"/bare","Config":{},"Mounts":null}]' ;;
+      *) exit 1 ;;
+    esac ;;
+  exec)
+    [ "$2" = "${STUB_EXEC_FAILS:-}" ] && exit 126
+    case "$2" in
+      proxy) printf 'overlay / overlay rw 0 0\ntmpfs /data tmpfs rw 0 0\next4 /my\\040files ext4 rw 0 0\n' ;;
+      web) printf 'ext4 /srv ext4 rw 0 0\n' ;;
+    esac ;;
+esac
+STUB
+  chmod +x "$fake_bin/docker"
+
+  # shellcheck disable=SC1091
+  source "$repo_root/.bash.d/02-utilities/39-http-client.sh"
+  # shellcheck disable=SC1091
+  source "$repo_root/.bash.d/02-utilities/30-docker.sh"
+  # shellcheck disable=SC2317
+  __docker_ensure_running() { return 0; }
+  # shellcheck disable=SC2034
+  CB_RED="" CB_GREEN="" CB_YELLOW="" CB_BLUE="" CB_CYAN="" C_RESET=""
+}
+
+execs() { grep -c '^docker exec' "$CALLS"; }
+
+@test "flags a tmpfs and a missing mount, with the Compose project hint" {
+  run --separate-stderr docker-mounts
+
+  [ "$status" -eq 0 ]
+  [ "$output" = $'proxy\t/data\t/d/data\ttmpfs\tTMPFS\nweb\t/gone\t/gone\t-\tMISSING' ]
+  [[ "$stderr" == *"edge: recreate with docker-reboot edge once the drive is available"* ]]
+  [[ "$stderr" == *"2 of 4 bind mounts flagged across 2 containers"* ]]
+  [ "$(execs)" -eq 2 ]
+}
+
+@test "--all shows healthy mounts too, and a space matches its \\040 entry" {
+  run --separate-stderr docker-mounts --all proxy
+
+  [[ "$output" == *$'proxy\t/my files\t/d/my files\text4\tok'* ]]
+  [[ "$output" == *$'proxy\t/data\t/d/data\ttmpfs\tTMPFS'* ]]
+  [[ "$output" != *"/vol"* ]]
+}
+
+@test "--json prints an array" {
+  run --separate-stderr docker-mounts --json --all web
+
+  [ "$(jq -c '[.[] | [.destination, .flag]]' <<< "$output")" = '[["/srv","ok"],["/gone","MISSING"]]' ]
+}
+
+@test "--json with nothing flagged is an empty array" {
+  run --separate-stderr docker-mounts --json web
+  [ "$(jq -c 'map(select(.destination == "/srv"))' <<< "$output")" = "[]" ]
+  run --separate-stderr docker-mounts --json bare
+  [ "$output" = "[]" ]
+}
+
+@test "an exec failure marks that container UNCHECKED and the other is still checked" {
+  STUB_EXEC_FAILS=proxy run --separate-stderr docker-mounts
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'proxy\t/data\t/d/data\t-\tUNCHECKED'* ]]
+  [[ "$output" == *$'web\t/gone\t/gone\t-\tMISSING'* ]]
+  [[ "$stderr" == *"Could not read the mounts inside proxy"* ]]
+  [ "$(execs)" -eq 2 ]
+}
+
+@test "an unknown container exits 1 before any exec" {
+  run docker-mounts web nope
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"No such container: nope"* ]]
+  [ "$(execs)" -eq 0 ]
+}
+
+@test "a container without bind mounts needs no exec" {
+  run --separate-stderr docker-mounts bare
+
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [[ "$stderr" == *"0 of 0 bind mounts flagged across 1 containers"* ]]
+  [ "$(execs)" -eq 0 ]
+}
+
+@test "bad usage and a stopped daemon exit 1" {
+  run docker-mounts --nope
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Usage: docker-mounts"* ]]
+
+  # shellcheck disable=SC2317
+  __docker_ensure_running() { return 1; }
+  run docker-mounts
+  [ "$status" -eq 1 ]
+  [ ! -s "$CALLS" ]
+}

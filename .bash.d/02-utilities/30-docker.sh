@@ -1199,6 +1199,158 @@ docker-ls() {
   docker ps "${all_flag[@]}" --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
 }
 
+DOCKER_MOUNTS_SUSPECT_FSTYPES=(tmpfs)
+DOCKER_MOUNTS_JQ="$HOME/.bash.d/lib/jq/docker_bind_mounts.jq"
+DOCKER_MOUNTS_AWK="$HOME/.bash.d/lib/awk/docker_mount_fstype.awk"
+DOCKER_MOUNTS_USAGE="Usage: docker-mounts [-a|--all] [-j|--json] [container...]"
+DOCKER_MOUNTS_NO_PROJECT="-"
+DOCKER_MOUNTS_NO_ENTRY="-"
+
+#######################################
+# Docker: Check one container's bind mounts against what it really sees
+# Arguments:
+#   $1 - Container name or ID
+# Returns:
+#   0 on success, 1 if the container cannot be inspected
+# Outputs:
+#   "container<TAB>destination<TAB>source<TAB>fstype<TAB>flag<TAB>project" rows;
+#   a warning on stderr when the mounts could not be read
+#######################################
+__docker_mounts_check() {
+  local container="$1" inspect_json rows mounts name suspect
+  local -a project=() dest=() source=() fstype=()
+  inspect_json=$(docker inspect "$container" 2> /dev/null) || return 1
+  name=$(jq -r '.[0].Name | ltrimstr("/")' <<< "$inspect_json") || return 1
+  rows=$(jq -r -f "$DOCKER_MOUNTS_JQ" <<< "$inspect_json") || return 1
+  [ -n "$rows" ] || return 0
+
+  local line index=0 flag
+  while IFS=$'\t' read -r line_project line_dest line_source; do
+    project+=("$line_project")
+    dest+=("$line_dest")
+    source+=("$line_source")
+  done <<< "$rows"
+
+  if mounts=$(docker exec "$container" cat /proc/self/mounts 2> /dev/null); then
+    mapfile -t fstype < <(MOUNT_DESTS="$(printf '%s\n' "${dest[@]}")" awk -f "$DOCKER_MOUNTS_AWK" <<< "$mounts")
+  else
+    echo -e "${CB_YELLOW}⚠️  Could not read the mounts inside ${name}; its bind mounts are unchecked.${C_RESET}" >&2
+    fstype=()
+  fi
+
+  for index in "${!dest[@]}"; do
+    flag="ok"
+    if [ "${#fstype[@]}" -eq 0 ]; then
+      flag="UNCHECKED"
+      line="-"
+    else
+      line="${fstype[$index]}"
+      [ "$line" = "$DOCKER_MOUNTS_NO_ENTRY" ] && flag="MISSING"
+      for suspect in "${DOCKER_MOUNTS_SUSPECT_FSTYPES[@]}"; do
+        [ "$line" = "$suspect" ] && flag="TMPFS"
+      done
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "${dest[$index]}" "${source[$index]}" "$line" "$flag" "${project[$index]}"
+  done
+}
+
+#######################################
+# Docker: Find bind mounts that are not what they should be. After a Docker
+# Desktop restart a bind mount from a Windows drive can come up as tmpfs
+# while 'docker inspect' still says bind, so each container is asked what it
+# sees in /proc/self/mounts (one 'docker exec' per container, which needs
+# 'cat' in the image). Flags: TMPFS (a filesystem listed in
+# DOCKER_MOUNTS_SUSPECT_FSTYPES), MISSING (no mount entry for the destination),
+# UNCHECKED (the mounts could not be read), ok. With no container, every
+# running container is checked.
+# Usage: docker-mounts [-a|--all] [-j|--json] [container...]
+# Options:
+#   -a, --all    Print every bind mount, not only the flagged ones
+#   -j, --json   Print an array of objects instead of rows
+#   -h, --help   Show this help menu
+# Arguments:
+#   container    Container name or ID (default: all running containers)
+# Returns:
+#   0 when every container was checked (with or without findings), 1 on bad
+#   usage, an unknown container, or a Docker daemon that is not running
+# Outputs:
+#   "container<TAB>destination<TAB>source<TAB>fstype<TAB>flag" rows. A summary,
+#   and for flagged containers in a Compose project a hint to recreate them
+#   with docker-reboot, go to stderr
+# Globals:
+#   DOCKER_MOUNTS_SUSPECT_FSTYPES (default: tmpfs)
+#######################################
+docker-mounts() {
+  local show_all=false json=false
+  local -a targets=()
+  while [[ "$#" -gt 0 ]]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -a | --all) show_all=true ;;
+      -j | --json) json=true ;;
+      -*)
+        echo "$DOCKER_MOUNTS_USAGE" >&2
+        return 1
+        ;;
+      *) targets+=("$1") ;;
+    esac
+    shift
+  done
+  __docker_ensure_running || return 1
+
+  local container
+  if [ "${#targets[@]}" -eq 0 ]; then
+    mapfile -t targets < <(docker ps --format '{{.Names}}')
+  else
+    for container in "${targets[@]}"; do
+      docker inspect "$container" > /dev/null 2>&1 || {
+        echo -e "${CB_RED}❌ No such container: ${container}${C_RESET}" >&2
+        return 1
+      }
+    done
+  fi
+
+  local all_rows="" rows total=0 flagged=0
+  for container in "${targets[@]}"; do
+    rows=$(__docker_mounts_check "$container") || {
+      echo -e "${CB_RED}❌ Could not read the mounts of ${container}.${C_RESET}" >&2
+      return 1
+    }
+    [ -n "$rows" ] && all_rows+="${rows}"$'\n'
+  done
+
+  local name dest source fstype flag project
+  local -a hinted=() shown=()
+  while IFS=$'\t' read -r name dest source fstype flag project; do
+    [ -n "$name" ] || continue
+    total=$((total + 1))
+    if [ "$flag" != "ok" ]; then
+      flagged=$((flagged + 1))
+      if [ "$project" != "$DOCKER_MOUNTS_NO_PROJECT" ] && [[ " ${hinted[*]} " != *" ${project} "* ]]; then
+        hinted+=("$project")
+      fi
+    fi
+    if $show_all || [ "$flag" != "ok" ]; then
+      shown+=("$(printf '%s\t%s\t%s\t%s\t%s' "$name" "$dest" "$source" "$fstype" "$flag")")
+    fi
+  done <<< "$all_rows"
+
+  if $json; then
+    printf '%s\n' "${shown[@]}" | jq -R -s 'split("\n") | map(select(. != "") | split("\t")
+      | {container: .[0], destination: .[1], source: .[2], fstype: .[3], flag: .[4]})'
+  elif [ "${#shown[@]}" -gt 0 ]; then
+    printf '%s\n' "${shown[@]}" | __mt_strip_control_chars
+  fi
+  for project in "${hinted[@]}"; do
+    echo -e "${CB_YELLOW}💡 ${project}: recreate with docker-reboot ${project} once the drive is available.${C_RESET}" >&2
+  done
+  echo "${flagged} of ${total} bind mounts flagged across ${#targets[@]} containers" >&2
+  return 0
+}
+
 #######################################
 # Docker: Diagnose an unhealthy container -- its health status and failing
 # streak, the healthcheck's configured interval/timeout/retries, the
