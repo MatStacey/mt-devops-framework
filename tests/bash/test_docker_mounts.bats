@@ -30,6 +30,7 @@ case "$1" in
         {"Type":"bind","Source":"/d/my files","Destination":"/my files"},
         {"Type":"volume","Source":"/v","Destination":"/vol"}]}]' ;;
       web) echo '[{"Name":"/web","Config":{"Labels":null},"Mounts":[{"Type":"bind","Source":"/srv","Destination":"/srv"},{"Type":"bind","Source":"/gone","Destination":"/gone"}]}]' ;;
+      evil) printf '[{"Name":"/evil","Config":{"Labels":{"com.docker.compose.project":"x\\u001b[2Jy"}},"Mounts":[{"Type":"bind","Source":"/s","Destination":"/s"}]}]' ;;
       bare) echo '[{"Name":"/bare","Config":{},"Mounts":null}]' ;;
       *) exit 1 ;;
     esac ;;
@@ -37,6 +38,7 @@ case "$1" in
     [ "$2" = "${STUB_EXEC_FAILS:-}" ] && exit 126
     case "$2" in
       proxy) printf 'overlay / overlay rw 0 0\ntmpfs /data tmpfs rw 0 0\next4 /my\\040files ext4 rw 0 0\n' ;;
+      evil) printf 'tmpfs /s tmpfs rw 0 0\n' ;;
       web) printf 'ext4 /srv ext4 rw 0 0\n' ;;
     esac ;;
 esac
@@ -111,6 +113,13 @@ execs() { grep -c '^docker exec' "$CALLS"; }
   [ -z "$output" ]
   [[ "$stderr" == *"0 of 0 bind mounts flagged across 1 containers"* ]]
   [ "$(execs)" -eq 0 ]
+}
+
+@test "a Compose label that is not a project name is never printed or hinted" {
+  run --separate-stderr docker-mounts evil
+
+  [[ "$stderr" != *$'\033'* && "$stderr" != *"docker-reboot"* ]]
+  [ "$output" = $'evil\t/s\t/s\ttmpfs\tTMPFS' ]
 }
 
 @test "bad usage and a stopped daemon exit 1" {

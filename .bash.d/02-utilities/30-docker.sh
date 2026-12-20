@@ -1345,7 +1345,8 @@ docker-mounts() {
     printf '%s\n' "${shown[@]}" | __mt_strip_control_chars
   fi
   for project in "${hinted[@]}"; do
-    echo -e "${CB_YELLOW}💡 ${project}: recreate with docker-reboot ${project} once the drive is available.${C_RESET}" >&2
+    printf '%b💡 %s: recreate with docker-reboot %s once the drive is available.%b\n' \
+      "$CB_YELLOW" "$project" "$project" "$C_RESET" >&2
   done
   echo "${flagged} of ${total} bind mounts flagged across ${#targets[@]} containers" >&2
   return 0
