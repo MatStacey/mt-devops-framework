@@ -220,6 +220,7 @@ Complex bash functions, framework utilities, and automated workflows.
 | `docker-group-stop` | Docker: Stop every container in a single Compose project in place -- |
 | `docker-health` | Docker: Diagnose an unhealthy container -- its health status and failing |
 | `docker-ls` | Docker: List containers in a clean table format |
+| `docker-mounts` | Docker: Find bind mounts that are not what they should be. After a Docker |
 | `docker-nuke` | Docker: Aggressive cleanup of all unused containers, images, and volumes |
 | `docker-reboot` | Docker: Recreate a single Compose project |
 | `docker-reboot-all` | Docker: Recreate every running Docker Compose project on this host -- |
