@@ -361,7 +361,7 @@ __mt_menu_run_env_revisions() {
   errors=$(mktemp) || return 1
   gcl-run-env revisions "$service" -r "$region" --env "$name" --delete --dry-run 2> "$errors" || rc=$?
   cat "$errors" >&2
-  grep -q "still a plain value" "$errors" && prompt="The value is still live; delete anyway? [y/N]: "
+  grep -qF "$GCL_RUN_ENV_LIVE_WARNING" "$errors" && prompt="The value is still live; delete anyway? [y/N]: "
   rm -f "$errors"
   [ "$rc" -eq 0 ] || return "$rc"
   read -r -p "$prompt" reply < /dev/tty

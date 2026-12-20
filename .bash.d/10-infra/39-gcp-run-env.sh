@@ -249,8 +249,8 @@ __mt_gcl_run_env_revisions() {
 #   --secret-filter <regex> match: compare the secrets whose name matches (at most 20;
 #                           every read appears in Data Access audit logs)
 #   --delete                revisions: delete those holding the value that do not serve
-#                           (warns if a revision receiving traffic still holds the value)
-#                           (no traffic and no tag); asks you to type the service name
+#                           (no traffic and no tag); asks you to type the service name.
+#                           Warns if a revision receiving traffic still holds the value
 #   --dry-run               With --delete: print the plan and stop
 #   --yes                   With --delete: skip the confirmation (required without a terminal)
 #   -h, --help              Show this help menu
