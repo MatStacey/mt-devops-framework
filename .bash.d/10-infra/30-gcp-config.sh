@@ -31,7 +31,8 @@ GCL_CONFIG_DEFAULT_DIR="$HOME/.config/gcloud"
 
 #######################################
 # GCP: Read a gcloud property the way gcloud resolves it, without starting
-# gcloud: the CLOUDSDK_<SECTION>_<KEY> variable, else the key in its section of
+# gcloud: the CLOUDSDK_<SECTION>_<KEY> variable (set but empty means no value,
+# as in gcloud), else the key in its section of
 # the active configuration file. The configuration is CLOUDSDK_ACTIVE_CONFIG_NAME,
 # else the directory's active_config, else "default"; the directory is
 # CLOUDSDK_CONFIG, else ~/.config/gcloud.
@@ -50,7 +51,8 @@ __get_gcp_config_val() {
     section=""
   done
   [ -n "$section" ] || return 1
-  if [ -n "${!env_var:-}" ]; then
+  if [ -n "${!env_var+x}" ]; then
+    [ -n "${!env_var}" ] || return 1
     echo "${!env_var}"
     return 0
   fi
