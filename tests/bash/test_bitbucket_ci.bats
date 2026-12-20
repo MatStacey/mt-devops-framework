@@ -483,7 +483,14 @@ write_stub() {
     local last="${*: -1}" line state stage result
     echo "$*" >> "$HTTP_LOG"
     case "$last" in
-      */stopPipeline | */start) return 0 ;;
+      */stopPipeline) return 0 ;;
+      */start)
+        [ -n "${STUB_START_409:-}" ] && {
+          echo "🚨 HTTP 409" >&2
+          return 4
+        }
+        return 0
+        ;;
       */pipelines/50 | */pipelines/%7Bw1%7D)
         line=$(head -n 1 "$WRITE_DIR/states")
         [ "$(wc -l < "$WRITE_DIR/states")" -gt 1 ] && sed -i.bak 1d "$WRITE_DIR/states"
@@ -492,7 +499,13 @@ write_stub() {
           "$state" "$stage" "$result"
         ;;
       */steps/%7Bs2%7D) echo '{"uuid":"{s2}","name":"Deploy to prod","state":{"name":"IN_PROGRESS"}}' ;;
-      */steps/\?*) printf '{"values":%s}' "${STUB_STEPS:-$DEFAULT_STEPS}" ;;
+      */steps/\?*)
+        if [ -f "$WRITE_DIR/steps_after_polls" ] && [ "$(grep -c 'pipelines/%7Bw1%7D$' "$HTTP_LOG")" -gt 1 ]; then
+          printf '{"values":%s}' "$(cat "$WRITE_DIR/steps_after_polls")"
+        else
+          printf '{"values":%s}' "${STUB_STEPS:-$DEFAULT_STEPS}"
+        fi
+        ;;
       */environments/\?*) echo '{"values":[{"uuid":"{e1}","name":"Production"}]}' ;;
     esac
   }
@@ -546,20 +559,19 @@ posts() { grep -c -- '-X POST' "$HTTP_LOG" || true; }
   write_stub
   run bb-pipelines -r ws/r 50 --run-step "Deploy to prod" --yes
   [ "$status" -eq 0 ]
-  run bb-pipelines -r ws/r 50 --run-step 3 --yes
+  run bb-pipelines -r ws/r 50 --run-step 2 --yes
   [ "$status" -eq 0 ]
   run bb-pipelines -r ws/r 50 --run-step '{s2}' --yes
   [ "$status" -eq 0 ]
 
-  [ "$(grep -c 'steps/%7Bs2%7D/start' "$HTTP_LOG")" -eq 2 ]
-  grep -q 'steps/%7Bs3%7D/start' "$HTTP_LOG"
+  [ "$(grep -c 'steps/%7Bs2%7D/start' "$HTTP_LOG")" -eq 3 ]
 }
 
 @test "--run-step refuses a step that is not resumable, a run that is not paused, and an ambiguous name" {
   write_stub
   run bb-pipelines -r ws/r 50 --run-step 1 --yes
   [ "$status" -eq 1 ]
-  [[ "$output" == *"nothing to resume"* ]]
+  [[ "$output" == *"Step 1 (Build) is COMPLETED/-; only a PENDING step"* ]]
   run bb-pipelines -r ws/r 50 --run-step nope --yes
   [ "$status" -eq 1 ]
 
@@ -568,13 +580,13 @@ posts() { grep -c -- '-X POST' "$HTTP_LOG" || true; }
   [ "$status" -eq 1 ]
   [[ "$output" == *"2 steps are called Deploy"*"{a}"*"{b}"* ]]
 
-  write_stub 'IN_PROGRESS|RUNNING|'
-  run bb-pipelines -r ws/r 50 --run-step --yes
+  run bb-pipelines -r ws/r 50 --run-step 3 --yes
   [ "$status" -eq 1 ]
-  [[ "$output" == *"only a run that is IN_PROGRESS and PAUSED or HALTED"* ]]
+  [[ "$output" == *"Step 3 (Verify) is PENDING/-"* ]]
   write_stub 'COMPLETED|COMPLETED|FAILED'
   run bb-pipelines -r ws/r 50 --run-step 2 --yes
   [ "$status" -eq 1 ]
+  [[ "$output" == *"already COMPLETED"* ]]
 
   [ "$(posts)" -eq 0 ]
 }
@@ -620,14 +632,61 @@ write_terminal_driver() {
   [ "$(posts)" -eq 1 ]
 }
 
-@test "--run-step --wait --stop-at-pause returns 10 when the run is paused at a manual step" {
-  write_stub
+# After the 202 the run still shows the resumed step as paused; later polls show it running,
+# then paused on the next manual step ($WRITE_DIR/steps_after_polls names that one).
+resume_and_wait_stub() {
+  # Two reads of the build number come first, then the first poll still shows the resumed step
+  write_stub $'IN_PROGRESS|PAUSED|\nIN_PROGRESS|PAUSED|\nIN_PROGRESS|PAUSED|\nIN_PROGRESS|RUNNING|\n'"$1"
+  printf '%s' '[{"uuid":"{s2}","name":"Deploy to prod","state":{"name":"COMPLETED"}},{"uuid":"{s4}","name":"Promote","state":{"name":"PENDING","stage":{"name":"PAUSED"}}}]' \
+    > "$WRITE_DIR/steps_after_polls"
+}
+
+@test "--run-step --wait --stop-at-pause ignores the stale pause on the resumed step and returns 10 at the next one" {
+  resume_and_wait_stub 'IN_PROGRESS|PAUSED|'
   run --separate-stderr bb-pipelines -r ws/r 50 --run-step --yes --wait --stop-at-pause
 
   [ "$status" -eq 10 ]
-  [[ "$output" == *"step 2 'Deploy to prod'"* ]]
-  [[ "$output" == *"#50 PAUSED Deploy to prod"* ]]
+  [[ "$output" == *"#50 PAUSED Promote"* ]]
+  [[ "$output" != *"PAUSED Deploy to prod"* ]]
   [ "$(posts)" -eq 1 ]
+}
+
+@test "--run-step --wait gives no stale pause notice and ends with the result" {
+  resume_and_wait_stub 'COMPLETED|COMPLETED|SUCCESSFUL'
+  run --separate-stderr bb-pipelines -r ws/r 50 --run-step --yes --wait
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"#50 SUCCESSFUL"* ]]
+  [[ "$stderr" != *"waiting for a manual trigger on step 'Deploy to prod'"* ]]
+}
+
+@test "the plan says when Bitbucket does not report a deployment environment" {
+  write_stub
+  STUB_STEPS='[{"uuid":"{s2}","name":"Deploy to prod","state":{"name":"PENDING","stage":{"name":"PAUSED"}}}]' \
+    run --separate-stderr bb-pipelines -r ws/r 50 --run-step --yes
+
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"Resume step 1 (Deploy to prod)"*"deployment environment: not reported by Bitbucket"* ]]
+}
+
+@test "the default step is the first PENDING one that is PAUSED or HALTED, from one steps list" {
+  write_stub
+  STUB_STEPS='[{"uuid":"{a}","name":"Auto","state":{"name":"PENDING"}},{"uuid":"{b}","name":"Gate","state":{"name":"PENDING","stage":{"name":"HALTED"}}},{"uuid":"{c}","name":"Later","state":{"name":"PENDING","stage":{"name":"PAUSED"}}}]' \
+    run bb-pipelines -r ws/r 50 --run-step --yes
+
+  [ "$status" -eq 0 ]
+  grep -q 'steps/%7Bb%7D/start' "$HTTP_LOG"
+  [ "$(grep -c 'pipelines/%7Bw1%7D/steps/?' "$HTTP_LOG")" -eq 1 ]
+}
+
+@test "a 409 on the start request is explained and nothing else is fetched" {
+  write_stub
+  STUB_START_409=1 run --separate-stderr bb-pipelines -r ws/r 50 --run-step --yes
+
+  [ "$status" -eq 4 ]
+  [[ "$stderr" == *"can no longer be resumed"*"already resumed or has expired"* ]]
+  [ "$output" = "" ]
+  [ "$(grep -c 'steps/%7Bs2%7D$' "$HTTP_LOG")" -eq 0 ]
 }
 
 @test "--stop and --run-step usage errors make no call" {
