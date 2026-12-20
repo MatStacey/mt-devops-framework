@@ -18,7 +18,6 @@ setup() {
   printf '[core]\nproject = other-proj\n' > "$gcloud_dir/configurations/config_other"
   # shellcheck disable=SC1091
   source "$repo_root/.bash.d/10-infra/30-gcp-config.sh"
-  GCL_CONFIG_DEFAULT_DIR="$gcloud_dir"
 }
 
 @test "with no variables set, the active configuration's values are read" {
