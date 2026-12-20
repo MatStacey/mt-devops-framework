@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 20 14:46:23 GMT 2026  
+> Generated: Sun Dec 20 15:19:34 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -16105,6 +16105,8 @@ bb-pipeline-run() {
 # Usage: bb-pipelines [-r <workspace/repo>] [-n <count>] [--selector <pattern>] [<build#|uuid> [--log <step#|uuid>] [--tail <lines>]]
 # Usage: bb-pipelines [-r <w/r>] [-n <count>] [--selector <pattern>] --by-selector
 # Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>] [--stop-at-pause]
+# Usage: bb-pipelines [-r <w/r>] <build#|uuid> --stop [--yes] [--wait [--timeout <s>]]
+# Usage: bb-pipelines [-r <w/r>] <build#|uuid> --run-step [<step#|uuid|name>] [--yes] [--wait [--timeout <s>] [--stop-at-pause]]
 # Arguments:
 #   <build#|uuid>        Pipeline build number or UUID (omit to list recent runs)
 # Options:
@@ -16117,6 +16119,15 @@ bb-pipeline-run() {
 #                        <build#|uuid>, --log or --wait
 #   --log <step>         Print the log of a step, by 1-based number or UUID
 #   --tail <lines>       Lines of log to keep (default: 100)
+#   --stop               Stop the run (not with --log, --by-selector, --selector, --commit or --run-step).
+#                        Waits up to 60s (or --timeout with --wait) for it to show COMPLETED
+#   --run-step [<step>]  Resume a paused manual or approval step, by 1-based number, UUID or exact
+#                        name (default: the first step that is PENDING and PAUSED or HALTED); the
+#                        step must be PENDING with stage PAUSED or HALTED, as Bitbucket requires.
+#                        Same exclusions as --stop
+#   --yes                With --stop or --run-step: do not ask first. Needed without a terminal;
+#                        otherwise the plan, with the deployment environment of a step, is shown and
+#                        confirmed with y
 #   --wait               Wait for the run to finish, then print its step table
 #   --stop-at-pause      With --wait: also return when the run pauses at a manual step
 #   --commit <sha>       With --wait: wait for the run triggered by this commit (7-40 hex
@@ -16125,7 +16136,8 @@ bb-pipeline-run() {
 #   -h, --help           Show this help menu
 # Returns:
 #   0 on success (with --wait: the pipeline succeeded), 1 on bad usage, a failed/stopped/errored
-#   pipeline or missing credentials, 10 if --stop-at-pause stopped at a manual step, 124 if
+#   pipeline, missing credentials, or for --stop/--run-step a declined or refused action, no terminal
+#   without --yes, or a stop that did not settle, 10 if --stop-at-pause stopped at a manual step, 124 if
 #   --wait timed out, mt-http's code on API failure (with --wait, after 5 failed polls in a row)
 # Outputs:
 #   Runs as "#build<TAB>state<TAB>duration<TAB>branch<TAB>creator<TAB>created<TAB>selector"
@@ -16137,14 +16149,15 @@ bb-pipeline-run() {
 #   "selector<TAB>#build<TAB>state<TAB>created" lines, with a warning on stderr when
 #   older runs exist beyond the scan; with --wait, state changes on stderr, then
 #   "#build RESULT" (with --stop-at-pause, possibly "#build PAUSED <step>") and the step
-#   table on stdout
+#   table on stdout; --stop prints "#build RESULT" once the run shows COMPLETED, --run-step
+#   "step <n> '<name>': <state>"
 # Example: bb-pipelines --commit "$(git rev-parse HEAD)" --wait --timeout 900
 # Example: bb-pipelines --by-selector -n 1000
 #######################################
 bb-pipelines() {
   local repo="" count="$BITBUCKET_PIPELINES_DEFAULT_COUNT" count_set="" ref="" log_step="" tail_lines="$BITBUCKET_LOG_DEFAULT_TAIL"
   local wait_for="" commit="" timeout="$BITBUCKET_PIPELINE_WAIT_TIMEOUT" timeout_set="" selector="" by_selector=""
-  local stop_at_pause=""
+  local stop_at_pause="" stop_run="" run_step="" step_pick="" assume_yes=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h | --help)
@@ -16175,6 +16188,15 @@ bb-pipelines() {
         ;;
       --wait) wait_for="1" ;;
       --stop-at-pause) stop_at_pause="1" ;;
+      --stop) stop_run="1" ;;
+      --yes) assume_yes="1" ;;
+      --run-step)
+        run_step="1"
+        if [ -n "$ref" ] && [ -n "${2:-}" ] && [[ "$2" != -* ]]; then
+          step_pick="$2"
+          shift
+        fi
+        ;;
       --commit)
         commit="${2:-}"
         shift
@@ -16195,6 +16217,14 @@ bb-pipelines() {
   if [[ ! "$count" =~ ^[0-9]+$ ]] || [[ ! "$tail_lines" =~ ^[0-9]+$ ]]; then
     echo -e "${CB_RED}❌ --count and --tail must be whole numbers.${C_RESET}" >&2
     return 1
+  fi
+  if [ -n "$stop_run" ] || [ -n "$run_step" ] || [ -n "$assume_yes" ]; then
+    if { [ -n "$stop_run" ] && [ -n "$run_step" ]; } || { [ -z "$stop_run" ] && [ -z "$run_step" ]; } || [ -z "$ref" ] ||
+      [ -n "$log_step" ] || [ -n "$by_selector" ] || [ -n "$selector" ] || [ -n "$commit" ] ||
+      { [ -n "$stop_run" ] && [ -n "$stop_at_pause" ]; }; then
+      echo "$BITBUCKET_WRITE_USAGE" >&2
+      return 1
+    fi
   fi
   if [ -n "$log_step" ] && [ -z "$ref" ]; then
     echo "Usage: bb-pipelines [-r <w/r>] <build#|uuid> --log <step#|uuid>" >&2
@@ -16234,6 +16264,23 @@ bb-pipelines() {
     fi
   fi
   repo=$(__mt_bb_resolve_repo "$repo") || return 1
+  if [ -n "$stop_run" ] || [ -n "$run_step" ]; then
+    local target_pipeline write_rc=0
+    target_pipeline=$(__mt_bb_get_pipeline "$repo" "$ref") || return $?
+    if [ -n "$stop_run" ]; then
+      local settle="$BITBUCKET_STOP_SETTLE_SECONDS"
+      [ -n "$wait_for" ] && settle="$timeout"
+      __mt_bb_stop_pipeline "$repo" "$target_pipeline" "$assume_yes" "$settle"
+      return $?
+    fi
+    local RESUMED_STEP_UUID=""
+    __mt_bb_run_step "$repo" "$target_pipeline" "$step_pick" "$assume_yes" || return $?
+    if [ -n "$wait_for" ]; then
+      __mt_bb_wait_existing_pipeline "$repo" "$(jq -r '.build_number' <<< "$target_pipeline")" "" "$timeout" "$stop_at_pause" \
+        "$RESUMED_STEP_UUID" || write_rc=$?
+    fi
+    return "$write_rc"
+  fi
   if [ -n "$wait_for" ]; then
     __mt_bb_wait_existing_pipeline "$repo" "$ref" "$commit" "$timeout" "$stop_at_pause"
     return $?

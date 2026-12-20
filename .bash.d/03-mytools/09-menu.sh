@@ -392,6 +392,10 @@ __mt_menu_monitoring_inventory() { gcl-monitoring-inventory; }
 __mt_menu_wif_describe() { __mt_menu_prompt_arg "Workload Identity Pool ID" gcl-wif-describe; }
 __mt_menu_bb_pipelines() { bb-pipelines; }
 __mt_menu_bb_pipelines_by_selector() { bb-pipelines --by-selector; }
+__mt_menu_bb_pipeline_stop() { __mt_menu_prompt_arg "Pipeline build number" __mt_menu_bb_pipeline_stop_run; }
+__mt_menu_bb_pipeline_stop_run() { bb-pipelines "$1" --stop; }
+__mt_menu_bb_pipeline_resume() { __mt_menu_prompt_arg "Pipeline build number" __mt_menu_bb_pipeline_resume_run; }
+__mt_menu_bb_pipeline_resume_run() { bb-pipelines "$1" --run-step; }
 __mt_menu_bb_env() { bb-env list; }
 __mt_menu_bb_deployments() { bb-deployments; }
 __mt_menu_bb_var() { bb-var list; }
@@ -898,6 +902,8 @@ __mt_menu_git_repos() {
     "Merge a PR When Its Checks Pass (bb-pr --merge --wait)" __mt_menu_bb_pr_merge_wait \
     "List Bitbucket Pipeline Runs (bb-pipelines)" __mt_menu_bb_pipelines \
     "Last Run per Pipeline (bb-pipelines --by-selector)" __mt_menu_bb_pipelines_by_selector \
+    "Stop a Pipeline Run (bb-pipelines --stop)" __mt_menu_bb_pipeline_stop \
+    "Resume a Paused Step (bb-pipelines --run-step)" __mt_menu_bb_pipeline_resume \
     "List Bitbucket Environments (bb-env)" __mt_menu_bb_env \
     "List Bitbucket Deployments (bb-deployments)" __mt_menu_bb_deployments \
     "List Bitbucket Variables (bb-var)" __mt_menu_bb_var \
