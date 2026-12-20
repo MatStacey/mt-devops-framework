@@ -1268,15 +1268,15 @@ __mt_bb_search_step_log() {
   [ "$context" -gt 0 ] && context_flag=(-C "$context")
   printf '%s\n' "$log" | sed -E -f "$BITBUCKET_REDACT_SED" | __mt_strip_control_chars |
     { grep -n -E "${context_flag[@]}" -- "$regex" || true; } |
-    awk -v prefix="$prefix" -v hits_file="$hits_file" '
+    prefix="$prefix" hits_file="$hits_file" awk '
       /^--$/ { print; next }
       {
         is_hit = ($0 ~ /^[0-9]+:/)
         sub(/^[0-9]+[:-]/, "")
         if (is_hit) hits++
-        printf "%s\t%s\n", prefix, $0
+        printf "%s\t%s\n", ENVIRON["prefix"], $0
       }
-      END { print hits + 0 > hits_file }'
+      END { print hits + 0 > ENVIRON["hits_file"] }'
 }
 
 #######################################
@@ -1373,8 +1373,10 @@ bb-log-search() {
     __mt_bb_resolve_repo "$repo" > /dev/null || return 1
   done
 
-  local hits_file requests=0 failed=0 last_rc=0 logs_searched=0 runs_searched=0 total_hits=0
-  hits_file=$(mktemp) || return 1
+  local work_dir hits_file err_file requests=0 failed=0 last_rc=0 logs_searched=0 runs_searched=0 total_hits=0
+  work_dir=$(mktemp -d) || return 1
+  hits_file="${work_dir}/hits"
+  err_file="${work_dir}/err"
   local pipelines build pipeline_uuid steps step_rows step_uuid started step_name data api_rc
   local repo_failed first_error
   for repo in "${repos[@]}"; do
@@ -1382,11 +1384,11 @@ bb-log-search() {
     first_error=""
     requests=$((requests + 1))
     api_rc=0
-    pipelines=$(__mt_bb_scan_pipelines "$repo" "$runs" "$selector" quiet 2> "$hits_file.err") || api_rc=$?
+    pipelines=$(__mt_bb_scan_pipelines "$repo" "$runs" "$selector" quiet 2> "$err_file") || api_rc=$?
     if [ "$api_rc" -ne 0 ]; then
       failed=$((failed + 1))
       last_rc="$api_rc"
-      echo -e "${CB_YELLOW}⚠️  ${repo}: could not list pipeline runs: $(head -n 1 "$hits_file.err" | __mt_strip_control_chars)${C_RESET}" >&2
+      echo -e "${CB_YELLOW}⚠️  ${repo}: could not list pipeline runs: $(head -n 1 "$err_file" | __mt_strip_control_chars)${C_RESET}" >&2
       continue
     fi
     while IFS=$'\t' read -r build pipeline_uuid; do
@@ -1394,12 +1396,12 @@ bb-log-search() {
       runs_searched=$((runs_searched + 1))
       requests=$((requests + 1))
       api_rc=0
-      steps=$(__mt_bb_collect "repositories/${repo}/pipelines/$(__mt_bb_encode_uuid "$pipeline_uuid")/steps/" 2> "$hits_file.err") || api_rc=$?
+      steps=$(__mt_bb_collect "repositories/${repo}/pipelines/$(__mt_bb_encode_uuid "$pipeline_uuid")/steps/" 2> "$err_file") || api_rc=$?
       if [ "$api_rc" -ne 0 ]; then
         failed=$((failed + 1))
         repo_failed=$((repo_failed + 1))
         last_rc="$api_rc"
-        [ -n "$first_error" ] || first_error=$(head -n 1 "$hits_file.err")
+        [ -n "$first_error" ] || first_error=$(head -n 1 "$err_file")
         continue
       fi
       step_rows=$(jq -r -f "$BITBUCKET_LOG_SEARCH_STEPS_JQ" <<< "$steps")
@@ -1411,12 +1413,12 @@ bb-log-search() {
         fi
         requests=$((requests + 1))
         api_rc=0
-        data=$(__mt_bb_api "repositories/${repo}/pipelines/$(__mt_bb_encode_uuid "$pipeline_uuid")/steps/$(__mt_bb_encode_uuid "$step_uuid")/log" --raw 2> "$hits_file.err") || api_rc=$?
+        data=$(__mt_bb_api "repositories/${repo}/pipelines/$(__mt_bb_encode_uuid "$pipeline_uuid")/steps/$(__mt_bb_encode_uuid "$step_uuid")/log" --raw 2> "$err_file") || api_rc=$?
         if [ "$api_rc" -ne 0 ]; then
           failed=$((failed + 1))
           repo_failed=$((repo_failed + 1))
           last_rc="$api_rc"
-          [ -n "$first_error" ] || first_error=$(head -n 1 "$hits_file.err")
+          [ -n "$first_error" ] || first_error=$(head -n 1 "$err_file")
           continue
         fi
         logs_searched=$((logs_searched + 1))
@@ -1429,7 +1431,7 @@ bb-log-search() {
       echo -e "${CB_YELLOW}⚠️  ${repo}: ${repo_failed} request(s) failed (first: $(printf '%s' "$first_error" | __mt_strip_control_chars)); those logs were not searched.${C_RESET}" >&2
     fi
   done
-  rm -f "$hits_file" "$hits_file.err"
+  rm -rf "$work_dir"
   printf 'Searched %s logs in %s runs across %s repos; %s hits\n' "$logs_searched" "$runs_searched" "${#repos[@]}" "$total_hits" >&2
   [ "$total_hits" -gt 0 ] && return 0
   [ "$requests" -gt 0 ] && [ "$failed" -eq "$requests" ] && return "$last_rc"

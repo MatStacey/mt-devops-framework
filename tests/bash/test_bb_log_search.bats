@@ -46,7 +46,7 @@ setup() {
         ;;
       */steps/%7Bb%7D/log) printf 'Uploaded build output\n' ;;
       */steps/%7Bn%7D/log) printf 'Uploaded never\n' ;;
-      */steps/\?*) echo '{"values":[{"uuid":"{b}","name":"build","started_on":"2026-11-01T10:00:00Z"},{"uuid":"{d1}","name":"deploy","started_on":"2026-11-01T10:05:00Z"},{"uuid":"{n}","name":"deploy later","started_on":null}]}' ;;
+      */steps/\?*) printf '%s' '{"values":[{"uuid":"{b}","name":"build","started_on":"2026-11-01T10:00:00Z"},{"uuid":"{d1}","name":"'"${STUB_DEPLOY_NAME:-deploy}"'","started_on":"2026-11-01T10:05:00Z"},{"uuid":"{n}","name":"deploy later","started_on":null}]}' ;;
       */pipelines/) echo '{"values":[{"uuid":"{p2}","build_number":2},{"uuid":"{p1}","build_number":1}]}' ;;
     esac
   }
@@ -140,4 +140,12 @@ fetched_logs() { grep -c '/log$' "$HTTP_LOG"; }
   [ "$status" -eq 1 ]
 
   [ ! -s "$HTTP_LOG" ]
+}
+
+@test "a step name holding an awk escape cannot inject a control character" {
+  STUB_DEPLOY_NAME='dep\\033[31mloy' run --separate-stderr bb-log-search Uploaded -r ws/a -n 1 -s 'dep*'
+
+  [ "$status" -eq 0 ]
+  [[ "$output" != *$'\033'* ]]
+  [[ "$output" == *'dep\033[31mloy'* ]]
 }
