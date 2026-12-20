@@ -286,6 +286,16 @@ __mt_menu_docker_start() { docker-daemon start; }
 __mt_menu_docker_stop() { docker-daemon stop; }
 __mt_menu_gce_ls() { gce-ls; }
 __mt_menu_gcl_network_deps() { __mt_menu_prompt_arg "VPC network name" gcl-network-deps; }
+__mt_menu_gcl_mig_diagnose() {
+  local group scope_flag scope
+  read -r -p "Managed instance group name: " group < /dev/tty
+  read -r -p "Scope: [r]egion or [z]one: " scope_flag < /dev/tty
+  read -r -p "Region or zone name: " scope < /dev/tty
+  case "$scope_flag" in
+    [Zz]*) gcl-mig-diagnose "$group" -z "$scope" ;;
+    *) gcl-mig-diagnose "$group" -r "$scope" ;;
+  esac
+}
 __mt_menu_gcs_ls() { gcs-ls; }
 __mt_menu_bq_ls() { bq-ls; }
 __mt_menu_gcl_gar_ls() { gcl-gar-ls; }
@@ -790,7 +800,8 @@ __mt_menu_gcp_compute() {
     "List VM Instances (gce-ls)" __mt_menu_gce_ls \
     "SSH into Instance (gce-ssh)" __mt_menu_gce_ssh \
     "Network Dependency Scan (gcl-network-deps)" __mt_menu_gcl_network_deps \
-    "Load Balancer TLS Audit (gcl-lb-tls-audit)" gcl-lb-tls-audit
+    "Load Balancer TLS Audit (gcl-lb-tls-audit)" gcl-lb-tls-audit \
+    "Diagnose Managed Instance Group (gcl-mig-diagnose)" __mt_menu_gcl_mig_diagnose
 }
 
 #######################################

@@ -85,6 +85,7 @@ gcl-logging-search
 gcl-login
 gcl-login-adc
 gcl-metric-read
+gcl-mig-diagnose
 gcl-monitoring-inventory
 gcl-network-deps
 gcl-network-survey
