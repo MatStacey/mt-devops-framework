@@ -6,6 +6,9 @@
 # mt-http is replaced by a function that logs its arguments (and any
 # -d @file body) and serves fixtures chosen by URL.
 
+# shellcheck disable=SC2154  # stderr is set by run --separate-stderr
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -460,4 +463,183 @@ stub_run_list() {
 @test "the header shows a pull-request run's source branch" {
   run jq -r -L "$HOME/.bash.d/lib/jq" -f "$HOME/.bash.d/lib/jq/bb_pipeline_header.jq" <<< '{"build_number":7,"trigger":{"name":"PULLREQUEST_CREATED"},"target":{"source":"feat/x","commit":{"hash":"abc"},"selector":{"type":"pull-requests","pattern":"**"}}}'
   [ "$output" = "#7 PULLREQUEST_CREATED feat/x abc pull-requests:**" ]
+}
+
+# --- bb-pipelines --stop and --run-step -------------------------------------
+# The documented responses: stopPipeline returns 204 and steps/{uuid}/start 202,
+# both with no body. $WRITE_DIR/states holds the run's states, one per poll
+# ("STATE|STAGE|RESULT"; the last one repeats).
+
+DEFAULT_STEPS='[{"uuid":"{s1}","name":"Build","state":{"name":"COMPLETED","result":{"name":"SUCCESSFUL"}}},{"uuid":"{s2}","name":"Deploy to prod","state":{"name":"PENDING","stage":{"name":"PAUSED"}},"environment":{"uuid":"{e1}"}},{"uuid":"{s3}","name":"Verify","state":{"name":"PENDING"}}]'
+
+write_stub() {
+  export WRITE_DIR="$BATS_TEST_TMPDIR/write"
+  mkdir -p "$WRITE_DIR"
+  printf '%s\n' "${1:-IN_PROGRESS|PAUSED|}" > "$WRITE_DIR/states"
+  # shellcheck disable=SC2317
+  sleep() { :; }
+  # shellcheck disable=SC2317
+  mt-http() {
+    local last="${*: -1}" line state stage result
+    echo "$*" >> "$HTTP_LOG"
+    case "$last" in
+      */stopPipeline | */start) return 0 ;;
+      */pipelines/50 | */pipelines/%7Bw1%7D)
+        line=$(head -n 1 "$WRITE_DIR/states")
+        [ "$(wc -l < "$WRITE_DIR/states")" -gt 1 ] && sed -i.bak 1d "$WRITE_DIR/states"
+        IFS='|' read -r state stage result <<< "$line"
+        printf '{"uuid":"{w1}","build_number":50,"state":{"name":"%s","stage":{"name":"%s"},"result":{"name":"%s"}},"target":{"ref_name":"main","commit":{"hash":"0123456789abcdef"}}}' \
+          "$state" "$stage" "$result"
+        ;;
+      */steps/%7Bs2%7D) echo '{"uuid":"{s2}","name":"Deploy to prod","state":{"name":"IN_PROGRESS"}}' ;;
+      */steps/\?*) printf '{"values":%s}' "${STUB_STEPS:-$DEFAULT_STEPS}" ;;
+      */environments/\?*) echo '{"values":[{"uuid":"{e1}","name":"Production"}]}' ;;
+    esac
+  }
+  # shellcheck disable=SC2317
+  __mt_has_tty() { return 1; }
+}
+
+posts() { grep -c -- '-X POST' "$HTTP_LOG" || true; }
+
+@test "--stop --yes posts one stopPipeline and polls until the run is COMPLETED" {
+  write_stub $'IN_PROGRESS|PAUSED|\nIN_PROGRESS|PAUSED|\nCOMPLETED|COMPLETED|STOPPED'
+  run --separate-stderr bb-pipelines -r ws/r 50 --stop --yes
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "#50 STOPPED" ]
+  [ "$(posts)" -eq 1 ]
+  grep -q -- '-X POST.*pipelines/%7Bw1%7D/stopPipeline' "$HTTP_LOG"
+  [[ "$stderr" == *"Stop pipeline #50 of ws/r: branch main, commit 0123456789ab"* ]]
+}
+
+@test "--stop that never settles says so and exits 1" {
+  write_stub
+  BITBUCKET_STOP_SETTLE_SECONDS=1 run --separate-stderr bb-pipelines -r ws/r 50 --stop --yes
+
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"accepted the stop, but #50 is still IN_PROGRESS/PAUSED"* ]]
+  [ "$(posts)" -eq 1 ]
+}
+
+@test "--stop on a completed run makes no POST" {
+  write_stub 'COMPLETED|COMPLETED|SUCCESSFUL'
+  run bb-pipelines -r ws/r 50 --stop --yes
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"already COMPLETED"* ]]
+  [ "$(posts)" -eq 0 ]
+}
+
+@test "--run-step --yes starts the paused step, naming its deployment environment" {
+  write_stub
+  run --separate-stderr bb-pipelines -r ws/r 50 --run-step --yes
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "step 2 'Deploy to prod': IN_PROGRESS" ]
+  [ "$(posts)" -eq 1 ]
+  grep -q -- '-X POST.*pipelines/%7Bw1%7D/steps/%7Bs2%7D/start' "$HTTP_LOG"
+  [[ "$stderr" == *"Resume step 2 (Deploy to prod) of pipeline #50"*"DEPLOYS to Production"* ]]
+}
+
+@test "--run-step picks a step by name, number or UUID" {
+  write_stub
+  run bb-pipelines -r ws/r 50 --run-step "Deploy to prod" --yes
+  [ "$status" -eq 0 ]
+  run bb-pipelines -r ws/r 50 --run-step 3 --yes
+  [ "$status" -eq 0 ]
+  run bb-pipelines -r ws/r 50 --run-step '{s2}' --yes
+  [ "$status" -eq 0 ]
+
+  [ "$(grep -c 'steps/%7Bs2%7D/start' "$HTTP_LOG")" -eq 2 ]
+  grep -q 'steps/%7Bs3%7D/start' "$HTTP_LOG"
+}
+
+@test "--run-step refuses a step that is not resumable, a run that is not paused, and an ambiguous name" {
+  write_stub
+  run bb-pipelines -r ws/r 50 --run-step 1 --yes
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"nothing to resume"* ]]
+  run bb-pipelines -r ws/r 50 --run-step nope --yes
+  [ "$status" -eq 1 ]
+
+  STUB_STEPS='[{"uuid":"{a}","name":"Deploy","state":{"name":"PENDING","stage":{"name":"PAUSED"}}},{"uuid":"{b}","name":"Deploy","state":{"name":"PENDING","stage":{"name":"PAUSED"}}}]' \
+    run bb-pipelines -r ws/r 50 --run-step Deploy --yes
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"2 steps are called Deploy"*"{a}"*"{b}"* ]]
+
+  write_stub 'IN_PROGRESS|RUNNING|'
+  run bb-pipelines -r ws/r 50 --run-step --yes
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"only a run that is IN_PROGRESS and PAUSED or HALTED"* ]]
+  write_stub 'COMPLETED|COMPLETED|FAILED'
+  run bb-pipelines -r ws/r 50 --run-step 2 --yes
+  [ "$status" -eq 1 ]
+
+  [ "$(posts)" -eq 0 ]
+}
+
+@test "without a terminal and without --yes, neither action makes a POST" {
+  write_stub
+  run bb-pipelines -r ws/r 50 --stop
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"pass --yes"* ]]
+  run bb-pipelines -r ws/r 50 --run-step
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"pass --yes"* ]]
+
+  [ "$(posts)" -eq 0 ]
+}
+
+# Writes a script that runs --stop on a pseudo-terminal
+write_terminal_driver() {
+  {
+    printf 'source "%s"\n' "$repo_root/.bash.d/02-utilities/39-http-client.sh" \
+      "$repo_root/.bash.d/02-utilities/99-utils.sh" \
+      "$repo_root/.bash.d/25-atlassian/10-bitbucket.sh" \
+      "$repo_root/.bash.d/25-atlassian/11-bitbucket-ci.sh"
+    printf 'BITBUCKET_EMAIL=a BITBUCKET_API_KEY=b SECRETS_MANAGER=/dev/null\n'
+    # shellcheck disable=SC2016
+    printf 'mt-http() {\n  echo "$*" >> "%s"\n  case "${*: -1}" in\n' "$HTTP_LOG"
+    printf '    */stopPipeline) return 0 ;;\n'
+    printf '    */pipelines/50) echo %s ;;\n' "'{\"uuid\":\"{w1}\",\"build_number\":50,\"state\":{\"name\":\"IN_PROGRESS\",\"stage\":{\"name\":\"PAUSED\"}},\"target\":{\"ref_name\":\"main\"}}'"
+    printf '    */pipelines/%%7Bw1%%7D) echo %s ;;\n  esac\n}\n' "'{\"state\":{\"name\":\"COMPLETED\",\"result\":{\"name\":\"STOPPED\"}}}'"
+    printf 'bb-pipelines -r ws/r 50 --stop\n'
+  } > "$BATS_TEST_TMPDIR/driver.sh"
+}
+
+@test "on a terminal, only y goes ahead" {
+  write_terminal_driver
+  run python3 "$repo_root/tests/bash/helpers/run_with_tty.py" type n bash "$BATS_TEST_TMPDIR/driver.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Cancelled"* ]]
+  [ "$(posts)" -eq 0 ]
+
+  run python3 "$repo_root/tests/bash/helpers/run_with_tty.py" type y bash "$BATS_TEST_TMPDIR/driver.sh"
+  [ "$status" -eq 0 ]
+  [ "$(posts)" -eq 1 ]
+}
+
+@test "--run-step --wait --stop-at-pause returns 10 when the run is paused at a manual step" {
+  write_stub
+  run --separate-stderr bb-pipelines -r ws/r 50 --run-step --yes --wait --stop-at-pause
+
+  [ "$status" -eq 10 ]
+  [[ "$output" == *"step 2 'Deploy to prod'"* ]]
+  [[ "$output" == *"#50 PAUSED Deploy to prod"* ]]
+  [ "$(posts)" -eq 1 ]
+}
+
+@test "--stop and --run-step usage errors make no call" {
+  write_stub
+  local args
+  for args in "--stop --run-step" "--stop --log 1" "--stop --by-selector" "--stop --selector main" \
+    "--stop --commit abc1234" "--run-step --log 1" "--stop --stop-at-pause" "--yes"; do
+    # shellcheck disable=SC2086
+    run bb-pipelines -r ws/r 50 $args
+    [ "$status" -eq 1 ]
+  done
+  run bb-pipelines -r ws/r --stop --yes
+  [ "$status" -eq 1 ]
+  [ ! -s "$HTTP_LOG" ]
 }
