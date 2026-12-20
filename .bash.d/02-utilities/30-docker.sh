@@ -1205,9 +1205,25 @@ DOCKER_MOUNTS_AWK="$HOME/.bash.d/lib/awk/docker_mount_fstype.awk"
 DOCKER_MOUNTS_USAGE="Usage: docker-mounts [-a|--all] [-j|--json] [container...]"
 DOCKER_MOUNTS_NO_PROJECT="-"
 DOCKER_MOUNTS_NO_ENTRY="-"
+DOCKER_MOUNTS_HOST_OS="Linux"
 DOCKER_MOUNTS_SEPARATOR="--docker-mounts-resolved--"
 # Run in the container: the mounts, a separator, then each argument's real path
 DOCKER_MOUNTS_SCRIPT='cat /proc/self/mounts; echo "$0"; for d do readlink -f -- "$d" 2>/dev/null || printf "%s\n" "$d"; done'
+
+#######################################
+# Docker: Whether a bind mount's source is itself on the given filesystem type
+# on this host, which makes that type inside the container expected (e.g. a
+# socket under /run). Only on Linux and only for a source that exists here.
+# Arguments:
+#   $1 - Source path, $2 - Filesystem type seen in the container
+# Returns:
+#   0 if the source is on that type on this host, 1 otherwise
+#######################################
+__docker_mounts_source_on_host_fstype() {
+  local source="$1" fstype="$2"
+  [ "$(uname -s)" = "$DOCKER_MOUNTS_HOST_OS" ] && [ -e "$source" ] || return 1
+  [ "$(stat -f -c %T -- "$source" 2> /dev/null)" = "$fstype" ]
+}
 
 #######################################
 # Docker: Check one container's bind mounts against what it really sees
@@ -1270,6 +1286,7 @@ __docker_mounts_check() {
       for suspect in "${DOCKER_MOUNTS_SUSPECT_FSTYPES[@]}"; do
         [ "$line" = "$suspect" ] && flag="TMPFS"
       done
+      [ "$flag" = "TMPFS" ] && __docker_mounts_source_on_host_fstype "${source[$index]}" "$line" && flag="ok"
     fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "${dest[$index]}" "${source[$index]}" "$line" "$flag" "${project[$index]}"
   done
@@ -1283,7 +1300,8 @@ __docker_mounts_check() {
 # 'sh' and 'cat' in the image; destinations are matched by their real path,
 # as /var/run is usually a symlink to /run. Without 'sh' a second exec reads
 # the mounts alone and a MISSING flag may be a symlink). Flags: TMPFS (a filesystem listed in
-# DOCKER_MOUNTS_SUSPECT_FSTYPES), MISSING (no mount entry for the destination),
+# DOCKER_MOUNTS_SUSPECT_FSTYPES, unless on Linux the source is on that same
+# filesystem on this host, as /run/docker.sock is), MISSING (no mount entry for the destination),
 # UNCHECKED (the mounts could not be read), ok. With no container, every
 # running container is checked.
 # Usage: docker-mounts [-a|--all] [-j|--json] [container...]

@@ -33,6 +33,7 @@ case "$1" in
       evil) printf '[{"Name":"/evil","Config":{"Labels":{"com.docker.compose.project":"x\\u001b[2Jy"}},"Mounts":[{"Type":"bind","Source":"/s","Destination":"/s"}]}]' ;;
       sock) echo '[{"Name":"/sock","Config":{},"Mounts":[{"Type":"bind","Source":"/s","Destination":"/var/run/x.sock"},{"Type":"bind","Source":"/h","Destination":"/etc/hosts"}]}]' ;;
       twice) echo '[{"Name":"/twice","Config":{},"Mounts":[{"Type":"bind","Source":"/t","Destination":"/t"}]}]' ;;
+      hostfs) printf '[{"Name":"/hostfs","Config":{},"Mounts":[{"Type":"bind","Source":"%s","Destination":"/s"}]}]' "$HOSTSRC" ;;
       bare) echo '[{"Name":"/bare","Config":{},"Mounts":null}]' ;;
       *) exit 1 ;;
     esac ;;
@@ -42,7 +43,7 @@ case "$1" in
     mounts="$BATS_TEST_TMPDIR/mounts.$2"
     case "$2" in
       proxy) printf 'overlay / overlay rw 0 0\ntmpfs /data tmpfs rw 0 0\next4 /my\\040files ext4 rw 0 0\n' ;;
-      evil) printf 'tmpfs /s tmpfs rw 0 0\n' ;;
+      evil | hostfs) printf 'tmpfs /s tmpfs rw 0 0\n' ;;
       web) printf 'ext4 /srv ext4 rw 0 0\n' ;;
       sock) printf 'ext4 /run/x.sock ext4 rw 0 0\next4 /etc/hosts ext4 rw 0 0\n' ;;
       twice) printf 'ext4 /t ext4 rw 0 0\ntmpfs /t tmpfs rw 0 0\n' ;;
@@ -166,6 +167,38 @@ execs() { grep -c '^docker exec' "$CALLS"; }
   run --separate-stderr docker-mounts twice
 
   [ "$output" = $'twice\t/t\t/t\ttmpfs\tTMPFS' ]
+}
+
+# Stubs uname (as $1) and stat (reporting $2) on the host
+host_is() {
+  printf '#!/usr/bin/env bash\necho "%s"\n' "$1" > "$fake_bin/uname"
+  printf '#!/usr/bin/env bash\necho "%s"\n' "$2" > "$fake_bin/stat"
+  chmod +x "$fake_bin/uname" "$fake_bin/stat"
+  mkdir -p "$BATS_TEST_TMPDIR/hostsrc"
+}
+
+@test "a tmpfs inside is ok when the source is on tmpfs on this Linux host" {
+  host_is Linux tmpfs
+  HOSTSRC="$BATS_TEST_TMPDIR/hostsrc" run --separate-stderr docker-mounts --all hostfs
+
+  [ "$output" = "$(printf 'hostfs\t/s\t%s\ttmpfs\tok' "$BATS_TEST_TMPDIR/hostsrc")" ]
+}
+
+@test "a tmpfs inside is still flagged when the host source is on another filesystem" {
+  host_is Linux ext2/ext3
+  HOSTSRC="$BATS_TEST_TMPDIR/hostsrc" run --separate-stderr docker-mounts hostfs
+
+  [[ "$output" == *$'\ttmpfs\tTMPFS' ]]
+}
+
+@test "a tmpfs inside is still flagged when the source does not exist here, or the host is not Linux" {
+  host_is Linux tmpfs
+  HOSTSRC="$BATS_TEST_TMPDIR/nowhere" run --separate-stderr docker-mounts hostfs
+  [[ "$output" == *$'\ttmpfs\tTMPFS' ]]
+
+  host_is Darwin tmpfs
+  HOSTSRC="$BATS_TEST_TMPDIR/hostsrc" run --separate-stderr docker-mounts hostfs
+  [[ "$output" == *$'\ttmpfs\tTMPFS' ]]
 }
 
 @test "bad usage and a stopped daemon exit 1" {
