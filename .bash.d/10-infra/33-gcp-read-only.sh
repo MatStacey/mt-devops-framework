@@ -10,6 +10,14 @@ GCL_LOG_DEFAULT_LIMIT=1000
 GCL_LOG_DEFAULT_FRESHNESS="1d"
 GCL_LOG_TEMPLATE_MAX_LENGTH=160
 GCL_LOG_TEMPLATE_SED="$HOME/.bash.d/lib/sed/log_template.sed"
+GCL_JQ_DIR="$HOME/.bash.d/lib/jq"
+GCL_COMPARE_AWK="$HOME/.bash.d/lib/awk/gcl_compare_counts.awk"
+GCL_RUN_REVISION_REGEX='^[a-z0-9-]+$'
+# Durations gcloud takes that __mt_gcl_duration_seconds does not, e.g. 1w, 1d12h, P1D
+GCL_RUN_FRESHNESS_PASSTHROUGH_REGEX='^(P[0-9A-Z]+|([0-9]+[wdhms])+)$'
+GCL_RUN_LOGGER_DEFAULT_SEVERITY="WARNING"
+GCL_RUN_LOG_SUMMARY_USAGE="Usage: gcl-run-log-summary <service> [-p <project>] [--revision <name> | --compare <revA>,<revB>]
+       [--freshness <dur> | --start <rfc3339> [--end <rfc3339>]] [--requests | --by-logger] [--severity <level>] [--limit <n>]"
 GCL_BQ_DEFAULT_MAX_BYTES_BILLED=10737418240
 GCL_REST_MAX_PAGES=20
 # shellcheck disable=SC2034  # used by 32-, 34- and later GCP modules
@@ -338,26 +346,90 @@ gcl-gcs-summary() {
 }
 
 #######################################
-# GCP: Count Cloud Run log lines by message template. Numbers, IDs, UUIDs,
-# emails, URLs, long tokens and quoted strings are masked, but the remaining
-# text of each distinct template (first 160 characters) is printed, so treat
-# the output as log content, not as payload-free.
-# Usage: gcl-run-log-summary <service> [-p <project>] [--limit <n>] [--freshness <dur>] [--severity <level>]
+# GCP: Read one set of Cloud Run log entries and count them
+# Arguments:
+#   $1 - Mode (templates, requests or logger), $2 - Service, $3 - Project,
+#   $4 - Log filter, $5 - Limit, $6 - Revision to report the total for (empty
+#   for none), $7... - extra gcloud arguments
+# Returns:
+#   0 on success, otherwise __mt_gcl_read_filtered's result
+# Outputs:
+#   "count<TAB>key" rows, most frequent first; the total and a warning when the
+#   limit was reached go to stderr
+#######################################
+__mt_gcl_run_log_counts() {
+  local mode="$1" service="$2" project="$3" query="$4" limit="$5" revision="$6"
+  local read_entries total=0 body=""
+  shift 6
+  read_entries=$(__mt_gcl_read_filtered "reading logs for ${revision:-$service}" -r -f "${GCL_JQ_DIR}/gcl_run_${mode}.jq" \
+    -- logging read "$query" --project="$project" --limit="$limit" "$@") || return $?
+  [ -n "$read_entries" ] && total="${read_entries%%$'\n'*}"
+  [[ "$read_entries" == *$'\n'* ]] && body="${read_entries#*$'\n'}"
+
+  [ -n "$revision" ] && echo "${revision}: ${total} entries read" >&2
+  if [ "$limit" -gt 0 ] && [ "$total" -ge "$limit" ]; then
+    echo -e "${CB_YELLOW}⚠️  Stopped at --limit ${limit}${revision:+ for ${revision}}: the counts are partial.${C_RESET}" >&2
+  fi
+  [ -n "$body" ] || return 0
+
+  case "$mode" in
+    templates)
+      tr '\t' ' ' <<< "$body" |
+        sed -E -f "$GCL_LOG_TEMPLATE_SED" |
+        cut -c1-"$GCL_LOG_TEMPLATE_MAX_LENGTH" |
+        awk '{ $1 = $1; print }'
+      ;;
+    requests)
+      # The path is masked one segment at a time, or a long one becomes TOKEN
+      paste <(cut -f1 <<< "$body") \
+        <(cut -f4 <<< "$body" | tr '/' ' ' | sed -E -f "$GCL_LOG_TEMPLATE_SED" | tr ' ' '/') \
+        <(cut -f2,3 <<< "$body")
+      ;;
+    *) printf '%s\n' "$body" ;;
+  esac |
+    grep -v '^[[:space:]]*$' |
+    sort | uniq -c | sort -rn |
+    awk '{ count = $1; sub(/^ *[0-9]+ /, ""); printf "%s\t%s\n", count, $0 }'
+}
+
+#######################################
+# GCP: Count Cloud Run log entries by message template, by request, or by
+# logger, for a service, one revision, or two revisions side by side.
+# Numbers, IDs, UUIDs, emails, URLs, long tokens and quoted strings are masked,
+# but the remaining text of each distinct template (first 160 characters) and
+# user agents are printed, so treat the output as log content, not as
+# payload-free.
+# Usage: gcl-run-log-summary <service> [-p <project>] [--revision <name> | --compare <revA>,<revB>]
+# Usage:   [--freshness <dur> | --start <rfc3339> [--end <rfc3339>]] [--requests | --by-logger] [--severity <level>] [--limit <n>]
 # Arguments:
 #   <service>              Cloud Run service name
 # Options:
 #   -p, --project <id>     Project (default: the active gcloud project)
-#   --limit <n>            Maximum log entries to read (default: 1000)
+#   --revision <name>      Only this revision
+#   --compare <revA>,<revB> Count two revisions over the same window; pick one
+#                          that covers both revisions' traffic
+#   --requests             Count the request log by method, path, status and user agent
+#   --by-logger            Count application entries by severity and logger name
+#                          (jsonPayload.logger, logger_name or loggerName)
+#   --limit <n>            Maximum log entries to read per revision (default: 1000)
 #   --freshness <dur>      How far back to read, e.g. 1h, 1d (default: 1d)
-#   --severity <level>     Minimum severity, e.g. WARNING, ERROR (default: all)
+#   --start <rfc3339>      Window start, e.g. 2026-10-05T12:00:00Z
+#   --end <rfc3339>        Window end, with --start (default: now)
+#   --severity <level>     Minimum severity, e.g. WARNING, ERROR (default: all;
+#                          WARNING with --by-logger)
 #   -h, --help             Show this help menu
 # Returns:
-#   0 on success, 1 on failure or bad usage, 5 on permission denied
+#   0 on success (also when the Logging API is not enabled, with a note on
+#   stderr), 1 on failure or bad usage, 5 on permission denied
 # Outputs:
-#   "count<TAB>template" lines, most frequent first
+#   "count<TAB>template" lines, most frequent first. With --requests
+#   "count<TAB>method<TAB>path<TAB>status<TAB>user_agent", with --by-logger
+#   "count<TAB>severity<TAB>logger". With --compare two counts lead each row,
+#   sorted by the second, and each revision's total is on stderr
 #######################################
 gcl-run-log-summary() {
-  local service="" project="" limit="$GCL_LOG_DEFAULT_LIMIT" freshness="$GCL_LOG_DEFAULT_FRESHNESS" severity=""
+  local service="" project="" limit="$GCL_LOG_DEFAULT_LIMIT" freshness="" severity=""
+  local revision="" compare="" start="" end="" mode="templates" bad=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h | --help)
@@ -380,6 +452,22 @@ gcl-run-log-summary() {
         severity="${2:-}"
         shift
         ;;
+      --revision | --compare | --start | --end)
+        [ -n "${2:-}" ] || bad="1"
+        case "$1" in
+          --revision) revision="${2:-}" ;;
+          --compare) compare="${2:-}" ;;
+          --start) start="${2:-}" ;;
+          --end) end="${2:-}" ;;
+        esac
+        shift
+        ;;
+      --requests | --by-logger)
+        local wanted="requests"
+        [ "$1" = "--by-logger" ] && wanted="logger"
+        [[ "$mode" == "templates" || "$mode" == "$wanted" ]] || bad="1"
+        mode="$wanted"
+        ;;
       -*)
         echo -e "${CB_RED}❌ Unknown option: $1${C_RESET}" >&2
         return 1
@@ -388,38 +476,66 @@ gcl-run-log-summary() {
     esac
     shift
   done
-  if [ -z "$service" ] || [[ ! "$limit" =~ ^[0-9]+$ ]] || [[ ! "$service" =~ ^[A-Za-z0-9_-]+$ ]]; then
-    echo "Usage: gcl-run-log-summary <service> [-p <project>] [--limit <n>] [--freshness <dur>] [--severity <level>]" >&2
+
+  local rev_a="${compare%%,*}" rev_b="${compare#*,}" name
+  [ -n "$revision" ] && [ -n "$compare" ] && bad="1"
+  [ -n "$start" ] && [ -n "$freshness" ] && bad="1"
+  [ -n "$end" ] && [ -z "$start" ] && bad="1"
+  [ -n "$compare" ] && [[ "$compare" != *,* ]] && bad="1"
+  for name in ${revision:+"$revision"} ${compare:+"$rev_a" "$rev_b"}; do
+    [[ "$name" =~ $GCL_RUN_REVISION_REGEX ]] || bad="1"
+  done
+  [ -n "$project" ] && [[ ! "$project" =~ $GCL_PROJECT_ID_REGEX ]] && bad="1"
+  if [ -n "$bad" ] || [ -z "$service" ] || [[ ! "$limit" =~ ^[0-9]+$ ]] || [[ ! "$service" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    echo "$GCL_RUN_LOG_SUMMARY_USAGE" >&2
     return 1
   fi
   if [ -n "$severity" ] && [[ ! "$severity" =~ ^[A-Z]+$ ]]; then
     echo -e "${CB_RED}❌ --severity must be an upper-case level such as ERROR.${C_RESET}" >&2
     return 1
   fi
+
+  local time_filter="" window="${freshness:-$GCL_LOG_DEFAULT_FRESHNESS}"
+  local -a extra=()
+  if [ -z "$start" ] && [ -z "$compare" ] && ! __mt_gcl_duration_seconds "$window" > /dev/null &&
+    [[ "$window" =~ $GCL_RUN_FRESHNESS_PASSTHROUGH_REGEX ]]; then
+    extra=(--freshness="$window")
+  else
+    time_filter=$(__mt_gcl_time_filter "$window" "$start" "$end") || {
+      echo -e "${CB_RED}❌ Invalid --freshness (use e.g. 6h, 2d) or --start/--end (RFC3339 UTC).${C_RESET}" >&2
+      return 1
+    }
+  fi
   __mt_gcl_preflight || return $?
   [ -z "$project" ] && project=$(gcl-get-project)
 
   local log_filter="resource.type=cloud_run_revision AND resource.labels.service_name=\"${service}\""
-  [ -n "$severity" ] && log_filter="${log_filter} AND severity>=${severity}"
+  local request_log="logName=\"projects/${project}/logs/run.googleapis.com%2Frequests\""
+  case "$mode" in
+    requests) log_filter+=" AND ${request_log}" ;;
+    logger)
+      log_filter+=" AND NOT ${request_log}"
+      severity="${severity:-$GCL_RUN_LOGGER_DEFAULT_SEVERITY}"
+      ;;
+  esac
+  [ -n "$severity" ] && log_filter+=" AND severity>=${severity}"
+  [ -n "$time_filter" ] && log_filter+=" AND ${time_filter}"
 
-  local lines err_file rc=0
-  err_file=$(mktemp)
-  lines=$(gcloud logging read "$log_filter" --project="$project" --limit="$limit" --freshness="$freshness" \
-    --format='value(textPayload,jsonPayload.message)' --quiet 2> "$err_file") || rc=$?
-  if [ "$rc" -ne 0 ]; then
-    __mt_gcl_report_failure "reading logs for ${service}" "$(cat "$err_file")"
-    rc=$?
-    rm -f "$err_file"
-    return "$rc"
+  if [ -z "$compare" ]; then
+    [ -n "$revision" ] && log_filter+=" AND resource.labels.revision_name=\"${revision}\""
+    local counts
+    counts=$(__mt_gcl_run_log_counts "$mode" "$service" "$project" "$log_filter" "$limit" "" "${extra[@]}") || return $?
+    [ -n "$counts" ] && __mt_strip_control_chars <<< "$counts"
+    return 0
   fi
-  rm -f "$err_file"
 
-  tr '\t' ' ' <<< "$lines" |
-    sed -E -f "$GCL_LOG_TEMPLATE_SED" |
-    cut -c1-"$GCL_LOG_TEMPLATE_MAX_LENGTH" |
-    grep -v '^[[:space:]]*$' |
-    sort | uniq -c | sort -rn |
-    awk '{count = $1; $1 = ""; sub(/^ /, ""); printf "%s\t%s\n", count, $0}' |
+  local counts_a counts_b
+  counts_a=$(__mt_gcl_run_log_counts "$mode" "$service" "$project" \
+    "${log_filter} AND resource.labels.revision_name=\"${rev_a}\"" "$limit" "$rev_a") || return $?
+  counts_b=$(__mt_gcl_run_log_counts "$mode" "$service" "$project" \
+    "${log_filter} AND resource.labels.revision_name=\"${rev_b}\"" "$limit" "$rev_b") || return $?
+  awk -f "$GCL_COMPARE_AWK" <(printf '%s\n' "$counts_a") <(printf '%s\n' "$counts_b") |
+    sort -t $'\t' -k2,2nr -k1,1nr -k3 |
     __mt_strip_control_chars
 }
 

@@ -293,7 +293,7 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `gcl-bq-query` | GCP: Run a read-only BigQuery query. Only a single SELECT/WITH statement |
 | `gcl-gcs-summary` | GCP: Summarise a GCS location -- one line per immediate prefix with its |
-| `gcl-run-log-summary` | GCP: Count Cloud Run log lines by message template. Numbers, IDs, UUIDs, |
+| `gcl-run-log-summary` | GCP: Count Cloud Run log entries by message template, by request, or by |
 | `gcl-wif-describe` | GCP: Describe a Workload Identity Pool and list its providers. Read-only. |
 
 ### GCP: Read-Only Observability Wrappers
