@@ -1300,7 +1300,8 @@ __mt_bb_search_step_log() {
 #   request failed
 # Outputs:
 #   "repo<TAB>#build<TAB>step<TAB>started_on<TAB>line" per hit (context lines the same,
-#   groups separated by "--"); on stderr "Searched <n> logs in <r> runs across <k> repos; <h> hits"
+#   groups separated by "--"); on stderr "Searched <n> logs in <r> runs across <k> repos; <h> hits",
+#   plus "; <k> steps had no stored log" when Bitbucket keeps no log for some steps (not a failure)
 #######################################
 bb-log-search() {
   local regex="" step_glob="" selector="" runs="$BITBUCKET_LOG_SEARCH_DEFAULT_RUNS" context=0
@@ -1373,7 +1374,7 @@ bb-log-search() {
     __mt_bb_resolve_repo "$repo" > /dev/null || return 1
   done
 
-  local work_dir hits_file err_file requests=0 failed=0 last_rc=0 logs_searched=0 runs_searched=0 total_hits=0
+  local work_dir hits_file err_file requests=0 failed=0 last_rc=0 logs_searched=0 runs_searched=0 total_hits=0 no_log=0
   work_dir=$(mktemp -d) || return 1
   hits_file="${work_dir}/hits"
   err_file="${work_dir}/err"
@@ -1414,6 +1415,10 @@ bb-log-search() {
         requests=$((requests + 1))
         api_rc=0
         data=$(__mt_bb_step_log "$repo" "$(__mt_bb_encode_uuid "$pipeline_uuid")" "$(__mt_bb_encode_uuid "$step_uuid")" 2> "$err_file") || api_rc=$?
+        if [ "$api_rc" -ne 0 ] && grep -qF "$BITBUCKET_NO_LOG_TEXT" "$err_file"; then
+          no_log=$((no_log + 1))
+          continue
+        fi
         if [ "$api_rc" -ne 0 ]; then
           failed=$((failed + 1))
           repo_failed=$((repo_failed + 1))
@@ -1432,8 +1437,10 @@ bb-log-search() {
     fi
   done
   rm -rf "$work_dir"
-  printf 'Searched %s logs in %s runs across %s repos; %s hits\n' "$logs_searched" "$runs_searched" "${#repos[@]}" "$total_hits" >&2
+  local no_log_note=""
+  [ "$no_log" -gt 0 ] && no_log_note="; ${no_log} steps had no stored log"
+  printf 'Searched %s logs in %s runs across %s repos; %s hits%s\n' "$logs_searched" "$runs_searched" "${#repos[@]}" "$total_hits" "$no_log_note" >&2
   [ "$total_hits" -gt 0 ] && return 0
-  [ "$requests" -gt 0 ] && [ "$failed" -eq "$requests" ] && return "$last_rc"
+  [ "$failed" -gt 0 ] && [ "$failed" -eq $((requests - no_log)) ] && return "$last_rc"
   return 1
 }

@@ -40,6 +40,11 @@ setup() {
       echo "https://store.example.test/log?X-Goog-Signature=sig123"
       return 6
     fi
+    if [ -n "${STUB_NO_LOG:-}" ] && [[ "$last" == */steps/%7Bd?%7D/log ]]; then
+      echo "🚨 HTTP 404" >&2
+      echo '{"error":{"key":"file-service.log.not-found"}}' >&2
+      return 4
+    fi
     case "$last" in
       https://store.example.test/*) printf 'Uploaded from storage token=hunter2\n' ;;
       */steps/%7Bd2%7D/log | */steps/%7Bd1%7D/log)
@@ -164,4 +169,20 @@ fetched_logs() { grep -c '/log$' "$HTTP_LOG"; }
   second=$(grep '^--raw https://store.example.test/' "$HTTP_LOG")
   [ -n "$second" ]
   [[ "$second" != *"-u "* && "$second" != *"key-123"* ]]
+}
+
+@test "steps with no stored log are counted separately, not as failures" {
+  STUB_NO_LOG=1 run --separate-stderr bb-log-search Uploaded -r ws/a -s deploy
+
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"2 steps had no stored log"* ]]
+  [[ "$stderr" != *"request(s) failed"* ]]
+}
+
+@test "no-log steps do not hide hits from other steps" {
+  STUB_NO_LOG=1 run --separate-stderr bb-log-search Uploaded -r ws/a
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'#2\tbuild'* ]]
+  [[ "$stderr" == *"2 steps had no stored log"* ]]
 }
