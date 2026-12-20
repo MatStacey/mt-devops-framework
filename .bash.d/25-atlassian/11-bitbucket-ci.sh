@@ -375,7 +375,7 @@ __mt_bb_stop_pipeline() {
 #   (empty for the first PENDING step in a resumable stage), $4 - "1" for --yes
 # Returns:
 #   0 once the step was started, 1 if refused, ambiguous, declined or not
-#   resumable (including HTTP 409), mt-http's code on API failure
+#   resumable, mt-http's code on API failure (4 on HTTP 409, which is explained)
 # Outputs:
 #   "step <n> '<name>': <state>" after the start request
 # Globals:
