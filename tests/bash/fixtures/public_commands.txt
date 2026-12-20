@@ -38,6 +38,7 @@ docker-group-start
 docker-group-stop
 docker-health
 docker-ls
+docker-mounts
 docker-nuke
 docker-push
 docker-reboot
