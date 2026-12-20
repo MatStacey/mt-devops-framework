@@ -19,24 +19,62 @@
 #######################################
 alias gcpp="gcl-set-project"
 
+# "property|environment variable|configuration section"
+GCL_CONFIG_PROPERTIES=(
+  "project|CLOUDSDK_CORE_PROJECT|core"
+  "account|CLOUDSDK_CORE_ACCOUNT|core"
+  "region|CLOUDSDK_COMPUTE_REGION|compute"
+  "zone|CLOUDSDK_COMPUTE_ZONE|compute"
+)
+GCL_CONFIG_DEFAULT_NAME="default"
+GCL_CONFIG_DEFAULT_DIR="$HOME/.config/gcloud"
+
+#######################################
+# GCP: Read a gcloud property the way gcloud resolves it, without starting
+# gcloud: the CLOUDSDK_<SECTION>_<KEY> variable, else the key in its section of
+# the active configuration file. The configuration is CLOUDSDK_ACTIVE_CONFIG_NAME,
+# else the directory's active_config, else "default"; the directory is
+# CLOUDSDK_CONFIG, else ~/.config/gcloud.
+# Arguments:
+#   $1 - Property: project, account, region or zone
+# Returns:
+#   0 and the value, 1 if it is not set
+# Outputs:
+#   The value
+#######################################
 __get_gcp_config_val() {
-  local target_key="$1"
-  local gcp_active="default"
-
-  if [ -f "$HOME/.config/gcloud/active_config" ]; then
-    read -r gcp_active < "$HOME/.config/gcloud/active_config"
+  local target_key="$1" entry key env_var section="" config_dir config_name config_file
+  for entry in "${GCL_CONFIG_PROPERTIES[@]}"; do
+    IFS='|' read -r key env_var section <<< "$entry"
+    [ "$key" = "$target_key" ] && break
+    section=""
+  done
+  [ -n "$section" ] || return 1
+  if [ -n "${!env_var:-}" ]; then
+    echo "${!env_var}"
+    return 0
   fi
 
-  local gcp_config_file="$HOME/.config/gcloud/configurations/config_${gcp_active}"
-
-  if [ -f "$gcp_config_file" ]; then
-    while read -r key _ val; do
-      if [ "$key" = "$target_key" ]; then
-        echo "$val"
-        return 0
-      fi
-    done < "$gcp_config_file"
+  config_dir="${CLOUDSDK_CONFIG:-$GCL_CONFIG_DEFAULT_DIR}"
+  config_name="${CLOUDSDK_ACTIVE_CONFIG_NAME:-}"
+  if [ -z "$config_name" ] && [ -f "$config_dir/active_config" ]; then
+    read -r config_name < "$config_dir/active_config"
   fi
+  config_file="$config_dir/configurations/config_${config_name:-$GCL_CONFIG_DEFAULT_NAME}"
+  [ -f "$config_file" ] || return 1
+
+  local line current_section="" value
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    if [[ "$line" =~ ^\[([^]]+)\] ]]; then
+      current_section="${BASH_REMATCH[1]}"
+    elif [ "$current_section" = "$section" ] && [[ "$line" =~ ^([^=[:space:]]+)[[:space:]]*=[[:space:]]*(.*)$ ]] &&
+      [ "${BASH_REMATCH[1]}" = "$target_key" ]; then
+      value="${BASH_REMATCH[2]}"
+      echo "${value%"${value##*[![:space:]]}"}"
+      return 0
+    fi
+  done < "$config_file"
   return 1
 }
 

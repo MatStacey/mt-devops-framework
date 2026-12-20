@@ -14,7 +14,7 @@ setup() {
   mkdir -p "$HOME/.bash.d" "$BATS_TEST_TMPDIR/bin"
   ln -s "$repo_root/.bash.d/lib" "$HOME/.bash.d/lib"
   mkdir -p "$HOME/.config/gcloud/configurations"
-  printf 'project = proj-1\naccount = me@example.test\n' > "$HOME/.config/gcloud/configurations/config_default"
+  printf '[core]\nproject = proj-1\naccount = me@example.test\n' > "$HOME/.config/gcloud/configurations/config_default"
   CALLS="$BATS_TEST_TMPDIR/calls"
   export CALLS
   cat > "$BATS_TEST_TMPDIR/bin/gcloud" << 'STUB'
