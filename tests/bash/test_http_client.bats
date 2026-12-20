@@ -5,6 +5,8 @@
 # curl is replaced with a stub on PATH that records argv and stdin, then
 # emits the body/status/exit code requested through STUB_* variables.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   stub_dir="$BATS_TEST_TMPDIR/bin"
@@ -20,7 +22,7 @@ while [ "$#" -gt 0 ]; do
 done
 printf '%s' "${STUB_BODY:-}" > "$out"
 printf '%s' "${STUB_ERR:-}" >&2
-printf '%s' "${STUB_STATUS:-200}"
+printf '%s %s' "${STUB_STATUS:-200}" "${STUB_REDIRECT:-}"
 exit "${STUB_EXIT:-0}"
 STUB
   chmod +x "$stub_dir/curl"
@@ -156,4 +158,32 @@ STUB
 @test "an empty body still makes the request a POST" {
   run mt-http -d '' https://example.test/x
   grep -qx "POST" "$STUB_ARGV"
+}
+
+@test "requests follow redirects unless --no-follow is given" {
+  run mt-http https://example.test/x
+  grep -qx -- "--location" "$STUB_ARGV"
+  run mt-http --no-follow https://example.test/x
+  run grep -qx -- "--location" "$STUB_ARGV"
+  [ "$status" -eq 1 ]
+}
+
+@test "--no-follow prints only the redirect URL on a 3xx and returns 6" {
+  STUB_STATUS=307 STUB_REDIRECT='https://store.example.test/f?X-Amz-Signature=abc' STUB_BODY='redirect body' \
+    run --separate-stderr mt-http --no-follow -v -u 'me:hunter2' https://example.test/x
+
+  [ "$status" -eq 6 ]
+  [ "$output" = "https://store.example.test/f?X-Amz-Signature=abc" ]
+  [[ "$stderr" != *"X-Amz-Signature"* ]]
+}
+
+@test "--no-follow on a 200 prints the body and returns 0" {
+  STUB_BODY='the log' run mt-http --no-follow https://example.test/x
+  [ "$status" -eq 0 ]
+  [ "$output" = "the log" ]
+}
+
+@test "--no-follow on a 3xx without a Location behaves as before" {
+  STUB_STATUS=304 STUB_BODY='' run mt-http --no-follow https://example.test/x
+  [ "$status" -eq 0 ]
 }
