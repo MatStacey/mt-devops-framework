@@ -37,8 +37,17 @@ setup() {
       prev="$arg"
     done
     [ -n "${STUB_FAIL:-}" ] && return 4
+    if [ -n "${STUB_LOG_REDIRECT:-}" ] && [[ "$last" == */steps/%7Bs2%7D/log ]]; then
+      [[ "$*" == *--no-follow* ]] && {
+        echo "https://store.example.test/log?X-Amz-Signature=sig123"
+        return 6
+      }
+      printf 'wrong: the redirect was followed with credentials\n'
+      return 0
+    fi
     case "$last" in
       */pipelines/%7Bnosteps%7D/steps/\?*) echo '{"values":[]}' ;;
+      https://store.example.test/*) printf 'stored1\nAuthorization: Bearer abc.def\nstored3\n' ;;
       */steps/%7Bs3%7D/log) printf 'report https://storage.googleapis.com/b/r.html?x-goog-credential=sa%%40p.example%%2Fx&x-goog-date=20261101T000000Z&x-goog-signature=f00dcafe\n' ;;
       */steps/*/log) printf 'line1\nDB_PASSWORD=hunter2\nAuthorization: Bearer abc.def\nline4\x1b[31m\nline5\nexport API_TOKEN="q1w2"\npassword: '"'"'p3p4'"'"'\n{"password": "j5j6"}\n' ;;
       */steps/\?*) echo '{"values":[{"uuid":"{s1}","name":"Build","state":{"result":{"name":"SUCCESSFUL"}},"duration_in_seconds":12,"started_on":"2026-10-05T10:00:00Z","completed_on":"2026-10-05T10:00:12Z"},{"uuid":"{s2}","name":"Deploy","state":{"result":{"name":"FAILED","error":{"message":"Undeclared output\tvariable"}}},"duration_in_seconds":30,"started_on":"2026-10-05T10:00:12Z","completed_on":"2026-10-05T10:00:42Z"},{"uuid":"{s3}","name":"Verify","state":{"name":"IN_PROGRESS"},"started_on":"2026-10-05T10:00:42Z","completed_on":null}]}' ;;
@@ -701,4 +710,23 @@ resume_and_wait_stub() {
   run bb-pipelines -r ws/r --stop --yes
   [ "$status" -eq 1 ]
   [ ! -s "$HTTP_LOG" ]
+}
+
+@test "a completed step's log is fetched from the redirect URL without credentials" {
+  STUB_LOG_REDIRECT=1 run --separate-stderr bb-pipelines -r ws/r 42 --log 2
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"stored1"*"Authorization: Bearer ***"*"stored3"* ]]
+  [[ "$output" != *"abc.def"* ]]
+  grep -q -- '--no-follow .*steps/%7Bs2%7D/log$' "$HTTP_LOG"
+  second=$(grep '^--raw https://store.example.test/' "$HTTP_LOG")
+  [ -n "$second" ]
+  [[ "$second" != *"-u "* && "$second" != *"-b "* && "$second" != *"me@example.test"* && "$second" != *"key-123"* ]]
+}
+
+@test "a running step's log that comes back directly needs no second request" {
+  run --separate-stderr bb-pipelines -r ws/r 42 --log 2
+
+  [ "$status" -eq 0 ]
+  ! grep -q 'store.example.test' "$HTTP_LOG"
 }

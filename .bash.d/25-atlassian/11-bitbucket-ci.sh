@@ -70,6 +70,32 @@ __mt_bb_resolve_pipeline() {
 }
 
 #######################################
+# Bitbucket: Fetch one step's log. A completed step's log is a redirect to a
+# pre-signed storage URL: it is requested without following the redirect, and
+# the URL is then fetched with no credentials, so they never reach the
+# storage host. A running step's log comes back directly.
+# Arguments:
+#   $1 - workspace/repo, $2 - Percent-encoded pipeline UUID,
+#   $3 - Percent-encoded step UUID
+# Returns:
+#   0 and the raw log on stdout, 1 if the redirect is not an https URL,
+#   otherwise the code of the failing request
+#######################################
+__mt_bb_step_log() {
+  local repo="$1" pipeline_uuid="$2" step_uuid="$3" log_url rc=0
+  log_url=$(__mt_bb_api "repositories/${repo}/pipelines/${pipeline_uuid}/steps/${step_uuid}/log" --raw --no-follow) || rc=$?
+  if [ "$rc" -ne "$MT_HTTP_EXIT_REDIRECT" ]; then
+    printf '%s\n' "$log_url"
+    return "$rc"
+  fi
+  if [[ "$log_url" != https://* ]]; then
+    echo -e "${CB_RED}🚨 Bitbucket redirected the log somewhere other than an https URL.${C_RESET}" >&2
+    return 1
+  fi
+  mt-http --raw "$log_url"
+}
+
+#######################################
 # Bitbucket: Fetch the newest pipeline runs, newest first, page by page.
 # Arguments:
 #   $1 - workspace/repo
@@ -674,7 +700,7 @@ bb-pipelines() {
     fi
   fi
   step_uuid=$(__mt_bb_encode_uuid "$step_uuid")
-  data=$(__mt_bb_api "repositories/${repo}/pipelines/${pipeline_uuid}/steps/${step_uuid}/log" --raw) || return $?
+  data=$(__mt_bb_step_log "$repo" "$pipeline_uuid" "$step_uuid") || return $?
   tail -n "$tail_lines" <<< "$data" | sed -E -f "$BITBUCKET_REDACT_SED" | __mt_strip_control_chars
 }
 
