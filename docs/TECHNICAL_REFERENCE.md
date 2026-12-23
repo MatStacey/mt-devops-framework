@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sun Dec 20 22:37:19 GMT 2026  
+> Generated: Wed Dec 23 04:14:36 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -44,7 +44,9 @@
 - **`refresh`** *(System & Navigation Aliases)*: System: Reload Bash profile and caches
 - **`reload`** *(System & Navigation Aliases)*: System: Reload Bash profile and caches
 - **`sys-update-install`** *(System & Navigation Aliases)*: System: Update, Upgrade, Boostrap, and Reload
+- **`tf-scan`** *(Terraform & Kubernetes Wrappers)*: Terraform: Scan local terraform directory (./terraform) with Checkov
 - **`tf`** *(Terraform Aliases)*: Terraform: Core Execution
+- **`tf-refresh`** *(Terraform Aliases)*: Terraform: Refresh state without applying changes (Modern)
 - **`tfa`** *(Terraform Aliases)*: Terraform: Apply changes
 - **`tfap`** *(Terraform Aliases)*: Terraform: Apply the saved plan file
 - **`tfay`** *(Terraform Aliases)*: Terraform: Apply changes (Auto-Approve)
@@ -58,7 +60,6 @@
 - **`tfp`** *(Terraform Aliases)*: Terraform: Generate execution plan
 - **`tfpd`** *(Terraform Aliases)*: Terraform: Generate destruction plan
 - **`tfpo`** *(Terraform Aliases)*: Terraform: Generate a saved plan file (tfplan)
-- **`tf-refresh`** *(Terraform Aliases)*: Terraform: Refresh state without applying changes (Modern)
 - **`tfs`** *(Terraform Aliases)*: Terraform: State management commands
 - **`tfsh`** *(Terraform Aliases)*: Terraform: Show current state or plan
 - **`tfsls`** *(Terraform Aliases)*: Terraform: List resources in state
@@ -73,7 +74,6 @@
 - **`tfwst`** *(Terraform Aliases)*: Terraform: Select an existing workspace
 - **`tfwsw`** *(Terraform Aliases)*: Terraform: Show the current workspace name
 - **`tfy`** *(Terraform Aliases)*: Terraform: Shortcut alias for tf-yaml
-- **`tf-scan`** *(Terraform & Kubernetes Wrappers)*: Terraform: Scan local terraform directory (./terraform) with Checkov
 - **`git-clean-local`** *(Version Control (Git) - Core Helpers)*: Git: Delete local and remote branches merged into default branch
 - **`mt-hard-reload`** *(Zoxide (Smart cd replacement))*: System: Forcefully clear and rebuild all background caches and reload profile
 - **`mtindp`** *(Zoxide (Smart cd replacement))*: MT-Framework: Update the DevOps-MT-Framework with Shellcheck and Backup Creation
@@ -16051,7 +16051,13 @@ bb-repo-create() {
     return "$rc"
   fi
   pipelines_json=$(__mt_bb_api "repositories/${source_repo}/pipelines_config" --raw 2> "$err_file") || rc=$?
-  variables=$([ "$rc" -eq 0 ] && __mt_bb_collect "repositories/${source_repo}/pipelines_config/variables" 2>> "$err_file") || rc=$?
+  if [ "$rc" -ne 0 ] && grep -q "HTTP 404" "$err_file"; then
+    pipelines_json='{"enabled":false}'
+    rc=0
+  fi
+  if [ "$rc" -eq 0 ]; then
+    variables=$(__mt_bb_collect "repositories/${source_repo}/pipelines_config/variables" 2>> "$err_file") || rc=$?
+  fi
   if [ "$rc" -ne 0 ]; then
     __mt_strip_control_chars < "$err_file" >&2
     rm -rf "$work_dir"
@@ -17006,6 +17012,90 @@ bb-var() {
   __mt_bb_api "${variables_path}" -H "Content-Type: application/json" -d "@${body_file}" --raw > /dev/null || rc=$?
   rm -rf "$(dirname "$body_file")"
   [ "$rc" -eq 0 ] && echo -e "${CB_GREEN}✅ Added variable ${key}${C_RESET}"
+  return "$rc"
+}
+```
+
+### 📂 Version Control: Bitbucket Repository Settings (read-only)
+
+
+#### `bb-repo-show`
+
+> Bitbucket: Show a repository's settings in one read-only view: main branch,
+
+```bash
+#######################################
+# Bitbucket: Show a repository's settings in one read-only view: main branch,
+# its head commit, Pipelines on or off (a 404 from pipelines_config means a
+# repository that never set Pipelines up), branch restrictions, environments,
+# and the keys (never the values) of repository and deployment variables, with
+# the effective default reviewers. Optionally compares two repositories. An
+# area Bitbucket denies (403/404) prints "unreadable" and the rest still prints.
+# Usage: bb-repo-show [-r <workspace/repo>] [--compare <workspace/repo>] [--json]
+# Options:
+#   -r, --repo <w/r>       Repository (default: the current directory's Bitbucket remote)
+#   --compare <w/r>        Compare with a second repository, one row per area and key; commit
+#                          hashes and dates are left out as they always differ
+#   --json                 Print JSON instead of text
+#   -h, --help             Show this help menu
+# Returns:
+#   0 on success, 1 on bad usage or an unreadable repository, 5 if any area was
+#   unreadable (the rest is still printed), mt-http's code on another API failure
+# Outputs:
+#   "## area" sections of "key<TAB>value" rows; with --compare
+#   "area<TAB>key<TAB>left<TAB>right<TAB>same|differs|only-left|only-right" rows
+#######################################
+bb-repo-show() {
+  local repo="" other="" as_json=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --repo | --compare)
+        if [ -z "${2:-}" ]; then
+          echo "$BITBUCKET_REPO_SHOW_USAGE" >&2
+          return 1
+        fi
+        if [ "$1" = "--compare" ]; then other="$2"; else repo="$2"; fi
+        shift
+        ;;
+      --json) as_json="1" ;;
+      *)
+        echo "$BITBUCKET_REPO_SHOW_USAGE" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  repo=$(__mt_bb_resolve_repo "$repo") || return 1
+  [ -z "$other" ] || other=$(__mt_bb_resolve_repo "$other") || return 1
+
+  local left right="" rc=0
+  left=$(__mt_bb_repo_areas "$repo") || return $?
+  if [ -n "$other" ]; then
+    right=$(__mt_bb_repo_areas "$other") || return $?
+  fi
+
+  local unreadable output
+  if [ -n "$other" ]; then
+    output=$(jq -nc --argjson left "$left" --argjson right "$right" '{left: $left, right: $right}')
+    unreadable=$(jq '[.left[], .right[] | select(. == "unreadable")] | length' <<< "$output")
+    if [ -n "$as_json" ]; then
+      jq . <<< "$output" | __mt_strip_control_chars
+    else
+      jq -r --arg part compare -f "$BITBUCKET_REPO_SHOW_JQ" <<< "$output" | __mt_strip_control_chars
+    fi
+  else
+    unreadable=$(jq '[.[] | select(. == "unreadable")] | length' <<< "$left")
+    if [ -n "$as_json" ]; then
+      jq . <<< "$left" | __mt_strip_control_chars
+    else
+      jq -r --arg part text -f "$BITBUCKET_REPO_SHOW_JQ" <<< "$left" | __mt_strip_control_chars
+    fi
+  fi
+  [ "$unreadable" -gt 0 ] && rc="$BITBUCKET_EXIT_UNREADABLE"
   return "$rc"
 }
 ```

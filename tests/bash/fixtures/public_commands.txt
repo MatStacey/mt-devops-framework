@@ -13,6 +13,7 @@ bb-pipeline-run
 bb-pipelines
 bb-pr
 bb-repo-create
+bb-repo-show
 bb-var
 boot-run
 bootstrap
