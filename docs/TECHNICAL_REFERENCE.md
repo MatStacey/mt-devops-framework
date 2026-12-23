@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Wed Dec 23 05:07:30 GMT 2026  
+> Generated: Wed Dec 23 06:18:42 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -3821,6 +3821,121 @@ mt-blueprint() {
   __mt_blueprint_route_cicd
 
   mt-log SUCCESS "Blueprint '$target' applied successfully!"
+}
+```
+
+### 📂 GCP: Artifact Registry image usage (read-only)
+
+
+#### `gcl-gar-usage`
+
+> GCP: Say which Artifact Registry Docker images are used by deployed
+
+```bash
+#######################################
+# GCP: Say which Artifact Registry Docker images are used by deployed
+# workloads and which are not, across projects. Read-only: nothing is deleted.
+# Images are matched to references by digest, or by tag resolved to its digest.
+# The child images of a referenced image index count as in use. References are
+# read from Cloud Run services, revisions and jobs, Cloud Functions gen2, App
+# Engine flexible versions, instance templates and VM container declarations.
+# A source that can't be read makes every image without a reference "unknown".
+# Usage: gcl-gar-usage [-p <project>]... [--all-projects] [--consumer-project <id>]... [--unused-only] [--json]
+# Options:
+#   -p, --project <id>          Project whose repositories are listed and whose workloads are
+#                               read; repeatable (default: the active gcloud project)
+#   --all-projects              Use every project the account can list (cannot be combined with -p)
+#   --consumer-project <id>     Read workloads of this project too, without listing its
+#                               repositories; repeatable
+#   --unused-only               Print only images with status "unreferenced"
+#   --json                      Print a JSON array instead of rows
+#   -h, --help                  Show this help menu
+# Returns:
+#   0 if every source was read, 1 on bad usage or a failed or partial read,
+#   5 if a source was permission denied (unreferenced images are then "unknown")
+# Outputs:
+#   "image<TAB>digest<TAB>tags<TAB>uploaded<TAB>status<TAB>users" rows; status is
+#   "in-use (<n> refs, <kinds>[, <n> cross-project][, via index])", unreferenced or
+#   unknown. Counts and the unchecked sources are on stderr
+#######################################
+gcl-gar-usage() {
+  local all_projects="" unused_only="" as_json=""
+  local -a projects=() consumers=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -p | --project | --consumer-project)
+        if [ -z "${2:-}" ]; then
+          echo "$GCL_GAR_USAGE_USAGE" >&2
+          return 1
+        fi
+        if [ "$1" = "--consumer-project" ]; then
+          consumers+=("$2")
+        else
+          projects+=("$2")
+        fi
+        shift
+        ;;
+      --all-projects) all_projects="1" ;;
+      --unused-only) unused_only="1" ;;
+      --json) as_json="1" ;;
+      *)
+        echo "$GCL_GAR_USAGE_USAGE" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [ -n "$all_projects" ] && [ "${#projects[@]}" -gt 0 ]; then
+    echo -e "${CB_RED}❌ --all-projects cannot be combined with -p.${C_RESET}" >&2
+    return 1
+  fi
+  local project
+  for project in "${projects[@]}" "${consumers[@]}"; do
+    [[ "$project" =~ $GCL_PROJECT_ID_REGEX ]] || {
+      echo -e "${CB_RED}❌ Invalid project.${C_RESET}" >&2
+      return 1
+    }
+  done
+  __mt_gcl_preflight || return $?
+
+  local rc=0 step_rc=0
+  if [ -n "$all_projects" ]; then
+    mapfile -t projects < <(__mt_gcl_read_filtered "listing projects" -r '.[].projectId' -- projects list) || step_rc=$?
+    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  fi
+  [ "${#projects[@]}" -gt 0 ] || [ -n "$all_projects" ] || projects=("$(gcl-get-project)")
+  local -a scanned=("${projects[@]}")
+  for project in "${consumers[@]}"; do
+    [[ " ${scanned[*]} " == *" ${project} "* ]] || scanned+=("$project")
+  done
+
+  local work_dir
+  work_dir=$(mktemp -d) || return 1
+  : > "${work_dir}/images.jsonl"
+  : > "${work_dir}/refs.jsonl"
+  for project in "${projects[@]}"; do
+    step_rc=0
+    __mt_gcl_gar_inventory "$project" "${work_dir}/images.jsonl" || step_rc=$?
+    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  done
+  for project in "${scanned[@]}"; do
+    step_rc=0
+    __mt_gcl_gar_references "$project" "${work_dir}/refs.jsonl" || step_rc=$?
+    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  done
+  step_rc=0
+  echo false > "${work_dir}/incomplete"
+  __mt_gcl_gar_index_children "$work_dir" "${work_dir}/edges.jsonl" || step_rc=$?
+  rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  [ "$rc" -eq 0 ] || echo true > "${work_dir}/incomplete"
+
+  __mt_gcl_gar_report "$work_dir" "$unused_only" "$as_json" "$rc" "${#scanned[@]}"
+  rm -rf "$work_dir"
+  return "$rc"
 }
 ```
 

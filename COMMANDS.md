@@ -244,6 +244,11 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `mt-blueprint` | Framework: Scaffold a new repository using standardized DevOps blueprints |
 
+### GCP: Artifact Registry image usage (read-only)
+| Command | Description |
+|---|---|
+| `gcl-gar-usage` | GCP: Say which Artifact Registry Docker images are used by deployed |
+
 ### GCP: Can a Member Do X? (read-only IAM check)
 | Command | Description |
 |---|---|
