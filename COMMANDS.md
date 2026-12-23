@@ -629,6 +629,7 @@ Complex bash functions, framework utilities, and automated workflows.
 | Command | Description |
 |---|---|
 | `bb-pr` | Bitbucket: List a repository's pull requests, show one pull request's |
+| `bb-repo-create` | Bitbucket: Create a repository modelled on one in the same workspace (project, |
 
 ### Version Control: Bitbucket Pipelines, Environments and Variables
 | Command | Description |

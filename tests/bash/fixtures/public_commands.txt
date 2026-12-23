@@ -12,6 +12,7 @@ bb-log-search
 bb-pipeline-run
 bb-pipelines
 bb-pr
+bb-repo-create
 bb-var
 boot-run
 bootstrap
