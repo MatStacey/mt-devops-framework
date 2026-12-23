@@ -684,6 +684,11 @@ Complex bash functions, framework utilities, and automated workflows.
 | `conf-put` | Confluence: Replace a page's body (storage-format XHTML) with a new version, |
 | `conf-search` | Confluence: Search with a text term or a raw CQL query |
 
+### Windows: screenshot one window from WSL
+| Command | Description |
+|---|---|
+| `mt-win-screenshot` | Windows: Screenshot one window of the Windows desktop from WSL, with |
+
 ### Workflow Gap / Backlog Capture
 | Command | Description |
 |---|---|

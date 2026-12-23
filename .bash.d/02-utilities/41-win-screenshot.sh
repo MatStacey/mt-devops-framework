@@ -96,7 +96,7 @@ __mt_win_shot_capture() (
 #   -h, --help           Show this help menu
 # Returns:
 #   0 on success, 1 on bad usage, not running on WSL, no powershell.exe, no match,
-#   several matches without --index, a minimised window or a failed capture
+#   several matches without --index, a missing helper, a minimised window or a failed capture
 # Outputs:
 #   With --list: "hwnd<TAB>title<TAB>left,top,right,bottom<TAB>state" rows, then "screen<TAB>bounds".
 #   Otherwise the output path.
