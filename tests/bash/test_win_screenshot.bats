@@ -15,12 +15,18 @@ setup() {
   export CALLS="$BATS_TEST_TMPDIR/calls" WINTEMP="$BATS_TEST_TMPDIR/wintemp"
   : > "$CALLS"
   local tool
-  for tool in awk date tr cat sed cp mktemp rm dirname base64 timeout grep head cut bash env sort wc ls chmod perl; do
+  for tool in awk date tr cat sed cp mktemp rm dirname base64 grep head cut bash env sort wc ls chmod perl; do
     ln -s "$(command -v "$tool")" "$BATS_TEST_TMPDIR/tools/$tool"
   done
   bin="$BATS_TEST_TMPDIR/bin"
   PATH="$bin:$BATS_TEST_TMPDIR/tools"
 
+  cat > "$bin/timeout" << 'STUB'
+#!/usr/bin/env bash
+shift
+exec "$@"
+STUB
+  chmod +x "$bin/timeout"
   cat > "$bin/wslpath" << 'STUB'
 #!/usr/bin/env bash
 case "$1" in
