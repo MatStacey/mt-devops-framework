@@ -26,7 +26,7 @@ denied() {
 }
 case "$1 $2 $3" in
   "storage buckets describe")
-    if [ -n "${STUB_NO_PROJECT_NUMBER:-}" ]; then echo '{"metadata":{}}'; else echo '{"metadata":{"projectNumber":"123456"}}'; fi
+    if [ -n "${STUB_NO_PROJECT_NUMBER:-}" ] || [[ "$*" != *--raw* ]]; then echo '{"name":"b","location":"EU"}'; else echo '{"projectNumber":"123456"}'; fi
     ;;
   "projects describe 123456") echo '{"projectId":"proj-a"}' ;;
   "storage buckets get-iam-policy")
@@ -215,4 +215,19 @@ STUB
 
   [ "$status" -eq 1 ]
   [[ "$output" == *$'storage.buckets.get\tunknown'* ]]
+}
+
+@test "every answer yes exits 0 even when another role cannot be read" {
+  STUB_BUCKET_POLICY="{\"bindings\":[{\"role\":\"roles/storage.objectViewer\",\"members\":[\"$SA\"]},{\"role\":\"roles/secret\",\"members\":[\"$SA\"]}]}" \
+    run --separate-stderr gcl-iam-can -m "$SA" --permission storage.objects.get --bucket state-bkt
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'storage.objects.get\tyes'* ]]
+  [[ "$stderr" == *"Permission denied"* ]]
+}
+
+@test "the bucket description asks for the raw resource" {
+  run --separate-stderr gcl-iam-can -m "$SA" --permission storage.objects.get --bucket state-bkt
+
+  grep -q 'storage buckets describe gs://state-bkt --raw' "$CALLS"
 }

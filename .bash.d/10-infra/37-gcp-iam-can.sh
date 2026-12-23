@@ -72,8 +72,9 @@ __mt_gcl_iam_can_role() {
 #   --json                     Print a JSON array instead of rows
 #   -h, --help                 Show this help menu
 # Returns:
-#   0 if every permission is granted (yes), 1 if any is not or on bad usage,
-#   5 if a policy or role read was denied (the rest is still printed)
+#   0 if every permission is granted (yes), even if some read failed (a warning is
+#   printed); 1 if any is not or on bad usage; 5 if any is not and a policy or role
+#   read was denied (the rest is still printed)
 # Outputs:
 #   "permission<TAB>status<TAB>role<TAB>scope" rows; status is yes, no, unknown or
 #   "possible (via group|domain|condition: <title>|...)"; scope is bucket, project,
@@ -146,8 +147,8 @@ gcl-iam-can() {
     if [ -z "$project" ]; then
       local project_number
       step_rc=0
-      project_number=$(__mt_gcl_read_filtered "describing bucket ${bucket}" -r '(.metadata.projectNumber // .projectNumber // empty)' -- \
-        storage buckets describe "gs://${bucket}") || step_rc=$?
+      project_number=$(__mt_gcl_read_filtered "describing bucket ${bucket}" -r '.projectNumber // empty' -- \
+        storage buckets describe "gs://${bucket}" --raw) || step_rc=$?
       if [ "$step_rc" -eq 0 ] && [ -n "$project_number" ]; then
         project=$(__mt_gcl_read_filtered "resolving project ${project_number}" -r '.projectId // empty' -- projects describe "$project_number") || step_rc=$?
       fi
@@ -240,7 +241,7 @@ gcl-iam-can() {
   local not_granted
   not_granted=$(jq '[.[] | select(.status != "yes")] | length' "$answers_file")
   rm -rf "$work_dir"
+  [ "$not_granted" -eq 0 ] && return 0
   [ "$rc" -eq "$GCL_EXIT_DENIED" ] && return "$GCL_EXIT_DENIED"
-  [ "$not_granted" -gt 0 ] && return 1
-  return "$rc"
+  return 1
 }
