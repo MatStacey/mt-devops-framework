@@ -189,8 +189,8 @@ writes() { grep -c -e ' -d @' -e '-X PUT' -e '-X DELETE' "$HTTP_LOG" || true; }
   STUB_PIPELINES=false run --separate-stderr bb-repo-create ws/new --from ws/src --yes
 
   [ "$status" -eq 0 ]
-  run -1 grep -q -e '-X PUT' "$HTTP_LOG"
   [[ "$stderr" == *"pipelines=off"* ]]
+  run -1 grep -q -e '-X PUT' "$HTTP_LOG"
 }
 
 @test "a failed second variable is reported with 1 of 2 copied and nothing is deleted" {
