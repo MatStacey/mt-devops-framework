@@ -172,7 +172,7 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   run --separate-stderr gcl-image-lineage -p pa
 
   [[ "$(row vm-snap)" == *$'\t(snapshot/machine image)\t-\t-\t-\t-\t-' ]]
-  ! grep -q 'images describe  ' "$CALLS"
+  run ! grep -q 'images describe  ' "$CALLS"
 }
 
 @test "an image in a project that can't be read is unknown, the other rows print and the exit is 5" {
@@ -200,14 +200,14 @@ row() { grep -F "$1" <<< "$output" | head -1; }
 
   [ "$status" -eq 0 ]
   [ -s "$work/instances.jsonl" ]
-  ! grep -rq 'SECRET-TOKEN\|startup-script' "$work"
+  run ! grep -rq 'SECRET-TOKEN\|startup-script' "$work"
   [[ "$output" != *SECRET-TOKEN* ]]
 }
 
 @test "no per-VM or per-disk describe call is made" {
   run --separate-stderr gcl-image-lineage -p pa -p pc
 
-  ! grep -qE 'instances describe|disks describe' "$CALLS"
+  run ! grep -qE 'instances describe|disks describe' "$CALLS"
   [ "$(grep -c 'compute disks list' "$CALLS")" -eq 2 ]
 }
 
