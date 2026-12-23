@@ -11,6 +11,9 @@ This configuration adheres to DRY principles, relies on native Bash and standalo
 
 ## 🚀 Recent Updates & Enhancements
 
+- Fixed the read-only `gcl-*` commands silently skipping projects when gcloud bills API calls to a quota project (`billing/quota_project` or `CLOUDSDK_BILLING_QUOTA_PROJECT`) that doesn't have the API enabled. Google's "API not enabled" error then names the quota project, not the project being read, but it was treated as the API being off in that project, so the project was dropped with exit 0.
+  - Such a read now fails with exit 1 and a message naming the API, the quota project and the project being read. Setting `CLOUDSDK_BILLING_QUOTA_PROJECT=CURRENT_PROJECT` bills each project itself.
+  - An API that is really off in the project being read is still skipped quietly, as before.
 - Added `mt-win-screenshot <title-glob> [-o <out.png>] [--list] [--index <n>]`, which saves a PNG of one Windows desktop window from WSL. It never captures the whole desktop.
   - The title glob matches case-insensitively with `*` and `?`. Exactly one match is captured. When several match, they are listed and `--index <n>` picks one.
   - `--list` prints each matching window's handle, title, bounds and state (`normal` or `minimised`), then the screen bounds, and captures nothing.
