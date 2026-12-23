@@ -36,14 +36,46 @@ __mt_win_shot_ps() {
 }
 
 #######################################
-# Windows: Remove a per-run temp directory and clear the traps that call this
+# Windows: Capture one window into a per-run Windows temp directory and copy the
+# PNG out. Runs in a subshell so its traps (which remove the directory on every
+# exit, INT and TERM) never outlive the call.
 # Arguments:
-#   $1 - Directory
+#   $1 - Window handle (digits), $2 - Output PNG path
+# Returns:
+#   0 on success, 1 if the temp directory, the capture or the copy fails or the window is minimised
+# Outputs:
+#   The output path on success; a warning on stderr for an all-black capture
 #######################################
-__mt_win_shot_cleanup() {
-  [ -n "${1:-}" ] && rm -rf -- "$1"
-  trap - RETURN INT TERM
-}
+__mt_win_shot_capture() (
+  local hwnd="$1" output="$2" windows_temp temp_dir result rc=0 captured_black
+  windows_temp=$(timeout "$MT_WIN_SHOT_TIMEOUT_SECONDS" powershell.exe -NoProfile -Command "$MT_WIN_SHOT_TEMP_COMMAND" | tr -d '\r') || windows_temp=""
+  [ -n "$windows_temp" ] && windows_temp=$(wslpath -u "$windows_temp")
+  if [ -z "$windows_temp" ] || [ ! -d "$windows_temp" ]; then
+    echo -e "${CB_RED}❌ Could not find the Windows temp directory.${C_RESET}" >&2
+    return 1
+  fi
+  temp_dir=$(mktemp -d "${windows_temp}/${MT_WIN_SHOT_TEMP_PREFIX}.XXXXXX") || return 1
+  # shellcheck disable=SC2064
+  trap "rm -rf -- '$temp_dir'" EXIT
+  trap 'exit 1' INT TERM
+
+  result=$(__mt_win_shot_ps -Hwnd "$hwnd" -OutputPath "$(wslpath -w "${temp_dir}/${MT_WIN_SHOT_TEMP_PNG}")") || rc=$?
+  if [ "$rc" -eq "$MT_WIN_SHOT_EXIT_MINIMISED" ]; then
+    echo -e "${CB_RED}❌ That window is minimised and can't be captured; restore it first.${C_RESET}" >&2
+    return 1
+  fi
+  if [ "$rc" -ne 0 ] || [ ! -s "${temp_dir}/${MT_WIN_SHOT_TEMP_PNG}" ]; then
+    echo -e "${CB_RED}❌ The capture failed.${C_RESET}" >&2
+    return 1
+  fi
+  cp -- "${temp_dir}/${MT_WIN_SHOT_TEMP_PNG}" "$output" || {
+    echo -e "${CB_RED}❌ Could not write ${output}.${C_RESET}" >&2
+    return 1
+  }
+  captured_black=$(awk -F'\t' '$1 == "captured" {print $5}' <<< "$result")
+  [ "$captured_black" = "1" ] && echo -e "${CB_YELLOW}⚠️  The capture is all black; the window may not support PrintWindow.${C_RESET}" >&2
+  echo "$output"
+)
 
 #######################################
 # Windows: Screenshot one window of the Windows desktop from WSL, with
@@ -181,32 +213,5 @@ mt-win-screenshot() {
     return 1
   }
 
-  local windows_temp temp_dir
-  windows_temp=$(timeout "$MT_WIN_SHOT_TIMEOUT_SECONDS" powershell.exe -NoProfile -Command "$MT_WIN_SHOT_TEMP_COMMAND" | tr -d '\r') || windows_temp=""
-  [ -n "$windows_temp" ] && windows_temp=$(wslpath -u "$windows_temp")
-  if [ -z "$windows_temp" ] || [ ! -d "$windows_temp" ]; then
-    echo -e "${CB_RED}❌ Could not find the Windows temp directory.${C_RESET}" >&2
-    return 1
-  fi
-  temp_dir=$(mktemp -d "${windows_temp}/${MT_WIN_SHOT_TEMP_PREFIX}.XXXXXX") || return 1
-  # shellcheck disable=SC2064
-  trap "__mt_win_shot_cleanup '$temp_dir'" RETURN INT TERM
-
-  local result rc=0 captured_black
-  result=$(__mt_win_shot_ps -Hwnd "${hwnds[position]}" -OutputPath "$(wslpath -w "${temp_dir}/${MT_WIN_SHOT_TEMP_PNG}")") || rc=$?
-  if [ "$rc" -eq "$MT_WIN_SHOT_EXIT_MINIMISED" ]; then
-    echo -e "${CB_RED}❌ That window is minimised and can't be captured; restore it first.${C_RESET}" >&2
-    return 1
-  fi
-  if [ "$rc" -ne 0 ] || [ ! -s "${temp_dir}/${MT_WIN_SHOT_TEMP_PNG}" ]; then
-    echo -e "${CB_RED}❌ The capture failed.${C_RESET}" >&2
-    return 1
-  fi
-  cp -- "${temp_dir}/${MT_WIN_SHOT_TEMP_PNG}" "$output" || {
-    echo -e "${CB_RED}❌ Could not write ${output}.${C_RESET}" >&2
-    return 1
-  }
-  captured_black=$(awk -F'\t' '$1 == "captured" {print $5}' <<< "$result")
-  [ "$captured_black" = "1" ] && echo -e "${CB_YELLOW}⚠️  The capture is all black; the window may not support PrintWindow.${C_RESET}" >&2
-  echo "$output"
+  __mt_win_shot_capture "${hwnds[position]}" "$output"
 }

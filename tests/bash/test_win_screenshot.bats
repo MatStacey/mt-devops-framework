@@ -208,3 +208,22 @@ STUB
 
   run -1 grep -q -- '-Hwnd' "$CALLS"
 }
+
+@test "no trap outlives the call: after a capture, a failed capture or a minimised refusal the shell's traps are unchanged" {
+  local before
+  before=$(trap -p)
+  [ -z "$(trap -p RETURN)" ]
+
+  STUB_WINDOWS="$ONE" mt-win-screenshot '*Notepad*' -o "$BATS_TEST_TMPDIR/out/n.png" > /dev/null
+  [ "$(trap -p)" = "$before" ]
+  [ -z "$(trap -p RETURN)" ]
+
+  STUB_CAPTURE_FAIL=1 STUB_WINDOWS="$ONE" mt-win-screenshot '*Notepad*' -o "$BATS_TEST_TMPDIR/out/m.png" 2> /dev/null || true
+  [ "$(trap -p)" = "$before" ]
+  [ -z "$(trap -p RETURN)" ]
+
+  STUB_MINIMISED=1 STUB_WINDOWS="$ONE" mt-win-screenshot '*Notepad*' -o "$BATS_TEST_TMPDIR/out/o.png" 2> /dev/null || true
+  [ "$(trap -p)" = "$before" ]
+  [ -z "$(trap -p RETURN)" ]
+  [ -z "$(ls -A "$WINTEMP")" ]
+}
