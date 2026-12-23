@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Wed Dec 23 06:18:42 GMT 2026  
+> Generated: Wed Dec 23 07:28:44 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -3905,7 +3905,7 @@ gcl-gar-usage() {
   local rc=0 step_rc=0
   if [ -n "$all_projects" ]; then
     mapfile -t projects < <(__mt_gcl_read_filtered "listing projects" -r '.[].projectId' -- projects list) || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   fi
   [ "${#projects[@]}" -gt 0 ] || [ -n "$all_projects" ] || projects=("$(gcl-get-project)")
   local -a scanned=("${projects[@]}")
@@ -3920,17 +3920,17 @@ gcl-gar-usage() {
   for project in "${projects[@]}"; do
     step_rc=0
     __mt_gcl_gar_inventory "$project" "${work_dir}/images.jsonl" || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   done
   for project in "${scanned[@]}"; do
     step_rc=0
     __mt_gcl_gar_references "$project" "${work_dir}/refs.jsonl" || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   done
   step_rc=0
   echo false > "${work_dir}/incomplete"
   __mt_gcl_gar_index_children "$work_dir" "${work_dir}/edges.jsonl" || step_rc=$?
-  rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   [ "$rc" -eq 0 ] || echo true > "${work_dir}/incomplete"
 
   __mt_gcl_gar_report "$work_dir" "$unused_only" "$as_json" "$rc" "${#scanned[@]}"
@@ -4947,6 +4947,95 @@ gcl-update() {
   else
     gcloud components update
   fi
+}
+```
+
+### 📂 GCP: Dataflow job inventory (read-only)
+
+
+#### `gcl-dataflow-inventory`
+
+> GCP: Inventory the active Dataflow jobs of one or more projects, across every
+
+```bash
+#######################################
+# GCP: Inventory the active Dataflow jobs of one or more projects, across every
+# region, without dataflow.jobs.get: jobs come from one `dataflow jobs list`
+# per project, and the SDK, Java/Python version and worker machine
+# types from Cloud Asset Inventory (which also lists Prime workers). Asset
+# Inventory lags real time by a few minutes. A field that can't be read is
+# "unknown"; a job with no worker VM asset has "none". A job name that is
+# active in more than one region of a project is noted on stderr.
+# Usage: gcl-dataflow-inventory [-p <project>]... [--all-projects] [--json]
+# Options:
+#   -p, --project <id>   Project to inventory; repeatable (default: the active gcloud project)
+#   --all-projects       Every project the account can list (cannot be combined with -p)
+#   --json               Print a JSON array instead of rows
+#   -h, --help           Show this help menu
+# Returns:
+#   0 if every read succeeded, 1 on bad usage or a failed or partial read,
+#   5 if a read was permission denied (the other projects are still printed)
+# Outputs:
+#   "project<TAB>region<TAB>name<TAB>id<TAB>type<TAB>sdk<TAB>runtime<TAB>machine_types<TAB>workers"
+#   rows, runtime being java:<version> or python:<version>, machine_types like n2-standard-4×3
+#######################################
+gcl-dataflow-inventory() {
+  local all_projects="" as_json=""
+  local -a projects=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -p | --project)
+        if [ -z "${2:-}" ]; then
+          echo "$GCL_DATAFLOW_INVENTORY_USAGE" >&2
+          return 1
+        fi
+        projects+=("$2")
+        shift
+        ;;
+      --all-projects) all_projects="1" ;;
+      --json) as_json="1" ;;
+      *)
+        echo "$GCL_DATAFLOW_INVENTORY_USAGE" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [ -n "$all_projects" ] && [ "${#projects[@]}" -gt 0 ]; then
+    echo -e "${CB_RED}❌ --all-projects cannot be combined with -p.${C_RESET}" >&2
+    return 1
+  fi
+  local project
+  for project in "${projects[@]}"; do
+    [[ "$project" =~ $GCL_PROJECT_ID_REGEX ]] || {
+      echo -e "${CB_RED}❌ Invalid project.${C_RESET}" >&2
+      return 1
+    }
+  done
+  __mt_gcl_preflight || return $?
+
+  local rc=0 step_rc=0 work_dir
+  if [ -n "$all_projects" ]; then
+    mapfile -t projects < <(__mt_gcl_read_filtered "listing projects" -r '.[].projectId' -- projects list) || step_rc=$?
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  fi
+  [ "${#projects[@]}" -gt 0 ] || [ -n "$all_projects" ] || projects=("$(gcl-get-project)")
+  work_dir=$(mktemp -d) || return 1
+  : > "${work_dir}/jobs.jsonl"
+  : > "${work_dir}/assets.jsonl"
+  for project in "${projects[@]}"; do
+    step_rc=0
+    __mt_gcl_dataflow_inventory_project "$project" "${work_dir}/jobs.jsonl" "${work_dir}/assets.jsonl" || step_rc=$?
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  done
+
+  __mt_gcl_dataflow_inventory_report "$work_dir" "$as_json"
+  rm -rf "$work_dir"
+  return "$rc"
 }
 ```
 

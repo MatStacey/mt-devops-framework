@@ -29,6 +29,23 @@ GCL_RFC3339_FORMAT="%Y-%m-%dT%H:%M:%SZ"
 GCL_RFC3339_REGEX='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
 
 #######################################
+# GCP: Keep the more serious of two return codes (permission denial, then any failure)
+# Arguments:
+#   $1 - Current code, $2 - New code
+# Outputs:
+#   The code to keep
+#######################################
+__mt_gcl_merge_rc() {
+  if [ "$2" -eq 0 ]; then
+    echo "$1"
+  elif [ "$1" -eq "$GCL_EXIT_DENIED" ]; then
+    echo "$1"
+  else
+    echo "$2"
+  fi
+}
+
+#######################################
 # GCP: Verify the gcloud token is usable before a read-only call
 # Returns:
 #   0 if usable, otherwise gcl-auth-check's exit code (remedy already printed)

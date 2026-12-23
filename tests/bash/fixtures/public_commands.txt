@@ -67,6 +67,7 @@ gcl-crf-describe
 gcl-crf-logs
 gcl-crf-ls
 gcl-dataflow-describe
+gcl-dataflow-inventory
 gcl-export-vars
 gcl-firestore
 gcl-gar-docker

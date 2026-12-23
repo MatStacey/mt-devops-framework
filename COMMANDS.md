@@ -283,6 +283,11 @@ Complex bash functions, framework utilities, and automated workflows.
 | `gcl-set-project` | GCP: Switch active project |
 | `gcl-update` | GCP: Update Google Cloud CLI tools |
 
+### GCP: Dataflow job inventory (read-only)
+| Command | Description |
+|---|---|
+| `gcl-dataflow-inventory` | GCP: Inventory the active Dataflow jobs of one or more projects, across every |
+
 ### GCP: Read-Only Cross-Project Reconnaissance
 | Command | Description |
 |---|---|

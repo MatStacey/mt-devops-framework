@@ -341,6 +341,19 @@ __mt_menu_tf_state_summary() { __mt_menu_prompt_arg "gs:// bucket, prefix or .tf
 __mt_menu_conftest() { __mt_menu_prompt_arg "File(s) to test against policy/" mt-conftest; }
 __mt_menu_conftest_verify() { mt-conftest --verify; }
 __mt_menu_gcs_summary() { __mt_menu_prompt_arg "GCS location (gs://bucket[/prefix])" gcl-gcs-summary; }
+__mt_menu_gcl_dataflow_inventory() {
+  local input project
+  local -a args=()
+  read -r -p "Projects, space-separated (blank for the active one, 'all' for every project): " input < /dev/tty
+  if [ "$input" = "all" ]; then
+    args+=(--all-projects)
+  else
+    for project in $input; do
+      args+=(-p "$project")
+    done
+  fi
+  gcl-dataflow-inventory "${args[@]}"
+}
 __mt_menu_gcl_gar_usage() {
   local input project reply
   local -a args=()
@@ -878,7 +891,8 @@ __mt_menu_gcp_data() {
     "List Pub/Sub Topics (gcl-ps-topics)" __mt_menu_gcl_ps_topics \
     "List Pub/Sub Subscriptions (gcl-ps-subs)" __mt_menu_gcl_ps_subs \
     "Map Pub/Sub Topics to Subscriptions (gcl-pubsub-map)" __mt_menu_gcl_ps_map \
-    "Pull a Pub/Sub Message (gcl-ps-pull)" __mt_menu_gcp_ps_pull
+    "Pull a Pub/Sub Message (gcl-ps-pull)" __mt_menu_gcp_ps_pull \
+    "Dataflow Job Inventory (gcl-dataflow-inventory)" __mt_menu_gcl_dataflow_inventory
 }
 
 #######################################

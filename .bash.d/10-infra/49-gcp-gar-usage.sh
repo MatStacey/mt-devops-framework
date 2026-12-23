@@ -27,23 +27,6 @@ GCL_GAR_USAGE_LISTED_SOURCES=(
 )
 
 #######################################
-# GCP: Keep the more serious of two return codes (permission denial, then any failure)
-# Arguments:
-#   $1 - Current code, $2 - New code
-# Outputs:
-#   The code to keep
-#######################################
-__mt_gcl_gar_merge_rc() {
-  if [ "$2" -eq 0 ]; then
-    echo "$1"
-  elif [ "$1" -eq "$GCL_EXIT_DENIED" ]; then
-    echo "$1"
-  else
-    echo "$2"
-  fi
-}
-
-#######################################
 # GCP: Append the Docker images of every Artifact Registry repository in a project
 # Arguments:
 #   $1 - Project, $2 - Output file (one JSON image per line)
@@ -55,7 +38,7 @@ __mt_gcl_gar_inventory() {
   step_rc=0
   repo_names=$(__mt_gcl_read_filtered "listing Artifact Registry repositories in ${project}" -r '.[] | select(.format == "DOCKER") | .name' -- \
     artifacts repositories list --project="$project") || step_rc=$?
-  rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   while IFS= read -r name; do
     [ -n "$name" ] || continue
     IFS=/ read -r _ _ _ location _ repo <<< "$name"
@@ -66,7 +49,7 @@ __mt_gcl_gar_inventory() {
     __mt_gcl_read_filtered "listing images in ${location}/${repo} of ${project}" -c \
       '.[] | {package, digest: .version, tags: (.tags // [] | if type == "array" then . else [] end), uploaded: .createTime, media: (.metadata.mediaType // "")}' -- \
       artifacts docker images list "${location}-docker.pkg.dev/${project}/${repo}" --include-tags >> "$out_file" || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   done <<< "$repo_names"
   return "$rc"
 }
@@ -114,7 +97,7 @@ __mt_gcl_gar_revisions() {
     step_rc=0
     __mt_gcl_read_filtered "reading run-revision in ${region} of ${project}" -c --arg source run-revision --arg project "$project" -f "$GCL_GAR_USAGE_REFS_JQ" -- \
       run revisions list --project="$project" --region="$region" >> "$out_file" || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   done
   return "$rc"
 }
@@ -136,14 +119,14 @@ __mt_gcl_gar_references() {
     step_rc=0
     __mt_gcl_read_filtered "reading ${source} in ${project}" -c --arg source "$source" --arg project "$project" -f "$GCL_GAR_USAGE_REFS_JQ" -- \
       "${command_words[@]}" --project="$project" >> "$out_file" || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   done
   step_rc=0
   __mt_gcl_gar_revisions "$project" "$out_file" || step_rc=$?
-  rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   step_rc=0
   __mt_gcl_gar_app_versions "$project" "$out_file" || step_rc=$?
-  rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   return "$rc"
 }
 
@@ -165,14 +148,14 @@ __mt_gcl_gar_index_children() {
       IFS=/ read -r host project repo _ <<< "$package"
       image="${package#"${host}/${project}/${repo}/"}"
       if [[ ! "$host" =~ $GCL_GAR_USAGE_HOST_REGEX ]] || [[ ! "$digest" =~ $GCL_GAR_USAGE_DIGEST_REGEX ]] || [[ ! "$image" =~ $GCL_GAR_USAGE_IMAGE_PATH_REGEX ]]; then
-        rc=$(__mt_gcl_gar_merge_rc "$rc" 1)
+        rc=$(__mt_gcl_merge_rc "$rc" 1)
         jq -nc --arg package "$package" --arg parent "$digest" '{package: $package, parent: $parent, fetched: true}' >> "$edges_file"
         continue
       fi
       step_rc=0
       manifest=$(__mt_gcl_rest "reading the manifest of ${package}@${digest}" GET \
         "https://${host}/v2/${project}/${repo}/${image}/manifests/${digest}" "" -H "Accept: ${GCL_GAR_USAGE_MANIFEST_ACCEPT}") || step_rc=$?
-      rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+      rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
       jq -nc --arg package "$package" --arg parent "$digest" '{package: $package, parent: $parent, fetched: true}' >> "$edges_file"
       [ "$step_rc" -eq 0 ] || continue
       jq -c --arg package "$package" --arg parent "$digest" '.manifests[]? | {package: $package, parent: $parent, child: .digest}' <<< "$manifest" >> "$edges_file" 2> /dev/null || true
@@ -270,7 +253,7 @@ gcl-gar-usage() {
   local rc=0 step_rc=0
   if [ -n "$all_projects" ]; then
     mapfile -t projects < <(__mt_gcl_read_filtered "listing projects" -r '.[].projectId' -- projects list) || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   fi
   [ "${#projects[@]}" -gt 0 ] || [ -n "$all_projects" ] || projects=("$(gcl-get-project)")
   local -a scanned=("${projects[@]}")
@@ -285,17 +268,17 @@ gcl-gar-usage() {
   for project in "${projects[@]}"; do
     step_rc=0
     __mt_gcl_gar_inventory "$project" "${work_dir}/images.jsonl" || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   done
   for project in "${scanned[@]}"; do
     step_rc=0
     __mt_gcl_gar_references "$project" "${work_dir}/refs.jsonl" || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   done
   step_rc=0
   echo false > "${work_dir}/incomplete"
   __mt_gcl_gar_index_children "$work_dir" "${work_dir}/edges.jsonl" || step_rc=$?
-  rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   [ "$rc" -eq 0 ] || echo true > "${work_dir}/incomplete"
 
   __mt_gcl_gar_report "$work_dir" "$unused_only" "$as_json" "$rc" "${#scanned[@]}"
