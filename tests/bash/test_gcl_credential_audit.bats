@@ -92,7 +92,7 @@ STUB
           echo '{}'
           return 0
         }
-        echo '{"timeSeries":[{"metric":{"labels":{"credential_id":"apikey:U1"}},"points":[{"interval":{"endTime":"2026-12-19T00:00:00Z"},"value":{"int64Value":"9"}}]}]}'
+        echo '{"timeSeries":[{"metric":{"labels":{"response_code":"200"}},"resource":{"labels":{"credential_id":"apikey:U1"}},"points":[{"interval":{"endTime":"2026-12-19T00:00:00Z"},"value":{"int64Value":"9"}}]},{"metric":{"labels":{"credential_id":"apikey:U2"}},"resource":{"labels":{}},"points":[{"interval":{"endTime":"2026-12-19T00:00:00Z"},"value":{"int64Value":"5"}}]}]}'
         ;;
     esac
   }
@@ -151,6 +151,14 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   [[ "$(row U1)" == $'pa\tapi_key\tweb\tU1\t2024-01-01T00:00:00.123456Z\t-\t-\tapis=1,referrers=2\tused (2026-12-19)' ]]
   [[ "$(row U2)" == *$'\tunrestricted\tunused 30d' ]]
   [[ "$output" != *$'\tgone\t'* ]]
+}
+
+@test "API key usage is read from consumed_api grouped by the resource label, and a metric-label-only series does not count" {
+  run --separate-stderr gcl-credential-audit -p pa --days 30
+
+  grep -q 'resource.type="consumed_api"' "$HTTP_LOG"
+  grep -q 'groupByFields=resource.labels.credential_id' "$HTTP_LOG"
+  [[ "$(row U2)" == *$'\tunused 30d' ]]
 }
 
 @test "an API key in a project with no apikey credential series at all is unknown, never unused" {

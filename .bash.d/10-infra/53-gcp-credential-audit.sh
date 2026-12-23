@@ -13,7 +13,8 @@ GCL_CRED_ALIGN_SECONDS=86400
 GCL_CRED_SA_METRIC="iam.googleapis.com/service_account/key/authn_events_count"
 GCL_CRED_SA_LABEL="metric.labels.key_id"
 GCL_CRED_API_METRIC="serviceruntime.googleapis.com/api/request_count"
-GCL_CRED_API_LABEL="metric.labels.credential_id"
+GCL_CRED_API_RESOURCE_FILTER=" AND resource.type=\"consumed_api\""
+GCL_CRED_API_LABEL="resource.labels.credential_id"
 
 #######################################
 # GCP: Run one jq projection over a gcloud listing into <file> (key IDs, names
@@ -65,21 +66,22 @@ __mt_gcl_cred_inventory() {
 # <dir>/usage_status.jsonl
 # Arguments:
 #   $1 - Project, $2 - Directory, $3 - Source (sa_key|api_key), $4 - Metric type,
-#   $5 - Label to group by, $6 - Window start, $7 - Window end
+#   $5 - Label to group by (metric.labels.* or resource.labels.*), $6 - Window start, $7 - Window end,
+#   $8 - Extra filter ANDed onto the metric type (optional)
 # Returns:
 #   0 on success, otherwise __mt_gcl_rest's result (the credentials stay unknown)
 #######################################
 __mt_gcl_cred_usage() {
-  local project="$1" dir="$2" source="$3" metric="$4" group_label="$5" window_start="$6" window_end="$7" series rc=0 status="ok"
+  local project="$1" dir="$2" source="$3" metric="$4" group_label="$5" window_start="$6" window_end="$7" extra_filter="${8:-}" series rc=0 status="ok"
   series=$(__mt_gcl_rest_collect "reading ${metric} in ${project}" timeSeries "${GCL_METRIC_API}/${project}/timeSeries" \
-    -q "filter=metric.type=\"${metric}\"" -q "interval.startTime=${window_start}" -q "interval.endTime=${window_end}" \
+    -q "filter=metric.type=\"${metric}\"${extra_filter}" -q "interval.startTime=${window_start}" -q "interval.endTime=${window_end}" \
     -q "aggregation.alignmentPeriod=${GCL_CRED_ALIGN_SECONDS}s" -q "aggregation.perSeriesAligner=ALIGN_SUM" \
     -q "aggregation.crossSeriesReducer=REDUCE_SUM" -q "aggregation.groupByFields=${group_label}") || rc=$?
   [ "$rc" -eq 0 ] || status="failed"
   jq -nc --arg project "$project" --arg source "$source" --arg status "$status" '{project: $project, source: $source, status: $status}' >> "${dir}/usage_status.jsonl"
   [ "$rc" -ne 0 ] && return "$rc"
   [ -z "$series" ] && return 0
-  jq -c --arg part usage --arg project "$project" --arg source "$source" --arg label "${group_label#metric.labels.}" -f "$GCL_CRED_JQ" <<< "$series" >> "${dir}/usage.jsonl"
+  jq -c --arg part usage --arg project "$project" --arg source "$source" --arg label "$group_label" -f "$GCL_CRED_JQ" <<< "$series" >> "${dir}/usage.jsonl"
 }
 
 #######################################
@@ -88,8 +90,8 @@ __mt_gcl_cred_usage() {
 # service account or the key is disabled, an API key's restrictions) and says
 # whether it was used in the last --days days, from Cloud Monitoring:
 # iam.googleapis.com/service_account/key/authn_events_count (by key_id) for
-# service account keys and serviceruntime.googleapis.com/api/request_count (by
-# credential_id, "apikey:<uid>") for API keys. Status is "used (<last seen>)",
+# service account keys and serviceruntime.googleapis.com/api/request_count on
+# consumed_api (by resource label credential_id, "apikey:<uid>") for API keys. Status is "used (<last seen>)",
 # "unused <N>d" or "unknown" (the usage could not be read, or for an API key
 # the project shows no apikey: credential series at all, so absence proves
 # nothing). Monitoring keeps about 6 weeks, so a larger --days is read as the
@@ -179,7 +181,7 @@ gcl-credential-audit() {
     __mt_gcl_cred_usage "$project" "$work_dir" sa_key "$GCL_CRED_SA_METRIC" "$GCL_CRED_SA_LABEL" "$window_start" "$window_end" || step_rc=$?
     rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
     step_rc=0
-    __mt_gcl_cred_usage "$project" "$work_dir" api_key "$GCL_CRED_API_METRIC" "$GCL_CRED_API_LABEL" "$window_start" "$window_end" || step_rc=$?
+    __mt_gcl_cred_usage "$project" "$work_dir" api_key "$GCL_CRED_API_METRIC" "$GCL_CRED_API_LABEL" "$window_start" "$window_end" "$GCL_CRED_API_RESOURCE_FILTER" || step_rc=$?
     rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   done
 

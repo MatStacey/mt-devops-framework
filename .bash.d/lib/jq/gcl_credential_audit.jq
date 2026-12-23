@@ -2,7 +2,7 @@
 #   --arg part  sa_list | sa_keys | api_keys | usage | rows
 #   sa_keys:  stdin keys list;  --arg project --arg account --argjson account_disabled
 #   api_keys: stdin api-keys list;  --arg project
-#   usage:    stdin one timeSeries per line;  --arg project --arg source --arg label
+#   usage:    stdin one timeSeries per line;  --arg project --arg source --arg label (dotted path, e.g. metric.labels.key_id)
 #   rows:     --slurpfile credentials --slurpfile usage --slurpfile usage_status
 #             --argjson now (epoch) --argjson days --argjson retention_days
 def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
@@ -27,7 +27,7 @@ elif $ARGS.named.part == "api_keys" then
   | {project: $ARGS.named.project, kind: "api_key", owner: (.displayName // "-"), id: .uid, created: .createTime, expires: "-",
      state: "-", restrictions: api_summary}
 elif $ARGS.named.part == "usage" then
-  {project: $ARGS.named.project, source: $ARGS.named.source, id: .metric.labels[$ARGS.named.label],
+  {project: $ARGS.named.project, source: $ARGS.named.source, id: getpath($ARGS.named.label | split(".")),
    last_seen: ([.points[]? | select(((.value.int64Value // "0") | tonumber) > 0 or ((.value.doubleValue // 0) > 0)) | .interval.endTime] | max)}
 else
   ($ARGS.named.usage | map({key: "\(.project)|\(.source)|\(.id)", value: .last_seen}) | from_entries) as $seen
