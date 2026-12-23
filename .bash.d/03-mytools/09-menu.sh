@@ -341,6 +341,12 @@ __mt_menu_tf_state_summary() { __mt_menu_prompt_arg "gs:// bucket, prefix or .tf
 __mt_menu_conftest() { __mt_menu_prompt_arg "File(s) to test against policy/" mt-conftest; }
 __mt_menu_conftest_verify() { mt-conftest --verify; }
 __mt_menu_gcs_summary() { __mt_menu_prompt_arg "GCS location (gs://bucket[/prefix])" gcl-gcs-summary; }
+__mt_menu_gcl_peering_preflight() {
+  local left right
+  read -r -p "First network (<project>/<network>): " left < /dev/tty
+  read -r -p "Second network (<project>/<network>): " right < /dev/tty
+  gcl-peering-preflight "$left" "$right"
+}
 __mt_menu_gcl_dataflow_inventory() {
   local input project
   local -a args=()
@@ -865,9 +871,17 @@ __mt_menu_gcp_compute() {
   __mt_menu_submenu "🖥️  Compute Engine" \
     "List VM Instances (gce-ls)" __mt_menu_gce_ls \
     "SSH into Instance (gce-ssh)" __mt_menu_gce_ssh \
+    "Diagnose Managed Instance Group (gcl-mig-diagnose)" __mt_menu_gcl_mig_diagnose
+}
+
+#######################################
+# System: "GCP" -> "Network" submenu
+#######################################
+__mt_menu_gcp_network() {
+  __mt_menu_submenu "🌐 Network" \
     "Network Dependency Scan (gcl-network-deps)" __mt_menu_gcl_network_deps \
     "Load Balancer TLS Audit (gcl-lb-tls-audit)" gcl-lb-tls-audit \
-    "Diagnose Managed Instance Group (gcl-mig-diagnose)" __mt_menu_gcl_mig_diagnose
+    "Peering Pre-Flight Check (gcl-peering-preflight)" __mt_menu_gcl_peering_preflight
 }
 
 #######################################
@@ -927,6 +941,7 @@ __mt_menu_gcp() {
     "🔑 Project & Auth" __mt_menu_gcp_project \
     "🛡️  IAM & Org Policies" __mt_menu_gcp_iam \
     "🖥️  Compute Engine" __mt_menu_gcp_compute \
+    "🌐 Network" __mt_menu_gcp_network \
     "📦 Storage & Registry" __mt_menu_gcp_storage \
     "📊 BigQuery & Pub/Sub" __mt_menu_gcp_data \
     "⚡ Cloud Run Functions" __mt_menu_gcp_functions \

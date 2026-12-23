@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Wed Dec 23 07:28:44 GMT 2026  
+> Generated: Wed Dec 23 08:47:10 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -7904,6 +7904,109 @@ gcl-network-deps() {
   __mt_gcl_network_scan "$scratch" "$network" "$project" "$all_regions" "$traffic_days" "${regions[@]}" || rc=$?
   rm -rf "$scratch"
   return "$rc"
+}
+```
+
+### 📂 GCP: VPC peering pre-flight (read-only)
+
+
+#### `gcl-peering-preflight`
+
+> GCP: Check, before peering two VPC networks, what would conflict or open up.
+
+```bash
+#######################################
+# GCP: Check, before peering two VPC networks, what would conflict or open up.
+# Reads each network's subnet (primary, secondary, IPv6), VPC connector, reserved
+# peering/PSC and peered-route ranges and its ingress allow firewall rules, then
+# compares the two sides with exact CIDR arithmetic. A pair of ranges is kept only if
+# at least one of them is a range the peering exchanges (a subnet or connector range):
+# routes a side imported from a third network and its reserved peering/PSC ranges are
+# never passed on, so two of those overlapping is not a conflict. Findings: SUBNET_OVERLAP
+# (GCP refuses the peering), CONNECTOR_OVERLAP, PSA_OVERLAP, PSC_OVERLAP,
+# ROUTE_OVERLAP (accepted, but conflicting), NEWLY_ADMITS (an ingress allow rule
+# whose source ranges contain or lie inside the other network's subnet ranges),
+# ALREADY_OPEN (a rule that admits any source already, not counted against the
+# verdict) and UNKNOWN_SECTION (a source that was denied or failed, so the verdict
+# can't be clear). Rules that only name tags or service accounts are skipped, and
+# deny rules and firewall policies are not evaluated. Read-only; it never creates
+# a peering.
+# Usage: gcl-peering-preflight <project>/<network> <project>/<network> [--json]
+# Arguments:
+#   <project>/<network>   Each side; the two may be in different projects
+# Options:
+#   --json                Print the findings as a JSON array
+#   -h, --help            Show this help menu
+# Returns:
+#   0 if nothing overlaps, nothing is newly admitted and every source was read,
+#   1 on an overlap, a newly admitted rule, an unreadable source or bad usage,
+#   5 if a source was permission denied
+# Outputs:
+#   "finding<TAB>A kind<TAB>A name<TAB>A cidr<TAB>B kind<TAB>B name<TAB>B cidr<TAB>detail"
+#   rows; a per-finding summary and the verdict on stderr
+#######################################
+gcl-peering-preflight() {
+  local as_json="" spec_a="" spec_b=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      --json) as_json="1" ;;
+      -*)
+        echo "$GCL_PEERING_USAGE" >&2
+        return 1
+        ;;
+      *)
+        if [ -z "$spec_a" ]; then
+          spec_a="$1"
+        elif [ -z "$spec_b" ]; then
+          spec_b="$1"
+        else
+          echo "$GCL_PEERING_USAGE" >&2
+          return 1
+        fi
+        ;;
+    esac
+    shift
+  done
+  if [ -z "$spec_b" ]; then
+    echo "$GCL_PEERING_USAGE" >&2
+    return 1
+  fi
+  local project_a network_a project_b network_b
+  [[ "$spec_a" =~ $GCL_PEERING_SPEC_REGEX ]] && project_a="${BASH_REMATCH[1]}" && network_a="${BASH_REMATCH[2]}"
+  [[ "$spec_b" =~ $GCL_PEERING_SPEC_REGEX ]] && project_b="${BASH_REMATCH[1]}" && network_b="${BASH_REMATCH[2]}"
+  if [ -z "${network_a:-}" ] || [ -z "${network_b:-}" ] ||
+    [[ ! "$project_a" =~ $GCL_PROJECT_ID_REGEX ]] || [[ ! "$project_b" =~ $GCL_PROJECT_ID_REGEX ]] ||
+    [[ ! "$network_a" =~ $GCL_NETWORK_NAME_REGEX ]] || [[ ! "$network_b" =~ $GCL_NETWORK_NAME_REGEX ]]; then
+    echo -e "${CB_RED}❌ Each side must be <project>/<network>.${C_RESET}" >&2
+    echo "$GCL_PEERING_USAGE" >&2
+    return 1
+  fi
+  if [ "$spec_a" = "$spec_b" ]; then
+    echo -e "${CB_RED}❌ The two networks are the same.${C_RESET}" >&2
+    return 1
+  fi
+  __mt_gcl_preflight || return $?
+
+  local scratch rc=0 side_rc
+  scratch=$(mktemp -d) || return 1
+  : > "${scratch}/status.jsonl"
+  side_rc=0
+  __mt_gcl_peering_collect_side "$scratch" A "$project_a" "$network_a" || side_rc=$?
+  rc=$(__mt_gcl_merge_rc "$rc" "$side_rc")
+  side_rc=0
+  __mt_gcl_peering_collect_side "$scratch" B "$project_b" "$network_b" || side_rc=$?
+  rc=$(__mt_gcl_merge_rc "$rc" "$side_rc")
+
+  local findings_rc=0
+  __mt_gcl_peering_report "$scratch" "$as_json" || findings_rc=$?
+  rm -rf "$scratch"
+  [ "$rc" -eq "$GCL_EXIT_DENIED" ] && return "$GCL_EXIT_DENIED"
+  [ "$rc" -ne 0 ] && return 1
+  return "$findings_rc"
 }
 ```
 

@@ -354,6 +354,11 @@ Complex bash functions, framework utilities, and automated workflows.
 | `gcl-lb-tls-audit` | GCP: Report the certificates behind every HTTPS load balancer: expiry, |
 | `gcl-network-deps` | GCP: List everything in a project that still references a VPC network -- |
 
+### GCP: VPC peering pre-flight (read-only)
+| Command | Description |
+|---|---|
+| `gcl-peering-preflight` | GCP: Check, before peering two VPC networks, what would conflict or open up. |
+
 ### General System Utilities
 | Command | Description |
 |---|---|
