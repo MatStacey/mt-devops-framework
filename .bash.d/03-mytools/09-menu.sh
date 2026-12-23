@@ -416,6 +416,15 @@ __mt_menu_bb_log_search() {
     bb-log-search "$pattern"
   fi
 }
+__mt_menu_bb_repo_show() {
+  local repo other
+  read -r -p "Repository (workspace/slug, blank for the current one): " repo < /dev/tty
+  read -r -p "Compare with (workspace/slug, blank for none): " other < /dev/tty
+  local -a args=()
+  [ -n "$repo" ] && args+=(-r "$repo")
+  [ -n "$other" ] && args+=(--compare "$other")
+  bb-repo-show "${args[@]}"
+}
 __mt_menu_bb_repo_create() {
   local new_repo source_repo
   read -r -p "New repository (workspace/slug): " new_repo < /dev/tty
@@ -937,6 +946,7 @@ __mt_menu_git_repos() {
     "List Bitbucket Deployments (bb-deployments)" __mt_menu_bb_deployments \
     "List Bitbucket Variables (bb-var)" __mt_menu_bb_var \
     "Create Repo From Existing (bb-repo-create)" __mt_menu_bb_repo_create \
+    "Show Repository Settings (bb-repo-show)" __mt_menu_bb_repo_show \
     "Read Confluence Page (conf-get)" __mt_menu_conf_get \
     "Update Confluence Page (conf-put)" __mt_menu_conf_put \
     "Search Confluence (conf-search)" __mt_menu_conf_search
