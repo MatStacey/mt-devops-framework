@@ -341,6 +341,21 @@ __mt_menu_tf_state_summary() { __mt_menu_prompt_arg "gs:// bucket, prefix or .tf
 __mt_menu_conftest() { __mt_menu_prompt_arg "File(s) to test against policy/" mt-conftest; }
 __mt_menu_conftest_verify() { mt-conftest --verify; }
 __mt_menu_gcs_summary() { __mt_menu_prompt_arg "GCS location (gs://bucket[/prefix])" gcl-gcs-summary; }
+__mt_menu_gcl_credential_audit() {
+  local input project days
+  local -a args=()
+  read -r -p "Projects, space-separated (blank for the active one, 'all' for every project): " input < /dev/tty
+  if [ "$input" = "all" ]; then
+    args+=(--all-projects)
+  else
+    for project in $input; do
+      args+=(-p "$project")
+    done
+  fi
+  read -r -p "Look-back in days (blank for the default): " days < /dev/tty
+  [ -z "$days" ] || args+=(--days "$days")
+  gcl-credential-audit "${args[@]}"
+}
 __mt_menu_gcl_image_lineage() {
   local input project before
   local -a args=()
@@ -876,7 +891,8 @@ __mt_menu_gcp_iam() {
     "Can a Member Do X? (gcl-iam-can)" __mt_menu_gcl_iam_can \
     "List Org Policies (gcl-org-policies)" gcl-org-policies \
     "List Service Accounts (gcl-iam-ls)" __mt_menu_gcl_iam_ls \
-    "Audit Service Account Trust (gcl-sa-audit)" gcl-sa-audit
+    "Audit Service Account Trust (gcl-sa-audit)" gcl-sa-audit \
+    "Audit Unused Keys and API Keys (gcl-credential-audit)" __mt_menu_gcl_credential_audit
 }
 
 #######################################

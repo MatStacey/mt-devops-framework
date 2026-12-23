@@ -11,6 +11,15 @@ This configuration adheres to DRY principles, relies on native Bash and standalo
 
 ## 🚀 Recent Updates & Enhancements
 
+- Added `gcl-credential-audit [-p <project>]... [--all-projects] [--days N] [--json]`, which finds user-managed service account keys and API keys that haven't been used, across projects, from Cloud Monitoring. It works even when Policy Analyzer is disabled.
+  - Service account key usage comes from `iam.googleapis.com/service_account/key/authn_events_count`, per key ID.
+  - API key usage comes from `serviceruntime.googleapis.com/api/request_count` on `consumed_api`, per `apikey:<uid>` credential.
+  - Each credential gets one row: `project<TAB>kind<TAB>owner<TAB>id<TAB>created<TAB>expires<TAB>state<TAB>restrictions<TAB>status`, with status `used (<last seen day>)`, `unused <N>d` or `unknown`.
+  - Monitoring keeps about 42 days, so a longer `--days` is read as 42 and reported as `unused 42d (retention window)` rather than claiming more.
+  - An API key is only called unused when the project shows usage for other API keys; otherwise it's `unknown`.
+  - A denied or disabled source makes the affected credentials `unknown`, the other projects still print, and the exit code is 5.
+
+  Key material and API key strings are never read or printed. Read-only; it never disables or deletes anything. In `mt-menu` under IAM & Org Policies.
 - Added `gcl-image-lineage [-p <project>]... [--all-projects] [--before <date>] [--image <regex>] [--json]`, which traces each Compute Engine VM and instance template back to its boot image across projects. It joins running VMs (through their boot disks), instance templates, managed instance groups (every version, canaries included) and the images they use, including images shared from other projects and image families. Each VM or template gets one row: `project<TAB>kind<TAB>location<TAB>name<TAB>mig<TAB>template<TAB>image<TAB>family<TAB>image_project<TAB>age_days<TAB>state<TAB>flags`. Flags are:
   - BEFORE: older than `--before`.
   - DEPRECATED, OBSOLETE or DELETED.

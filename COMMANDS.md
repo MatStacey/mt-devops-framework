@@ -353,6 +353,11 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `gcl-sa-audit` | GCP: Audit who can act as each service account and Cloud Run service. |
 
+### GCP: Unused credential audit (read-only)
+| Command | Description |
+|---|---|
+| `gcl-credential-audit` | GCP: Audit user-managed service account keys and API keys for use. Lists each |
+
 ### GCP: VPC Network Dependency Inventory
 | Command | Description |
 |---|---|

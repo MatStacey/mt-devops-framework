@@ -63,6 +63,7 @@ gcl-audit-changes
 gcl-auth-check
 gcl-bq-query
 gcl-config
+gcl-credential-audit
 gcl-crf-describe
 gcl-crf-logs
 gcl-crf-ls

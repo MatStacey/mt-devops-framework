@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Wed Dec 23 09:26:29 GMT 2026  
+> Generated: Wed Dec 23 11:14:18 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -7830,6 +7830,133 @@ gcl-sa-audit() {
   work=$(mktemp -d) || return 1
   __mt_gcl_sa_audit_run "$checks" "$expected_pool" "$expected_invokers" "$max_age_days" "$as_json" "$work" "${projects[@]}" || rc=$?
   rm -rf "$work"
+  return "$rc"
+}
+```
+
+### 📂 GCP: Unused credential audit (read-only)
+
+
+#### `gcl-credential-audit`
+
+> GCP: Audit user-managed service account keys and API keys for use. Lists each
+
+```bash
+#######################################
+# GCP: Audit user-managed service account keys and API keys for use. Lists each
+# credential (project, kind, owner, key ID or uid, created, expires, whether its
+# service account or the key is disabled, an API key's restrictions) and says
+# whether it was used in the last --days days, from Cloud Monitoring:
+# iam.googleapis.com/service_account/key/authn_events_count (by key_id) for
+# service account keys and serviceruntime.googleapis.com/api/request_count on
+# consumed_api (by resource label credential_id, "apikey:<uid>") for API keys. Status is "used (<last seen>)",
+# "unused <N>d" or "unknown" (the usage could not be read, or for an API key
+# the project shows no apikey: credential series at all, so absence proves
+# nothing). Monitoring keeps about 6 weeks, so a larger --days is read as the
+# retention window and an unused result says so. Only key IDs and names are
+# read or printed, never key material. Read-only: nothing is disabled or deleted.
+# Usage: gcl-credential-audit [-p <project>]... [--all-projects] [--days <n>] [--json]
+# Options:
+#   -p, --project <id>   Project to audit; repeatable (default: the active gcloud project)
+#   --all-projects       Every project the account can list (cannot be combined with -p)
+#   --days <n>           Look-back in days (default: 90, limited by Monitoring retention)
+#   --json               Print a JSON array instead of rows
+#   -h, --help           Show this help menu
+# Returns:
+#   0 if everything was read, 1 on bad usage or a failed read,
+#   5 if a read was permission denied or its API disabled (the rest is still printed)
+# Outputs:
+#   "project<TAB>kind<TAB>owner<TAB>id<TAB>created<TAB>expires<TAB>state<TAB>restrictions<TAB>status"
+#   rows, kind being sa_key or api_key
+#######################################
+gcl-credential-audit() {
+  local all_projects="" as_json="" days="$GCL_CRED_DEFAULT_DAYS"
+  local -a projects=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -p | --project | --days)
+        if [ -z "${2:-}" ]; then
+          echo "$GCL_CRED_USAGE" >&2
+          return 1
+        fi
+        if [ "$1" = "--days" ]; then days="$2"; else [[ " ${projects[*]} " == *" $2 "* ]] || projects+=("$2"); fi
+        shift
+        ;;
+      --all-projects) all_projects="1" ;;
+      --json) as_json="1" ;;
+      *)
+        echo "$GCL_CRED_USAGE" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [[ ! "$days" =~ ^[0-9]+$ ]] || [ "$days" -lt 1 ] || [ "$days" -gt "$GCL_CRED_MAX_DAYS" ]; then
+    echo -e "${CB_RED}❌ --days must be a whole number from 1 to ${GCL_CRED_MAX_DAYS}.${C_RESET}" >&2
+    return 1
+  fi
+  if [ -n "$all_projects" ] && [ "${#projects[@]}" -gt 0 ]; then
+    echo -e "${CB_RED}❌ --all-projects cannot be combined with -p.${C_RESET}" >&2
+    return 1
+  fi
+  local project
+  for project in "${projects[@]}"; do
+    [[ "$project" =~ $GCL_PROJECT_ID_REGEX ]] || {
+      echo -e "${CB_RED}❌ Invalid project.${C_RESET}" >&2
+      return 1
+    }
+  done
+  __mt_gcl_preflight || return $?
+
+  local window_days="$days" now window_start window_end
+  if [ "$days" -gt "$GCL_CRED_RETENTION_DAYS" ]; then
+    window_days="$GCL_CRED_RETENTION_DAYS"
+    echo -e "${CB_YELLOW}⚠️  Cloud Monitoring keeps about ${GCL_CRED_RETENTION_DAYS} days; reading ${GCL_CRED_RETENTION_DAYS} and reporting unused within that retention window.${C_RESET}" >&2
+  fi
+  now=$(date +%s)
+  window_end=$(__mt_gcl_rfc3339 "$now")
+  window_start=$(__mt_gcl_rfc3339 $((now - window_days * 86400)))
+
+  local rc=0 step_rc=0 resolved work_dir
+  resolved=$(__mt_gcl_resolve_projects "$all_projects" "${projects[@]}") || step_rc=$?
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  projects=()
+  [ -z "$resolved" ] || mapfile -t projects <<< "$resolved"
+  work_dir=$(mktemp -d) || return 1
+  local file
+  for file in credentials usage usage_status; do
+    : > "${work_dir}/${file}.jsonl"
+  done
+  for project in "${projects[@]}"; do
+    step_rc=0
+    __mt_gcl_cred_inventory "$project" "$work_dir" || step_rc=$?
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+    step_rc=0
+    __mt_gcl_cred_usage "$project" "$work_dir" sa_key "$GCL_CRED_SA_METRIC" "$GCL_CRED_SA_LABEL" "$window_start" "$window_end" || step_rc=$?
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+    step_rc=0
+    __mt_gcl_cred_usage "$project" "$work_dir" api_key "$GCL_CRED_API_METRIC" "$GCL_CRED_API_LABEL" "$window_start" "$window_end" "$GCL_CRED_API_RESOURCE_FILTER" || step_rc=$?
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  done
+
+  local rows
+  rows=$(jq -c --arg part rows --slurpfile credentials "${work_dir}/credentials.jsonl" --slurpfile usage "${work_dir}/usage.jsonl" \
+    --slurpfile usage_status "${work_dir}/usage_status.jsonl" --argjson now "$now" --argjson days "$days" \
+    --argjson retention_days "$GCL_CRED_RETENTION_DAYS" -n -f "$GCL_CRED_JQ" 2> /dev/null) || {
+    rm -rf "$work_dir"
+    return 1
+  }
+  rm -rf "$work_dir"
+  if [ -n "$as_json" ]; then
+    jq '.' <<< "$rows" | __mt_strip_control_chars
+  else
+    jq -r '.[] | [.project, .kind, .owner, .id, .created, .expires, .state, .restrictions, .status] | @tsv' <<< "$rows" | __mt_strip_control_chars
+  fi
+  echo -e "${CB_BLUE}ℹ️  $(jq -r 'length' <<< "$rows") credentials, $(jq -r '[.[] | select(.status | startswith("unused"))] | length' <<< "$rows") unused, $(jq -r '[.[] | select(.status == "unknown")] | length' <<< "$rows") unknown.${C_RESET}" >&2
   return "$rc"
 }
 ```
