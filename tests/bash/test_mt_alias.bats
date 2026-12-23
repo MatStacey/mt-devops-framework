@@ -5,6 +5,8 @@
 # A private alias must land in 40-private/10-aliases.sh (never synced),
 # leave the public 20-aliases.sh untouched, and be updatable via -u.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -21,7 +23,7 @@ setup() {
 @test "mt-alias -p creates the alias in 40-private/10-aliases.sh" {
   printf 'pa\necho hi\nTest\nDesc\n' | mt-alias -p > /dev/null
   grep -qF "alias pa='echo hi'" "$private_file"
-  ! grep -q "alias pa=" "$HOME/.bash.d/02-utilities/20-aliases.sh"
+  run -1 grep -q "alias pa=" "$HOME/.bash.d/02-utilities/20-aliases.sh"
 }
 
 @test "mt-alias -p rejects a name that already exists publicly" {
@@ -34,5 +36,5 @@ setup() {
   printf 'pa\necho hi\nTest\nDesc\n' | mt-alias -p > /dev/null
   printf 'echo bye\nTest\nDesc\n' | mt-alias -u pa > /dev/null
   grep -qF "alias pa='echo bye'" "$private_file"
-  ! grep -qF "echo hi" "$private_file"
+  run -1 grep -qF "echo hi" "$private_file"
 }

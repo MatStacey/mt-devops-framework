@@ -7,6 +7,8 @@
 # fixtures per project; STUB_DENY_PROJECT makes one project fail with a
 # permission error; STUB_FULL makes every project return limit entries.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -200,7 +202,7 @@ read_call() {
   [ "$status" -eq 1 ]
   run gcl-audit-changes --bogus
   [ "$status" -eq 1 ]
-  ! grep -q 'logging read' "$CALLS" 2> /dev/null
+  run ! grep -q 'logging read' "$CALLS" 2> /dev/null
 }
 
 @test "gcl-audit-changes -h shows help" {
@@ -349,7 +351,7 @@ read_call() {
   [ "$status" -eq 1 ]
   run gcl-logging-search needle --bogus
   [ "$status" -eq 1 ]
-  ! grep -q 'logging read' "$CALLS" 2> /dev/null
+  run ! grep -q 'logging read' "$CALLS" 2> /dev/null
 }
 
 @test "inventory renders all five sections for a project" {

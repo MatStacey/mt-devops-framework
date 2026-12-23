@@ -5,6 +5,8 @@
 # mt-http is replaced by a function that logs its arguments and serves
 # fixtures chosen by URL (two environments, three deployments, two pipelines).
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -67,14 +69,14 @@ setup() {
   [ "$status" -eq 0 ]
   [ "$(grep -c 'pipelines/' "$HTTP_LOG")" -eq 1 ]
   grep -q 'pipelines/%7Bp-new%7D' "$HTTP_LOG"
-  ! grep -q 'p-old' "$HTTP_LOG"
+  run -1 grep -q 'p-old' "$HTTP_LOG"
 }
 
 @test "an unknown environment exits 1 before any deployment request" {
   run bb-deployments -r ws/r -e nope
   [ "$status" -eq 1 ]
   [[ "$output" == *"No environment named 'nope'"* ]]
-  ! grep -q 'deployments/' "$HTTP_LOG"
+  run -1 grep -q 'deployments/' "$HTTP_LOG"
 }
 
 @test "bad usage exits 1" {

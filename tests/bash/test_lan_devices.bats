@@ -5,6 +5,8 @@
 # arp.exe, arp, ip, powershell.exe, wslpath and python3 are stubs on PATH that
 # serve fixture output and log their argv.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -134,7 +136,7 @@ STUB
   [[ "$output" == *$'192.168.1.20\tTvOS/1.0\tssdp:all\thttp://192.168.1.20:8080/e.xml'* ]]
   [[ "$output" == *$'192.168.1.20\tTvOS/1.0\tupnp:rootdevice\thttp://192.168.1.20:8080/d.xml'* ]]
   [ "$(grep -c '192.168.1.3' <<< "$output")" -eq 1 ]
-  ! grep -q 'python3' "$CALLS"
+  run -1 grep -q 'python3' "$CALLS"
 }
 
 @test "--ssdp on Linux runs the Python script, honours --timeout and strips control characters" {
@@ -142,7 +144,7 @@ STUB
   [ "$status" -eq 0 ]
   grep -qF -- 'ssdp_discover.py --address 239.255.255.250 --port 1900 --timeout 5' "$CALLS"
   [[ "$output" != *$'\033'* ]]
-  ! grep -q 'powershell.exe' "$CALLS"
+  run -1 grep -q 'powershell.exe' "$CALLS"
 }
 
 @test "an empty section prints a none line" {

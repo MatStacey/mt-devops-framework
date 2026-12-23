@@ -102,11 +102,11 @@ row() { grep -F "$1" <<< "$output" | head -1; }
 
   [ "$status" -eq 0 ]
   [ "$(grep -c 'dataflow jobs list' "$CALLS")" -eq 2 ]
-  ! grep -q -- '--region' "$CALLS"
-  ! grep -qE 'compute instances|dataflow jobs describe' "$CALLS"
   [[ "$(row j1)" == $'proj-a\teurope-west1\tstream-a\tj1\tstreaming\t2.50.0\tjava:11.0.20\tn2-standard-4×3\t3' ]]
   [[ "$(row j2)" == $'proj-a\tus-central1\tbatch-b\tj2\tbatch\t2.51.0\tpython:3.11\tnone\t0' ]]
   [[ "$output" == *$'proj-c\teurope-west1\tonly-c\tk1\tbatch\tunknown\tunknown\tnone\t0'* ]]
+  run -1 grep -q -- '--region' "$CALLS"
+  run -1 grep -qE 'compute instances|dataflow jobs describe' "$CALLS"
 }
 
 @test "a Prime worker that exists only in Asset Inventory is counted" {
@@ -119,7 +119,7 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   run --separate-stderr gcl-dataflow-inventory -p proj-a
 
   [[ "$(row j3)" == *$'\t2.49.0\tunknown\t'* ]]
-  ! grep -qE $'\t\t|\t$' <<< "$output"
+  run -1 grep -qE $'\t\t|\t$' <<< "$output"
 }
 
 @test "a job with no asset has unknown SDK and runtime" {

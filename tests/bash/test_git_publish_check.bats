@@ -4,6 +4,8 @@
 # ------------------------------------------
 # gitleaks and gh are stubs on PATH that log their argv; the repo is real.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -146,7 +148,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>"
   run git-publish-check --make-public
   [ "$status" -eq 1 ]
   [[ "$output" == *"--yes"* ]]
-  ! grep -q 'repo edit' "$GH_LOG"
+  run -1 grep -q 'repo edit' "$GH_LOG"
 }
 
 @test "--make-public on an already public repo does not edit it" {
@@ -154,7 +156,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>"
   STUB_GH_VISIBILITY=PUBLIC run git-publish-check --make-public --yes
   [ "$status" -eq 0 ]
   [[ "$output" == *"already public"* ]]
-  ! grep -q 'repo edit' "$GH_LOG"
+  run -1 grep -q 'repo edit' "$GH_LOG"
 }
 
 @test "--make-public exits 1 when gh cannot read the repository" {

@@ -7,6 +7,8 @@
 # states (STUB_STATES, space-separated "STATE[/RESULT]", last one repeats).
 # PAUSED is a run held at a manual step, shaped as the real API returns it.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -116,14 +118,14 @@ setup() {
   [[ "$output" == *"Triggered pipeline #61 {p-1}"* ]]
   grep -qF '"target":{"type":"pipeline_ref_target","ref_type":"branch","ref_name":"feat/x","selector":{"type":"custom","pattern":"deploy-stage"}}' "$HTTP_LOG"
   grep -q 'repositories/ws/r/pipelines/$' "$HTTP_LOG"
-  ! grep -qF '"variables"' "$HTTP_LOG"
+  run -1 grep -qF '"variables"' "$HTTP_LOG"
 }
 
 @test "a commit run posts a commit target without a selector" {
   run bb-pipeline-run -r ws/r --commit abc1234 --yes
   [ "$status" -eq 0 ]
   grep -qF '"target":{"type":"pipeline_commit_target","commit":{"type":"commit","hash":"abc1234"}}' "$HTTP_LOG"
-  ! grep -qF 'selector' "$HTTP_LOG"
+  run -1 grep -qF 'selector' "$HTTP_LOG"
 }
 
 @test "variables are sent, and a secured one is read from the environment, not the command line" {
@@ -132,7 +134,7 @@ setup() {
   grep -qF '{"key":"ENV","value":"stage","secured":false}' "$HTTP_LOG"
   grep -qF '{"key":"DEPLOY_TOKEN","value":"s3cr3t-value","secured":true}' "$HTTP_LOG"
   [[ "$output" != *s3cr3t-value* ]]
-  ! grep -F 's3cr3t-value' "$HTTP_LOG" | grep -vq '^{'
+  if grep -F 's3cr3t-value' "$HTTP_LOG" | grep -vq '^{'; then false; fi
 }
 
 @test "without --yes and without a terminal it refuses and makes no request" {
@@ -202,7 +204,7 @@ setup() {
   PATH="$BATS_TEST_TMPDIR/shim:$PATH" DEPLOY_TOKEN="s3cr3t-value" run bb-pipeline-run -r ws/r --branch main --secured-var DEPLOY_TOKEN --yes
   [ "$status" -eq 0 ]
   [ -s "$BATS_TEST_TMPDIR/jq_argv" ]
-  ! grep -q 's3cr3t-value' "$BATS_TEST_TMPDIR/jq_argv"
+  run -1 grep -q 's3cr3t-value' "$BATS_TEST_TMPDIR/jq_argv"
   grep -qF '"value":"s3cr3t-value","secured":true' "$HTTP_LOG"
 }
 
@@ -249,7 +251,7 @@ setup() {
   STUB_STATES="IN_PROGRESS" run bb-pipelines -r ws/r 42 --wait --timeout 1
   [ "$status" -eq 124 ]
   [[ "$output" != *"Build"* ]]
-  ! grep -q 'steps/' "$HTTP_LOG"
+  run -1 grep -q 'steps/' "$HTTP_LOG"
 }
 
 @test "bb-pipelines --wait passes through the API code when polls keep failing" {

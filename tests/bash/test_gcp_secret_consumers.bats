@@ -94,7 +94,7 @@ STUB
 
 assert_no_value() {
   [[ "$output${stderr:-}" != *"$PLAIN"* ]] || return 1
-  ! grep -q "$PLAIN" "$CALLS"
+  run -1 grep -q "$PLAIN" "$CALLS"
 }
 
 row() {

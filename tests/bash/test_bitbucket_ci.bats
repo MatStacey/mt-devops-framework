@@ -213,7 +213,7 @@ setup() {
   chmod +x "$BATS_TEST_TMPDIR/shim/jq"
   PATH="$BATS_TEST_TMPDIR/shim:$PATH" bb-var -r ws/r add --secured TOKEN <<< "s3cret-value"
   [ -s "$BATS_TEST_TMPDIR/jq_argv" ]
-  ! grep -q 's3cret-value' "$BATS_TEST_TMPDIR/jq_argv"
+  run -1 grep -q 's3cret-value' "$BATS_TEST_TMPDIR/jq_argv"
   grep -qF '"value":"s3cret-value"' "$HTTP_LOG"
 }
 
@@ -738,7 +738,7 @@ resume_and_wait_stub() {
   run --separate-stderr bb-pipelines -r ws/r 42 --log 2
 
   [ "$status" -eq 0 ]
-  ! grep -q 'store.example.test' "$HTTP_LOG"
+  run -1 grep -q 'store.example.test' "$HTTP_LOG"
 }
 
 @test "a step with no stored log gets one plain line and exit 4" {

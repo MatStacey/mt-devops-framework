@@ -6,6 +6,8 @@
 # body, and serves Firestore fixtures by URL; STUB_REST_DENY makes it fail
 # with a permission error.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -121,7 +123,7 @@ docs="projects/proj-a/databases/(default)/documents"
   [ "$output" = "42" ]
   grep -q 'documents:runAggregationQuery$' "$HTTP_LOG"
   grep -qF '"aggregations":[{"alias":"count","count":{}}]' "$HTTP_LOG"
-  ! grep -qF '"limit"' "$HTTP_LOG"
+  run -1 grep -qF '"limit"' "$HTTP_LOG"
 }
 
 @test "a denied read exits 5 and names the permission" {

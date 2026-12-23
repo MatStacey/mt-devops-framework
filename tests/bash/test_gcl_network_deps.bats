@@ -163,15 +163,15 @@ kinds_of() { cut -f1,2 <<< "$output"; }
   [ "$(grep -c 'vpc-access connectors list --region=europe-west2' "$CALLS")" -eq 1 ]
   [ "$(grep -c 'scheduler jobs list --location=europe-west1' "$CALLS")" -eq 1 ]
   [ "$(grep -c 'scheduler jobs list --location=europe-west2' "$CALLS")" -eq 1 ]
-  ! grep -q 'us-central1' "$CALLS"
   [[ "$stderr" == *"Regions checked: europe-west1 europe-west2"* ]]
+  run -1 grep -q 'us-central1' "$CALLS"
 }
 
 @test "-r restricts the regional lists to the given regions" {
   run --separate-stderr gcl-network-deps legacy-net -r europe-west1
   [ "$(grep -c 'vpc-access connectors list' "$CALLS")" -eq 1 ]
-  ! grep -q 'connectors list --region=europe-west2' "$CALLS"
-  ! grep -q 'scheduler jobs list --location=europe-west2' "$CALLS"
+  run -1 grep -q 'connectors list --region=europe-west2' "$CALLS"
+  run -1 grep -q 'scheduler jobs list --location=europe-west2' "$CALLS"
 }
 
 @test "--all-regions uses the project's own location lists" {
