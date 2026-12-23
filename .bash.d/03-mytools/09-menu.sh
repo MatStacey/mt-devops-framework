@@ -1155,6 +1155,16 @@ __mt_menu_utilities_encoding() {
     "Decode Base64 Text (base64-dec)" __mt_menu_base64_decode
 }
 
+__mt_menu_win_screenshot() {
+  local title index
+  local -a args=()
+  read -r -p "Window title glob (e.g. *Notepad*): " title < /dev/tty
+  [ -n "$title" ] || return 1
+  read -r -p "Match number if several windows match (blank for none): " index < /dev/tty
+  [ -z "$index" ] || args+=(--index "$index")
+  mt-win-screenshot "$title" "${args[@]}"
+}
+
 #######################################
 # System: "General Utilities" -> "Inspection & History" submenu
 #######################################
@@ -1165,7 +1175,8 @@ __mt_menu_utilities_inspection() {
     "Show Command History (mt-cmd-history)" mt-cmd-history \
     "Run/Save Clipboard Code (mt-apply)" mt-apply \
     "Check HTML Tags & Anchors (mt-html-check)" __mt_menu_html_check \
-    "Make an HTTP Request (mt-http)" __mt_menu_http
+    "Make an HTTP Request (mt-http)" __mt_menu_http \
+    "Screenshot a Windows Window from WSL (mt-win-screenshot)" __mt_menu_win_screenshot
 }
 
 #######################################
