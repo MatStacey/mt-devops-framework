@@ -70,8 +70,8 @@ __mt_bb_repo_area_file() {
 # Arguments:
 #   $1 - workspace/repo
 # Returns:
-#   0 on success, 1 if the repository cannot be read, the failing code on a
-#   non-403/404 error
+#   0 on success, otherwise mt-http's code (the repository itself, or any area
+#   other than a 403/404 one, could not be read)
 # Outputs:
 #   JSON object on stdout; warnings for unreadable areas on stderr
 #######################################
@@ -116,7 +116,9 @@ __mt_bb_repo_areas() {
 
   local env_vars_file="${work_dir}/env_vars.json" env_uuid env_name var_file env_index=0
   printf '{}' > "$env_vars_file"
-  if [ "$(jq -r 'if type == "array" then "ok" else "" end' "${work_dir}/environments.json")" = "ok" ]; then
+  if [ "$(jq -r 'if type == "string" then . else "" end' "${work_dir}/environments.json")" = "unreadable" ]; then
+    printf '"unreadable"' > "$env_vars_file"
+  elif [ "$(jq -r 'if type == "array" then "ok" else "" end' "${work_dir}/environments.json")" = "ok" ]; then
     while IFS=$'\t' read -r env_uuid env_name; do
       [ -n "$env_uuid" ] || continue
       env_index=$((env_index + 1))

@@ -67,7 +67,13 @@ setup() {
         echo '{"enabled":true}'
         ;;
       */deployments_config/environments/*/variables*) echo '{"values":[{"key":"DEPLOY_KEY","secured":true,"value":"leak-env-secret"},{"key":"REGION","secured":false,"value":"leak-region"}]}' ;;
-      */environments/*) echo '{"values":[{"uuid":"{e1}","name":"Production","environment_type":{"name":"Production"}}]}' ;;
+      */environments/*)
+        [ -z "${STUB_ENVIRONMENTS_ERR:-}" ] || {
+          fail_with "$STUB_ENVIRONMENTS_ERR"
+          return 4
+        }
+        echo '{"values":[{"uuid":"{e1}","name":"Production","environment_type":{"name":"Production"}}]}'
+        ;;
       */effective-default-reviewers*) echo '{"values":[{"reviewer_type":"repository","user":{"display_name":"Rita Reviewer"}}]}' ;;
       */commits/*) echo '{"values":[{"hash":"0123456789abcdef0123","date":"2026-12-01T10:00:00+00:00"}]}' ;;
       */repositories/ws/a | */repositories/ws/b)
@@ -170,4 +176,13 @@ non_get_calls() { grep -c -e ' -X ' -e ' -d ' "$HTTP_LOG" || true; }
   [ "$status" -eq 1 ]
 
   [ ! -s "$HTTP_LOG" ]
+}
+
+@test "unreadable environments make the environment variables unreadable too" {
+  STUB_ENVIRONMENTS_ERR=403 run --separate-stderr bb-repo-show -r ws/a
+
+  [ "$status" -eq 5 ]
+  [[ "$output" == *$'## environments\nunreadable'* ]]
+  [[ "$output" == *$'## environment-variables\nunreadable'* ]]
+  [[ "$output" == *"## repository-variables"* ]]
 }
