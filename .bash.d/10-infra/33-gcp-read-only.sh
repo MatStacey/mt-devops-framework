@@ -25,6 +25,9 @@ GCL_PROJECT_ID_REGEX='^[a-z0-9][a-z0-9:.-]*$'
 GCL_PARTIAL_RESULT_REGEX='did not respond|unreachable'
 # gcloud's own test for a disabled API (api_lib/util/api_enablement.py)
 GCL_API_DISABLED_REGEX='Enable it by visiting https://console\.(cloud|developers)\.google\.com/apis/api/'
+GCL_API_DISABLED_PROJECT_REGEX='overview[?]project=([^[:space:]&"'"'"']+)'
+GCL_QUOTA_PROJECT_CURRENT="CURRENT_PROJECT"
+GCL_QUOTA_PROJECT_WORKAROUND="CLOUDSDK_BILLING_QUOTA_PROJECT=CURRENT_PROJECT"
 GCL_RFC3339_FORMAT="%Y-%m-%dT%H:%M:%SZ"
 GCL_RFC3339_REGEX='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
 
@@ -208,9 +211,49 @@ __mt_gcl_time_filter() {
 }
 
 #######################################
+# GCP: Print the configured billing quota project, if there is a real one
+# Outputs:
+#   The project from CLOUDSDK_BILLING_QUOTA_PROJECT or billing/quota_project;
+#   nothing if unset or CURRENT_PROJECT
+#######################################
+__mt_gcl_quota_project() {
+  local quota="${CLOUDSDK_BILLING_QUOTA_PROJECT:-}"
+  [ -n "$quota" ] || quota=$(gcloud config get-value billing/quota_project 2> /dev/null)
+  [ -n "$quota" ] && [ "$quota" != "$GCL_QUOTA_PROJECT_CURRENT" ] && echo "$quota"
+  return 0
+}
+
+#######################################
+# GCP: Say whether a gcloud error means an API is disabled in the TARGET project.
+# The error names the project the API is disabled in (its activation URL's
+# ?project=), which is the billing quota project when one is set, not
+# necessarily the target; that case is reported as a failure, never a skip.
+# Arguments:
+#   $1 - Target project (may be empty), $2 - The error text
+# Returns:
+#   0 if the API is disabled in the target (nothing to read there),
+#   1 if the error is not a disabled-API error,
+#   2 if it is disabled in the quota project instead (already reported)
+#######################################
+__mt_gcl_api_disabled_in_target() {
+  local project="$1" err="$2" named quota
+  grep -qE "$GCL_API_DISABLED_REGEX" <<< "$err" || return 1
+  [ -n "$project" ] || return 0
+  [[ "$err" =~ $GCL_API_DISABLED_PROJECT_REGEX ]] && named="${BASH_REMATCH[1]}"
+  [ -n "${named:-}" ] && [ "$named" != "$project" ] || return 0
+  quota=$(__mt_gcl_quota_project)
+  [ -n "$quota" ] && [ "$named" = "$quota" ] || return 0
+  printf '%b🚨 The API is disabled in the quota project %s, so %s could not be read. Set %s to bill each project itself.%b\n' \
+    "$CB_RED" "$quota" "$project" "$GCL_QUOTA_PROJECT_WORKAROUND" "$C_RESET" >&2
+  return 2
+}
+
+#######################################
 # GCP: Run a gcloud command and pass its JSON straight through jq, so what the
 # filter drops (secret and plain env values) is never held or saved. jq's own
 # errors are dropped, as they can quote the input, and gcloud keeps no log file.
+# An API disabled in the target project is a skip; one disabled in the billing
+# quota project instead is a failure naming both (see __mt_gcl_api_disabled_in_target).
 # Arguments:
 #   $1 - What is being attempted, $2... - jq arguments, "--", gcloud arguments
 # Returns:
@@ -221,7 +264,7 @@ __mt_gcl_time_filter() {
 #   jq's output; a note on stderr when the API is not enabled
 #######################################
 __mt_gcl_read_filtered() {
-  local context="$1" err_file rc=0
+  local context="$1" err_file rc=0 project="" arg disabled_rc=0
   local -a filter=()
   shift
   while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
@@ -229,15 +272,23 @@ __mt_gcl_read_filtered() {
     shift
   done
   shift
+  for arg in "$@"; do
+    case "$arg" in --project=*) project="${arg#--project=}" ;; esac
+  done
   err_file=$(mktemp) || return 1
   (
     set -o pipefail
     CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 gcloud "$@" --format=json --quiet 2> "$err_file" |
       jq "${filter[@]}" 2> /dev/null
   ) || rc=$?
-  if [ "$rc" -ne 0 ] && grep -qE "$GCL_API_DISABLED_REGEX" "$err_file"; then
+  if [ "$rc" -ne 0 ]; then
+    __mt_gcl_api_disabled_in_target "$project" "$(cat "$err_file")" || disabled_rc=$?
+  fi
+  if [ "$rc" -ne 0 ] && [ "$disabled_rc" -eq 0 ]; then
     echo -e "${CB_BLUE}⏭️  Skipped ${context}: its API is not enabled there.${C_RESET}" >&2
     rc=0
+  elif [ "$rc" -ne 0 ] && [ "$disabled_rc" -eq 2 ]; then
+    rc=1
   elif [ "$rc" -ne 0 ]; then
     __mt_gcl_report_failure "$context" "$(cat "$err_file")"
     rc=$?
