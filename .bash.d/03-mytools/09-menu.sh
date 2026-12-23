@@ -341,6 +341,21 @@ __mt_menu_tf_state_summary() { __mt_menu_prompt_arg "gs:// bucket, prefix or .tf
 __mt_menu_conftest() { __mt_menu_prompt_arg "File(s) to test against policy/" mt-conftest; }
 __mt_menu_conftest_verify() { mt-conftest --verify; }
 __mt_menu_gcs_summary() { __mt_menu_prompt_arg "GCS location (gs://bucket[/prefix])" gcl-gcs-summary; }
+__mt_menu_gcl_image_lineage() {
+  local input project before
+  local -a args=()
+  read -r -p "Projects, space-separated (blank for the active one, 'all' for every project): " input < /dev/tty
+  if [ "$input" = "all" ]; then
+    args+=(--all-projects)
+  else
+    for project in $input; do
+      args+=(-p "$project")
+    done
+  fi
+  read -r -p "Flag images created before (YYYY-MM-DD, blank for none): " before < /dev/tty
+  [ -z "$before" ] || args+=(--before "$before")
+  gcl-image-lineage "${args[@]}"
+}
 __mt_menu_gcl_peering_preflight() {
   local left right
   read -r -p "First network (<project>/<network>): " left < /dev/tty
@@ -871,7 +886,8 @@ __mt_menu_gcp_compute() {
   __mt_menu_submenu "🖥️  Compute Engine" \
     "List VM Instances (gce-ls)" __mt_menu_gce_ls \
     "SSH into Instance (gce-ssh)" __mt_menu_gce_ssh \
-    "Diagnose Managed Instance Group (gcl-mig-diagnose)" __mt_menu_gcl_mig_diagnose
+    "Diagnose Managed Instance Group (gcl-mig-diagnose)" __mt_menu_gcl_mig_diagnose \
+    "Image Lineage of VMs and Templates (gcl-image-lineage)" __mt_menu_gcl_image_lineage
 }
 
 #######################################

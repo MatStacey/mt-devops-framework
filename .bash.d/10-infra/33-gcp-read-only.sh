@@ -46,6 +46,31 @@ __mt_gcl_merge_rc() {
 }
 
 #######################################
+# GCP: Resolve the projects a cross-project command works on
+# Arguments:
+#   $1 - Non-empty to use every project the account can list, $2... - explicit projects
+# Returns:
+#   0 on success, otherwise the failure of listing projects (1 if none were found)
+# Outputs:
+#   One project per line: every listed project, the explicit ones, or the active project
+#######################################
+__mt_gcl_resolve_projects() {
+  local all="$1" listed rc=0
+  shift
+  if [ -z "$all" ]; then
+    if [ "$#" -gt 0 ]; then printf '%s\n' "$@"; else gcl-get-project; fi
+    return 0
+  fi
+  listed=$(__mt_gcl_read_filtered "listing projects" -r '.[].projectId' -- projects list) || rc=$?
+  if [ -z "$listed" ]; then
+    [ "$rc" -ne 0 ] || echo -e "${CB_RED}❌ No projects were listed.${C_RESET}" >&2
+    return "$(__mt_gcl_merge_rc "$rc" 1)"
+  fi
+  printf '%s\n' "$listed"
+  return "$rc"
+}
+
+#######################################
 # GCP: Verify the gcloud token is usable before a read-only call
 # Returns:
 #   0 if usable, otherwise gcl-auth-check's exit code (remedy already printed)

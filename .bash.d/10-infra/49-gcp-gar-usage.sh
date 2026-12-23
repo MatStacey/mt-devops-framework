@@ -251,11 +251,11 @@ gcl-gar-usage() {
   __mt_gcl_preflight || return $?
 
   local rc=0 step_rc=0
-  if [ -n "$all_projects" ]; then
-    mapfile -t projects < <(__mt_gcl_read_filtered "listing projects" -r '.[].projectId' -- projects list) || step_rc=$?
-    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
-  fi
-  [ "${#projects[@]}" -gt 0 ] || [ -n "$all_projects" ] || projects=("$(gcl-get-project)")
+  local resolved
+  resolved=$(__mt_gcl_resolve_projects "$all_projects" "${projects[@]}") || step_rc=$?
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  projects=()
+  [ -z "$resolved" ] || mapfile -t projects <<< "$resolved"
   local -a scanned=("${projects[@]}")
   for project in "${consumers[@]}"; do
     [[ " ${scanned[*]} " == *" ${project} "* ]] || scanned+=("$project")

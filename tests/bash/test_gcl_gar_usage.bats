@@ -241,6 +241,13 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   ! grep -qiE 'delete|remove|--clean' "$CALLS"
 }
 
+@test "--all-projects with no projects listed is a failure, not an empty all-clear" {
+  run --separate-stderr gcl-gar-usage --all-projects
+
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"No projects were listed"* ]]
+}
+
 @test "bad usage makes no gcloud call" {
   run gcl-gar-usage -p 'bad project!'
   [ "$status" -eq 1 ]

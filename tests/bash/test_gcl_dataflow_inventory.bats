@@ -66,7 +66,10 @@ case "$1 $2 $3" in
       fi
     fi
     ;;
-  "projects list "*) echo '[{"projectId":"proj-a"},{"projectId":"proj-c"}]' ;;
+  "projects list "*)
+    [ -z "${STUB_PROJECTS_DENIED:-}" ] || denied
+    echo '[{"projectId":"proj-a"},{"projectId":"proj-c"}]'
+    ;;
   *) echo '[]' ;;
 esac
 STUB
@@ -168,6 +171,13 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   grep -q 'projects list' "$CALLS"
   [[ "$output" == *"only-c"* ]]
   [[ "$output" == *"stream-a"* ]]
+}
+
+@test "--all-projects with a denied project listing prints nothing and exits 5" {
+  STUB_PROJECTS_DENIED=1 run --separate-stderr gcl-dataflow-inventory --all-projects
+
+  [ "$status" -eq 5 ]
+  [ -z "$output" ]
 }
 
 @test "bad usage makes no gcloud call" {

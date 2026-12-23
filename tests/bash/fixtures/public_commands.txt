@@ -85,6 +85,7 @@ gcl-iam-can
 gcl-iam-keys
 gcl-iam-ls
 gcl-iam-show
+gcl-image-lineage
 gcl-lb-tls-audit
 gcl-logging-read
 gcl-logging-search
