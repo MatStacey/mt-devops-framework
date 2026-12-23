@@ -25,10 +25,13 @@ denied() {
   exit 1
 }
 case "$1 $2 $3" in
-  "storage buckets describe") echo '{"metadata":{"projectNumber":"123456"}}' ;;
+  "storage buckets describe")
+    if [ -n "${STUB_NO_PROJECT_NUMBER:-}" ]; then echo '{"metadata":{}}'; else echo '{"metadata":{"projectNumber":"123456"}}'; fi
+    ;;
   "projects describe 123456") echo '{"projectId":"proj-a"}' ;;
   "storage buckets get-iam-policy")
     [ -z "${STUB_BUCKET_DENIED:-}" ] || denied
+    [ -z "${STUB_BUCKET_EMPTY:-}" ] || exit 0
     policy="${STUB_BUCKET_POLICY:-}"
     [ -n "$policy" ] || policy='{"bindings":[{"role":"roles/storage.objectViewer","members":["'"$SA"'"]}]}'
     echo "$policy"
@@ -197,4 +200,19 @@ STUB
   [ "$status" -eq 1 ]
 
   [ ! -s "$CALLS" ]
+}
+
+@test "a bucket whose project cannot be resolved gives unknown, not no" {
+  STUB_NO_PROJECT_NUMBER=1 run --separate-stderr gcl-iam-can -m "$SA" --permission storage.buckets.get --bucket state-bkt
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *$'storage.buckets.get\tunknown'* ]]
+  [[ "$stderr" == *"bucket's project is unknown"* ]]
+}
+
+@test "a policy read that returns nothing is unread, not an empty policy" {
+  STUB_BUCKET_EMPTY=1 run --separate-stderr gcl-iam-can -m "$SA" --permission storage.buckets.get --bucket state-bkt
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *$'storage.buckets.get\tunknown'* ]]
 }

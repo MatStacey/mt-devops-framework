@@ -152,7 +152,11 @@ gcl-iam-can() {
         project=$(__mt_gcl_read_filtered "resolving project ${project_number}" -r '.projectId // empty' -- projects describe "$project_number") || step_rc=$?
       fi
       [ "$step_rc" -ne 0 ] && rc="$step_rc"
-      [ -n "$project" ] || echo -e "${CB_YELLOW}⚠️  The bucket's project is unknown (pass -p); the project policy was not read.${C_RESET}" >&2
+      if [ -z "$project" ]; then
+        [ "$rc" -eq 0 ] && rc=1
+        denied+=(project)
+        echo -e "${CB_YELLOW}⚠️  The bucket's project is unknown (pass -p); the project policy was not read.${C_RESET}" >&2
+      fi
     fi
     step_rc=0
     __mt_gcl_iam_can_policy bucket "${work_dir}/scope.bucket.json" "reading the IAM policy of gs://${bucket}" \
@@ -163,6 +167,9 @@ gcl-iam-can() {
       denied+=(bucket)
     elif [ -s "${work_dir}/scope.bucket.json" ]; then
       scope_files+=("${work_dir}/scope.bucket.json")
+    else
+      [ "$rc" -eq 0 ] && rc=1
+      denied+=(bucket)
     fi
   fi
 
@@ -176,6 +183,9 @@ gcl-iam-can() {
       denied+=(project)
     elif [ -s "${work_dir}/scope.project.json" ]; then
       scope_files+=("${work_dir}/scope.project.json")
+    else
+      [ "$rc" -eq 0 ] && rc=1
+      denied+=(project)
     fi
 
     local ancestors_ok=false
