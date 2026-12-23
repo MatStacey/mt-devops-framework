@@ -158,6 +158,11 @@ mt-win-screenshot() {
     }
   done
 
+  [ -f "$MT_WIN_SHOT_POWERSHELL" ] || {
+    echo -e "${CB_RED}❌ Helper not found: ${MT_WIN_SHOT_POWERSHELL}${C_RESET}" >&2
+    return 1
+  }
+
   local encoded listing
   encoded=$(printf '%s' "$glob" | base64 | tr -d '\n')
   listing=$(__mt_win_shot_ps -List -TitleGlobBase64 "$encoded") || {

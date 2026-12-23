@@ -227,3 +227,16 @@ STUB
   [ -z "$(trap -p RETURN)" ]
   [ -z "$(ls -A "$WINTEMP")" ]
 }
+
+@test "a missing helper script is an error for both --list and a capture, and PowerShell is never called" {
+  MT_WIN_SHOT_POWERSHELL="$BATS_TEST_TMPDIR/missing.ps1"
+  STUB_WINDOWS="$ONE" run --separate-stderr mt-win-screenshot '*Notepad*' --list
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"Helper not found: ${BATS_TEST_TMPDIR}/missing.ps1"* ]]
+  [ -z "$output" ]
+
+  STUB_WINDOWS="$ONE" run --separate-stderr mt-win-screenshot '*Notepad*' -o "$BATS_TEST_TMPDIR/out/n.png"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"Helper not found"* ]]
+  [ ! -s "$CALLS" ]
+}
