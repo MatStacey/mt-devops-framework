@@ -341,6 +341,21 @@ __mt_menu_tf_state_summary() { __mt_menu_prompt_arg "gs:// bucket, prefix or .tf
 __mt_menu_conftest() { __mt_menu_prompt_arg "File(s) to test against policy/" mt-conftest; }
 __mt_menu_conftest_verify() { mt-conftest --verify; }
 __mt_menu_gcs_summary() { __mt_menu_prompt_arg "GCS location (gs://bucket[/prefix])" gcl-gcs-summary; }
+__mt_menu_gcl_gar_usage() {
+  local input project reply
+  local -a args=()
+  read -r -p "Projects, space-separated (blank for the active one, 'all' for every project): " input < /dev/tty
+  if [ "$input" = "all" ]; then
+    args+=(--all-projects)
+  else
+    for project in $input; do
+      args+=(-p "$project")
+    done
+  fi
+  read -r -p "Show only unreferenced images? [y/N]: " reply < /dev/tty
+  [[ "$reply" =~ ^[Yy] ]] && args+=(--unused-only)
+  gcl-gar-usage "${args[@]}"
+}
 __mt_menu_run_secret_consumers() {
   local pattern input reply
   local -a args=()
@@ -849,7 +864,8 @@ __mt_menu_gcp_storage() {
   __mt_menu_submenu "📦 Storage & Registry" \
     "List Storage Buckets/Contents (gcs-ls)" __mt_menu_gcs_ls \
     "List Artifact Registry Repos (gcl-gar-ls)" __mt_menu_gcl_gar_ls \
-    "Configure Artifact Registry Auth (gcl-gar-docker)" __mt_menu_gcp_gar_docker
+    "Configure Artifact Registry Auth (gcl-gar-docker)" __mt_menu_gcp_gar_docker \
+    "Which Registry Images Are In Use? (gcl-gar-usage)" __mt_menu_gcl_gar_usage
 }
 
 #######################################

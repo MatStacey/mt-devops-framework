@@ -71,6 +71,7 @@ gcl-export-vars
 gcl-firestore
 gcl-gar-docker
 gcl-gar-ls
+gcl-gar-usage
 gcl-gcs-summary
 gcl-get
 gcl-get-project
