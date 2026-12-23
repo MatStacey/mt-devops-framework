@@ -641,6 +641,11 @@ Complex bash functions, framework utilities, and automated workflows.
 | `bb-pipelines` | Bitbucket: List recent pipeline runs, show a run's steps, or print a |
 | `bb-var` | Bitbucket: List or add pipeline variables, repository-wide or per environment. |
 
+### Version Control: Bitbucket Repository Settings (read-only)
+| Command | Description |
+|---|---|
+| `bb-repo-show` | Bitbucket: Show a repository's settings in one read-only view: main branch, |
+
 ### Version Control: Confluence Cloud Read and Write Helpers
 | Command | Description |
 |---|---|
