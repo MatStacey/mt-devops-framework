@@ -264,6 +264,11 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `gcl-mig-diagnose` | GCP: Diagnose a managed instance group that keeps repairing its instances: |
 
+### GCP: Compute Engine image lineage (read-only)
+| Command | Description |
+|---|---|
+| `gcl-image-lineage` | GCP: Show where every VM and instance template gets its boot image from, |
+
 ### GCP: Configuration & Authentication
 | Command | Description |
 |---|---|
