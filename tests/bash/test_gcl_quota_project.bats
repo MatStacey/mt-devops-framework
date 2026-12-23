@@ -66,6 +66,39 @@ STUB
   [[ "$stderr" == *"Skipped"* ]]
 }
 
+@test "the failure names the API that is disabled" {
+  CLOUDSDK_BILLING_QUOTA_PROJECT=quotap STUB_NAMED_PROJECT=quotap run --separate-stderr __mt_gcl_read_filtered "listing widgets" -c . -- widgets list --project=target
+
+  [[ "$stderr" == *"widgets.googleapis.com is disabled in the quota project quotap"* ]]
+}
+
+@test "a read with no project at all and an error naming the quota project is a failure" {
+  CLOUDSDK_BILLING_QUOTA_PROJECT=quotap STUB_NAMED_PROJECT=quotap run --separate-stderr __mt_gcl_read_filtered "listing widgets" -c . -- widgets list
+
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"widgets.googleapis.com is disabled in the quota project quotap, so the data could not be read"* ]]
+  [[ "$stderr" != *"Skipped"* ]]
+}
+
+@test "--project <p> as two arguments is the target, for a skip and for a quota failure" {
+  STUB_NAMED_PROJECT=target run --separate-stderr __mt_gcl_read_filtered "listing widgets" -c . -- widgets list --project target
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"Skipped"* ]]
+
+  CLOUDSDK_BILLING_QUOTA_PROJECT=quotap STUB_NAMED_PROJECT=quotap run --separate-stderr __mt_gcl_read_filtered "listing widgets" -c . -- widgets list --project target
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"so target could not be read"* ]]
+}
+
+@test "CLOUDSDK_CORE_PROJECT is the target when no flag is given" {
+  CLOUDSDK_CORE_PROJECT=quotap CLOUDSDK_BILLING_QUOTA_PROJECT=quotap STUB_NAMED_PROJECT=quotap run --separate-stderr __mt_gcl_read_filtered "listing widgets" -c . -- widgets list
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"Skipped"* ]]
+
+  CLOUDSDK_CORE_PROJECT=target CLOUDSDK_BILLING_QUOTA_PROJECT=quotap STUB_NAMED_PROJECT=quotap run --separate-stderr __mt_gcl_read_filtered "listing widgets" -c . -- widgets list
+  [ "$status" -eq 1 ]
+}
+
 @test "an API named for a project that is neither the target nor the quota project is still a skip" {
   CLOUDSDK_BILLING_QUOTA_PROJECT=quotap STUB_NAMED_PROJECT=third run --separate-stderr __mt_gcl_read_filtered "listing widgets" -c . -- widgets list --project=target
 

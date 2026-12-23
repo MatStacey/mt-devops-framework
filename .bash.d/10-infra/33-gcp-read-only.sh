@@ -26,6 +26,7 @@ GCL_PARTIAL_RESULT_REGEX='did not respond|unreachable'
 # gcloud's own test for a disabled API (api_lib/util/api_enablement.py)
 GCL_API_DISABLED_REGEX='Enable it by visiting https://console\.(cloud|developers)\.google\.com/apis/api/'
 GCL_API_DISABLED_PROJECT_REGEX='overview[?]project=([^[:space:]&"'"'"']+)'
+GCL_API_DISABLED_SERVICE_REGEX='/apis/api/([^/[:space:]]+)/'
 GCL_QUOTA_PROJECT_CURRENT="CURRENT_PROJECT"
 GCL_QUOTA_PROJECT_WORKAROUND="CLOUDSDK_BILLING_QUOTA_PROJECT=CURRENT_PROJECT"
 GCL_RFC3339_FORMAT="%Y-%m-%dT%H:%M:%SZ"
@@ -227,7 +228,9 @@ __mt_gcl_quota_project() {
 # GCP: Say whether a gcloud error means an API is disabled in the TARGET project.
 # The error names the project the API is disabled in (its activation URL's
 # ?project=), which is the billing quota project when one is set, not
-# necessarily the target; that case is reported as a failure, never a skip.
+# necessarily the target; when it names the quota project and that is not the
+# target (which may be unknown), the read failed because of the quota project:
+# a failure, never a skip.
 # Arguments:
 #   $1 - Target project (may be empty), $2 - The error text
 # Returns:
@@ -236,15 +239,16 @@ __mt_gcl_quota_project() {
 #   2 if it is disabled in the quota project instead (already reported)
 #######################################
 __mt_gcl_api_disabled_in_target() {
-  local project="$1" err="$2" named quota
+  local project="$1" err="$2" named quota service="the API" subject="the data"
   grep -qE "$GCL_API_DISABLED_REGEX" <<< "$err" || return 1
-  [ -n "$project" ] || return 0
   [[ "$err" =~ $GCL_API_DISABLED_PROJECT_REGEX ]] && named="${BASH_REMATCH[1]}"
   [ -n "${named:-}" ] && [ "$named" != "$project" ] || return 0
   quota=$(__mt_gcl_quota_project)
   [ -n "$quota" ] && [ "$named" = "$quota" ] || return 0
-  printf '%b🚨 The API is disabled in the quota project %s, so %s could not be read. Set %s to bill each project itself.%b\n' \
-    "$CB_RED" "$quota" "$project" "$GCL_QUOTA_PROJECT_WORKAROUND" "$C_RESET" >&2
+  [[ "$err" =~ $GCL_API_DISABLED_SERVICE_REGEX ]] && service="${BASH_REMATCH[1]}"
+  [ -n "$project" ] && subject="$project"
+  printf '%b🚨 %s is disabled in the quota project %s, so %s could not be read. Set %s to bill each project itself.%b\n' \
+    "$CB_RED" "$service" "$quota" "$subject" "$GCL_QUOTA_PROJECT_WORKAROUND" "$C_RESET" >&2
   return 2
 }
 
@@ -264,7 +268,7 @@ __mt_gcl_api_disabled_in_target() {
 #   jq's output; a note on stderr when the API is not enabled
 #######################################
 __mt_gcl_read_filtered() {
-  local context="$1" err_file rc=0 project="" arg disabled_rc=0
+  local context="$1" err_file rc=0 project="" arg previous="" disabled_rc=0
   local -a filter=()
   shift
   while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
@@ -272,8 +276,13 @@ __mt_gcl_read_filtered() {
     shift
   done
   shift
+  project="${CLOUDSDK_CORE_PROJECT:-}"
   for arg in "$@"; do
-    case "$arg" in --project=*) project="${arg#--project=}" ;; esac
+    case "$arg" in
+      --project=*) project="${arg#--project=}" ;;
+      *) [ "$previous" = "--project" ] && project="$arg" ;;
+    esac
+    previous="$arg"
   done
   err_file=$(mktemp) || return 1
   (
