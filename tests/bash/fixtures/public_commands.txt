@@ -71,6 +71,7 @@ gcl-dataflow-describe
 gcl-dataflow-inventory
 gcl-export-vars
 gcl-firestore
+gcl-gae-runtime-audit
 gcl-gar-docker
 gcl-gar-ls
 gcl-gar-usage
