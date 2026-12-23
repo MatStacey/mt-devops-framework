@@ -5,6 +5,7 @@
 # ~/.bash.d/10-infra/52-gcp-image-lineage.sh
 
 GCL_IMAGE_LINEAGE_JQ="$HOME/.bash.d/lib/jq/gcl_image_lineage.jq"
+GCL_IMAGE_LINEAGE_PROJECT_JQ="$HOME/.bash.d/lib/jq/gcl_image_lineage_project.jq"
 GCL_IMAGE_LINEAGE_USAGE="Usage: gcl-image-lineage [-p <project>]... [--all-projects] [--before <YYYY-MM-DD|RFC3339>] [--image <regex>] [--json]"
 GCL_IMAGE_LINEAGE_NAME_REGEX='^[a-z]([-a-z0-9]*[a-z0-9])?$'
 GCL_IMAGE_LINEAGE_DATE_REGEX='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
@@ -20,26 +21,24 @@ GCL_IMAGE_LINEAGE_SECTIONS=(
 
 #######################################
 # GCP: List the VM, disk, template and MIG sections of a project into
-# <dir>/<section>.jsonl, one {project, items} line each
+# <dir>/<section>.jsonl, one {project, items} line each, keeping only the joined
+# fields (metadata such as startup scripts is dropped before anything is saved)
 # Arguments:
 #   $1 - Project, $2 - Directory
 # Returns:
 #   0 if every section was read, otherwise the worst code (denial outranks 1)
 #######################################
 __mt_gcl_image_lineage_collect() {
-  local project="$1" dir="$2" rc=0 spec name section_rc scratch
+  local project="$1" dir="$2" rc=0 spec name section_rc
   local -a words
-  scratch=$(mktemp) || return 1
   for spec in "${GCL_IMAGE_LINEAGE_SECTIONS[@]}"; do
     name="${spec%%:*}"
     read -ra words <<< "${spec#*:}"
     section_rc=0
-    __mt_gcl_network_collect "$scratch" "listing ${words[*]} in ${project}" \
-      "${words[@]}" --project="$project" --format=json --quiet || section_rc=$?
+    __mt_gcl_read_filtered "listing ${words[*]} in ${project}" -c --arg section "$name" --arg project "$project" \
+      -f "$GCL_IMAGE_LINEAGE_PROJECT_JQ" -- "${words[@]}" --project="$project" >> "${dir}/${name}.jsonl" || section_rc=$?
     rc=$(__mt_gcl_merge_rc "$rc" "$section_rc")
-    jq -c --arg project "$project" '{project: $project, items: .}' "$scratch" >> "${dir}/${name}.jsonl"
   done
-  rm -f "$scratch"
   return "$rc"
 }
 

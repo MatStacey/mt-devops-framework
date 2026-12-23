@@ -30,7 +30,7 @@ denied() {
 }
 base="https://www.googleapis.com/compute/v1"
 vm() {
-  printf '{"name":"%s","zone":"%s/projects/%s/zones/us-central1-a","disks":[{"boot":true,"source":"%s/projects/%s/zones/us-central1-a/disks/%s"}],"metadata":{"items":[%s]}}' "$1" "$base" "$2" "$base" "$2" "$1" "${3:-}"
+  printf '{"name":"%s","zone":"%s/projects/%s/zones/us-central1-a","disks":[{"boot":true,"source":"%s/projects/%s/zones/us-central1-a/disks/%s"}],"metadata":{"items":[{"key":"startup-script","value":"SECRET-TOKEN"}%s]}}' "$1" "$base" "$2" "$base" "$2" "$1" "${3:+,$3}"
 }
 mig_meta() { printf '{"key":"created-by","value":"projects/111/zones/us-central1-a/instanceGroupManagers/mig-web"},{"key":"instance-template","value":"projects/111/global/instanceTemplates/%s"}' "$1"; }
 disk() {
@@ -191,6 +191,17 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   [ "$status" -eq 5 ]
   [[ "$(row vm-ok)" == *$'\tunknown\t-\t-\t-\tunknown\tUNRESOLVED' ]]
   [[ "$(row tpl-b)" == *image-b* ]]
+}
+
+@test "metadata such as startup scripts is never written to the work files" {
+  work="$BATS_TEST_TMPDIR/work"
+  mkdir -p "$work"
+  run __mt_gcl_image_lineage_collect pa "$work"
+
+  [ "$status" -eq 0 ]
+  [ -s "$work/instances.jsonl" ]
+  ! grep -rq 'SECRET-TOKEN\|startup-script' "$work"
+  [[ "$output" != *SECRET-TOKEN* ]]
 }
 
 @test "no per-VM or per-disk describe call is made" {
