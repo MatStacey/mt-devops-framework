@@ -9,6 +9,8 @@ def on_network: (.network | norm) == $ARGS.named.path;
 def range($kind; $name; $region; $cidr): {side: $ARGS.named.side, kind: $kind, name: $name, region: $region, cidr: $cidr};
 def ports: (.allowed // []) | map((.IPProtocol // "") + (if .ports then ":" + (.ports | join(",")) else "" end)) | join(",");
 def subnet_kinds: ["subnet-primary", "subnet-secondary", "subnet-ipv6"];
+def exchanged_kinds: subnet_kinds + ["connector"];
+def exchanged: .kind | IN(exchanged_kinds[]);
 def range_finding($left; $right):
   if ($left.kind | IN(subnet_kinds[])) and ($right.kind | IN(subnet_kinds[])) then "SUBNET_OVERLAP"
   elif [$left.kind, $right.kind] | index("connector") then "CONNECTOR_OVERLAP"
@@ -47,7 +49,7 @@ elif $ARGS.named.part == "firewall" then
   | if ((.sourceRanges // []) | length) == 0 then {kind: "firewall-skipped", name: .name}
     else .sourceRanges[] | {side: $ARGS.named.side, kind: "firewall-rule", name: $rule.name, cidr: ., priority: $rule.priority, protocols: ($rule | ports)} end
 else
-  ([$ARGS.named.range_pairs[0][]? | row(range_finding(.left; .right); .left; .right; .relation)]
+  ([$ARGS.named.range_pairs[0][]? | select((.left | exchanged) or (.right | exchanged)) | row(range_finding(.left; .right); .left; .right; .relation)]
    + [$ARGS.named.rule_pairs_a[0][]? | row("NEWLY_ADMITS"; .left; .right; "\(rule_detail("A"; .left)); \(.relation)")]
    + [$ARGS.named.rule_pairs_b[0][]? | row("NEWLY_ADMITS"; .right; .left; "\(rule_detail("B"; .left)); \(.relation)")]
    + [$ARGS.named.open_rules[] | row("ALREADY_OPEN"; (if .side == "A" then . else {} end); (if .side == "B" then . else {} end);

@@ -140,7 +140,10 @@ __mt_gcl_peering_routes() {
 # GCP: Check, before peering two VPC networks, what would conflict or open up.
 # Reads each network's subnet (primary, secondary, IPv6), VPC connector, reserved
 # peering/PSC and peered-route ranges and its ingress allow firewall rules, then
-# compares the two sides with exact CIDR arithmetic. Findings: SUBNET_OVERLAP
+# compares the two sides with exact CIDR arithmetic. A pair of ranges is kept only if
+# at least one of them is a range the peering exchanges (a subnet or connector range):
+# routes a side imported from a third network and its reserved peering/PSC ranges are
+# never passed on, so two of those overlapping is not a conflict. Findings: SUBNET_OVERLAP
 # (GCP refuses the peering), CONNECTOR_OVERLAP, PSA_OVERLAP, PSC_OVERLAP,
 # ROUTE_OVERLAP (accepted, but conflicting), NEWLY_ADMITS (an ingress allow rule
 # whose source ranges contain or lie inside the other network's subnet ranges),

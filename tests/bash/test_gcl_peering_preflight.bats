@@ -40,7 +40,9 @@ case "$1 $2 $3" in
     elif [ -n "${STUB_B_CLEAN:-}" ]; then
       echo "[{\"name\":\"sb1\",\"region\":\"$(region pb us-central1)\",\"network\":\"$(net pb nb)\",\"ipCidrRange\":\"192.168.1.0/24\"}]"
     else
-      echo "[{\"name\":\"sb1\",\"region\":\"$(region pb us-central1)\",\"network\":\"$(net pb nb)\",\"ipCidrRange\":\"10.1.0.0/24\",\"secondaryIpRanges\":[{\"rangeName\":\"pods\",\"ipCidrRange\":\"10.100.8.0/21\"}],\"internalIpv6Prefix\":\"fd20:1:2::/64\"},{\"name\":\"sb2\",\"region\":\"$(region pb us-central1)\",\"network\":\"$(net pb nb)\",\"ipCidrRange\":\"10.8.0.0/24\"}]"
+      extra=""
+      [ -z "${STUB_B_ROUTE_SUBNET:-}" ] || extra=",{\"name\":\"sb3\",\"region\":\"$(region pb us-central1)\",\"network\":\"$(net pb nb)\",\"ipCidrRange\":\"172.16.5.0/24\"}"
+      echo "[{\"name\":\"sb1\",\"region\":\"$(region pb us-central1)\",\"network\":\"$(net pb nb)\",\"ipCidrRange\":\"10.1.0.0/24\",\"secondaryIpRanges\":[{\"rangeName\":\"pods\",\"ipCidrRange\":\"10.100.8.0/21\"}],\"internalIpv6Prefix\":\"fd20:1:2::/64\"},{\"name\":\"sb2\",\"region\":\"$(region pb us-central1)\",\"network\":\"$(net pb nb)\",\"ipCidrRange\":\"10.8.0.0/24\"}${extra}]"
     fi
     ;;
   "compute networks vpc-access")
@@ -57,6 +59,8 @@ case "$1 $2 $3" in
     fi
     if [ "$project" = pa ]; then
       echo "[{\"name\":\"psa-a\",\"purpose\":\"VPC_PEERING\",\"address\":\"10.50.0.0\",\"prefixLength\":16,\"network\":\"$(net pa na)\"},{\"name\":\"plain\",\"purpose\":\"GCE_ENDPOINT\",\"address\":\"10.0.0.9\",\"network\":\"$(net pa na)\"}]"
+    elif [ -n "${STUB_PSA_B_SUBNET:-}" ]; then
+      echo "[{\"name\":\"psa-b\",\"purpose\":\"VPC_PEERING\",\"address\":\"10.0.0.0\",\"prefixLength\":24,\"network\":\"$(net pb nb)\"}]"
     elif [ -n "${STUB_PSA_B:-}" ]; then
       echo "[{\"name\":\"psa-b\",\"purpose\":\"VPC_PEERING\",\"address\":\"10.50.4.0\",\"prefixLength\":22,\"network\":\"$(net pb nb)\"}]"
     else
@@ -126,11 +130,23 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   [[ "$output" != *foreign* ]]
 }
 
-@test "a reserved peering range and a peered route that overlap are reported" {
+@test "a reserved range overlapping the other side's subnet is a PSA overlap" {
+  STUB_PSA_B_SUBNET=1 run --separate-stderr gcl-peering-preflight pa/na pb/nb
+
+  [[ "$output" == *$'PSA_OVERLAP\tsubnet-primary\tsa1\t10.0.0.0/24\tpsa-range\tpsa-b\t10.0.0.0/24\tequal'* ]]
+}
+
+@test "a peered route overlapping the other side's subnet is a route overlap" {
+  STUB_B_ROUTE_SUBNET=1 run --separate-stderr gcl-peering-preflight pa/na pb/nb
+
+  [[ "$output" == *$'ROUTE_OVERLAP\tpeered-route\tto-third\t172.16.0.0/16\tsubnet-primary\tsb3\t172.16.5.0/24\tcontains'* ]]
+}
+
+@test "routes imported from a third network and reserved ranges are not compared with each other" {
   STUB_PSA_B=1 run --separate-stderr gcl-peering-preflight pa/na pb/nb
 
-  [[ "$output" == *$'PSA_OVERLAP\tpsa-range\tpsa-a\t10.50.0.0/16\tpsa-range\tpsa-b\t10.50.4.0/22\tcontains'* ]]
-  [[ "$output" == *$'ROUTE_OVERLAP\tpeered-route\tto-third\t172.16.0.0/16\tpeered-route\tto-third-b\t172.16.0.0/16\tequal'* ]]
+  [[ "$output" != *ROUTE_OVERLAP* ]]
+  [[ "$output" != *PSA_OVERLAP* ]]
 }
 
 @test "an ingress allow rule whose sources hold the other side's ranges newly admits it" {
