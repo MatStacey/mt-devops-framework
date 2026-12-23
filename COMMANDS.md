@@ -244,6 +244,11 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `mt-blueprint` | Framework: Scaffold a new repository using standardized DevOps blueprints |
 
+### GCP: Can a Member Do X? (read-only IAM check)
+| Command | Description |
+|---|---|
+| `gcl-iam-can` | GCP: Say whether one member holds permissions on a bucket or a project: the |
+
 ### GCP: Cloud Run Plain Env Cleanup
 | Command | Description |
 |---|---|
