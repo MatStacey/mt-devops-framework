@@ -79,6 +79,7 @@ gcl-get-region
 gcl-get-secret
 gcl-get-user
 gcl-get-zone
+gcl-iam-can
 gcl-iam-keys
 gcl-iam-ls
 gcl-iam-show

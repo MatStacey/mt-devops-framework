@@ -432,6 +432,17 @@ __mt_menu_bb_repo_create() {
   bb-repo-create "$new_repo" --from "$source_repo" --dry-run || return $?
   bb-repo-create "$new_repo" --from "$source_repo"
 }
+__mt_menu_gcl_iam_can() {
+  local member permission target
+  read -r -p "Member (email or type:value): " member < /dev/tty
+  read -r -p "Permission (e.g. storage.buckets.get): " permission < /dev/tty
+  read -r -p "Bucket name (blank to check the active project): " target < /dev/tty
+  if [ -n "$target" ]; then
+    gcl-iam-can -m "$member" --permission "$permission" --bucket "$target"
+  else
+    gcl-iam-can -m "$member" --permission "$permission" -p "$(gcl-get-project)"
+  fi
+}
 __mt_menu_bb_env() { bb-env list; }
 __mt_menu_bb_deployments() { bb-deployments; }
 __mt_menu_bb_var() { bb-var list; }
@@ -813,6 +824,7 @@ __mt_menu_gcp_project() {
 __mt_menu_gcp_iam() {
   __mt_menu_submenu "🛡️  IAM & Org Policies" \
     "Show IAM Bindings (gcl-iam-show)" gcl-iam-show \
+    "Can a Member Do X? (gcl-iam-can)" __mt_menu_gcl_iam_can \
     "List Org Policies (gcl-org-policies)" gcl-org-policies \
     "List Service Accounts (gcl-iam-ls)" __mt_menu_gcl_iam_ls \
     "Audit Service Account Trust (gcl-sa-audit)" gcl-sa-audit
