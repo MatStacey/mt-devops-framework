@@ -38,24 +38,24 @@ __mt_gcl_dataflow_inventory_project() {
   step_rc=0
   __mt_gcl_dataflow_inventory_read "listing Dataflow jobs in ${project}" job-list "$project" "$jobs_file" \
     dataflow jobs list --project="$project" --status=active --limit="$GCL_DATAFLOW_INVENTORY_LIMIT" || step_rc=$?
-  rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   step_rc=0
   __mt_gcl_dataflow_inventory_read "reading Dataflow job assets of ${project}" job-asset "$project" "$assets_file" \
     asset search-all-resources --scope="projects/${project}" --asset-types="$GCL_DATAFLOW_INVENTORY_JOB_ASSET_TYPE" \
     --read-mask="$GCL_DATAFLOW_INVENTORY_ASSET_READ_MASK" || step_rc=$?
-  rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   step_rc=0
   __mt_gcl_dataflow_inventory_read "reading worker VM assets of ${project}" instance-asset "$project" "$assets_file" \
     asset search-all-resources --scope="projects/${project}" --asset-types="$GCL_DATAFLOW_INVENTORY_INSTANCE_ASSET_TYPE" \
     --query="labels.${GCL_DATAFLOW_LABEL_JOB_ID}:*" --read-mask="$GCL_DATAFLOW_INVENTORY_ASSET_READ_MASK" || step_rc=$?
-  rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   return "$rc"
 }
 
 #######################################
 # GCP: Inventory the active Dataflow jobs of one or more projects, across every
 # region, without dataflow.jobs.get: jobs come from one `dataflow jobs list`
-# per project, and the SDK, Java/Python version, runner and worker machine
+# per project, and the SDK, Java/Python version and worker machine
 # types from Cloud Asset Inventory (which also lists Prime workers). Asset
 # Inventory lags real time by a few minutes. A field that can't be read is
 # "unknown"; a job with no worker VM asset has "none". A job name that is
@@ -70,7 +70,7 @@ __mt_gcl_dataflow_inventory_project() {
 #   0 if every read succeeded, 1 on bad usage or a failed or partial read,
 #   5 if a read was permission denied (the other projects are still printed)
 # Outputs:
-#   "project<TAB>region<TAB>name<TAB>id<TAB>type<TAB>sdk<TAB>runtime<TAB>runner<TAB>machine_types<TAB>workers"
+#   "project<TAB>region<TAB>name<TAB>id<TAB>type<TAB>sdk<TAB>runtime<TAB>machine_types<TAB>workers"
 #   rows, runtime being java:<version> or python:<version>, machine_types like n2-standard-4×3
 #######################################
 gcl-dataflow-inventory() {
@@ -115,7 +115,7 @@ gcl-dataflow-inventory() {
   local rc=0 step_rc=0 work_dir
   if [ -n "$all_projects" ]; then
     mapfile -t projects < <(__mt_gcl_read_filtered "listing projects" -r '.[].projectId' -- projects list) || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   fi
   [ "${#projects[@]}" -gt 0 ] || [ -n "$all_projects" ] || projects=("$(gcl-get-project)")
   work_dir=$(mktemp -d) || return 1
@@ -124,7 +124,7 @@ gcl-dataflow-inventory() {
   for project in "${projects[@]}"; do
     step_rc=0
     __mt_gcl_dataflow_inventory_project "$project" "${work_dir}/jobs.jsonl" "${work_dir}/assets.jsonl" || step_rc=$?
-    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
   done
 
   __mt_gcl_dataflow_inventory_report "$work_dir" "$as_json"
@@ -146,7 +146,7 @@ __mt_gcl_dataflow_inventory_report() {
   if [ -n "$as_json" ]; then
     jq '.' <<< "$rows" | __mt_strip_control_chars
   else
-    jq -r '.[] | [.project, .region, .name, .id, .type, .sdk, .runtime, .runner, .machine_types, .workers] | @tsv' <<< "$rows" | __mt_strip_control_chars
+    jq -r '.[] | [.project, .region, .name, .id, .type, .sdk, .runtime, .machine_types, .workers] | @tsv' <<< "$rows" | __mt_strip_control_chars
   fi
   duplicates=$(jq -r --arg part duplicates "${join_args[@]}" | __mt_strip_control_chars)
   [ -z "$duplicates" ] || echo -e "${CB_YELLOW}⚠️  Active in more than one region (a moved job may have left an orphan):${C_RESET}\n${duplicates}" >&2

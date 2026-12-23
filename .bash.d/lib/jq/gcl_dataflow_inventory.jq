@@ -19,10 +19,9 @@ def present($source; $project): [$ARGS.named.assets[] | select(.kind == "done" a
 if $ARGS.named.part == "job-list" then
   .[]? | {project: $ARGS.named.project, region: (.location // "unknown"), name, id, type: ((.type // "unknown") | lower)}
 elif $ARGS.named.part == "job-asset" then
-  (.[]? | user_agent as $ua | job_resource as $r
+  (.[]? | user_agent as $ua
     | {kind: "job", project: $ARGS.named.project, id: (.name | split("/")[-1]),
-       sdk: ($ua.version // "unknown"), runtime: runtime($ua),
-       runner: ($r.environment.sdkPipelineOptions.options.runner // "unknown")}),
+       sdk: ($ua.version // "unknown"), runtime: runtime($ua)}),
   sentinel("job")
 elif $ARGS.named.part == "instance-asset" then
   (.[]? | {kind: "instance", project: $ARGS.named.project, job: (.labels.dataflow_job_id // null),
@@ -34,7 +33,7 @@ elif $ARGS.named.part == "rows" then
    | ([$ARGS.named.assets[] | select(.kind == "instance" and .project == $j.project and .job == $j.id)]) as $workers
    | present("instance"; $j.project) as $workers_read
    | {project: $j.project, region: $j.region, name: $j.name, id: $j.id, type: $j.type,
-      sdk: ($a.sdk // "unknown"), runtime: ($a.runtime // "unknown"), runner: ($a.runner // "unknown"),
+      sdk: ($a.sdk // "unknown"), runtime: ($a.runtime // "unknown"),
       machine_types: (if $workers_read then (if ($workers | length) > 0 then machine_summary($workers) else "none" end) else "unknown" end),
       workers: (if $workers_read then ($workers | length) else "unknown" end)}]
   | sort_by([.project, .region, .name])

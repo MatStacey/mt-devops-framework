@@ -32,7 +32,7 @@ denied() {
 }
 job() { printf '{"id":"%s","name":"%s","type":"%s","state":"Running","location":"%s"}' "$1" "$2" "$3" "$4"; }
 job_asset() {
-  printf '{"name":"//dataflow.googleapis.com/projects/%s/locations/%s/jobs/%s","versionedResources":[{"resource":{"environment":{"userAgent":%s,"sdkPipelineOptions":{"options":{"runner":"DataflowRunner"}}}}}]}' "$1" "$2" "$3" "$4"
+  printf '{"name":"//dataflow.googleapis.com/projects/%s/locations/%s/jobs/%s","versionedResources":[{"resource":{"environment":{"userAgent":%s}}}]}' "$1" "$2" "$3" "$4"
 }
 instance_asset() {
   printf '{"name":"//compute.googleapis.com/projects/%s/zones/z/instances/%s","labels":{"dataflow_job_id":"%s"},"versionedResources":[{"resource":{"machineType":"https://www.googleapis.com/compute/v1/projects/%s/zones/z/machineTypes/%s"}}]}' "$1" "$2" "$3" "$1" "$4"
@@ -81,8 +81,6 @@ STUB
   # shellcheck disable=SC1091
   source "$repo_root/.bash.d/10-infra/33-gcp-read-only.sh"
   # shellcheck disable=SC1091
-  source "$repo_root/.bash.d/10-infra/49-gcp-gar-usage.sh"
-  # shellcheck disable=SC1091
   source "$repo_root/.bash.d/10-infra/50-gcp-dataflow-inventory.sh"
   # shellcheck disable=SC2034
   CB_RED="" CB_GREEN="" CB_BLUE="" CB_YELLOW="" C_RESET=""
@@ -103,9 +101,9 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   [ "$(grep -c 'dataflow jobs list' "$CALLS")" -eq 2 ]
   ! grep -q -- '--region' "$CALLS"
   ! grep -qE 'compute instances|dataflow jobs describe' "$CALLS"
-  [[ "$(row j1)" == $'proj-a\teurope-west1\tstream-a\tj1\tstreaming\t2.50.0\tjava:11.0.20\tDataflowRunner\tn2-standard-4×3\t3' ]]
-  [[ "$(row j2)" == $'proj-a\tus-central1\tbatch-b\tj2\tbatch\t2.51.0\tpython:3.11\tDataflowRunner\tnone\t0' ]]
-  [[ "$output" == *$'proj-c\teurope-west1\tonly-c\tk1\tbatch\tunknown\tunknown\tunknown\tnone\t0'* ]]
+  [[ "$(row j1)" == $'proj-a\teurope-west1\tstream-a\tj1\tstreaming\t2.50.0\tjava:11.0.20\tn2-standard-4×3\t3' ]]
+  [[ "$(row j2)" == $'proj-a\tus-central1\tbatch-b\tj2\tbatch\t2.51.0\tpython:3.11\tnone\t0' ]]
+  [[ "$output" == *$'proj-c\teurope-west1\tonly-c\tk1\tbatch\tunknown\tunknown\tnone\t0'* ]]
 }
 
 @test "a Prime worker that exists only in Asset Inventory is counted" {
@@ -117,14 +115,14 @@ row() { grep -F "$1" <<< "$output" | head -1; }
 @test "a missing java.version is unknown, never blank" {
   run --separate-stderr gcl-dataflow-inventory -p proj-a
 
-  [[ "$(row j3)" == *$'\t2.49.0\tunknown\tDataflowRunner\t'* ]]
+  [[ "$(row j3)" == *$'\t2.49.0\tunknown\t'* ]]
   ! grep -qE $'\t\t|\t$' <<< "$output"
 }
 
-@test "a job with no asset has unknown SDK, runtime and runner" {
+@test "a job with no asset has unknown SDK and runtime" {
   run --separate-stderr gcl-dataflow-inventory -p proj-a
 
-  [[ "$(row j4)" == $'proj-a\tus-central1\tstream-a\tj4\tstreaming\tunknown\tunknown\tunknown\tnone\t0' ]]
+  [[ "$(row j4)" == $'proj-a\tus-central1\tstream-a\tj4\tstreaming\tunknown\tunknown\tnone\t0' ]]
 }
 
 @test "a project whose job list is denied still lets the others print, and exits 5" {
@@ -140,14 +138,14 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   STUB_ASSET_DENIED=proj-a run --separate-stderr gcl-dataflow-inventory -p proj-a
 
   [ "$status" -eq 5 ]
-  [[ "$(row j1)" == $'proj-a\teurope-west1\tstream-a\tj1\tstreaming\tunknown\tunknown\tunknown\tunknown\tunknown' ]]
+  [[ "$(row j1)" == $'proj-a\teurope-west1\tstream-a\tj1\tstreaming\tunknown\tunknown\tunknown\tunknown' ]]
 }
 
 @test "a disabled Cloud Asset API leaves the columns unknown" {
   STUB_ASSET_DISABLED=proj-a run --separate-stderr gcl-dataflow-inventory -p proj-a
 
   [ "$status" -eq 0 ]
-  [[ "$(row j1)" == *$'unknown\tunknown\tunknown\tunknown\tunknown' ]]
+  [[ "$(row j1)" == *$'unknown\tunknown\tunknown\tunknown' ]]
 }
 
 @test "a job name active in two regions is flagged" {
