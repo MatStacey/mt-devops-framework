@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Wed Dec 23 08:47:10 GMT 2026  
+> Generated: Wed Dec 23 09:26:29 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -3903,11 +3903,11 @@ gcl-gar-usage() {
   __mt_gcl_preflight || return $?
 
   local rc=0 step_rc=0
-  if [ -n "$all_projects" ]; then
-    mapfile -t projects < <(__mt_gcl_read_filtered "listing projects" -r '.[].projectId' -- projects list) || step_rc=$?
-    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
-  fi
-  [ "${#projects[@]}" -gt 0 ] || [ -n "$all_projects" ] || projects=("$(gcl-get-project)")
+  local resolved
+  resolved=$(__mt_gcl_resolve_projects "$all_projects" "${projects[@]}") || step_rc=$?
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  projects=()
+  [ -z "$resolved" ] || mapfile -t projects <<< "$resolved"
   local -a scanned=("${projects[@]}")
   for project in "${consumers[@]}"; do
     [[ " ${scanned[*]} " == *" ${project} "* ]] || scanned+=("$project")
@@ -4467,6 +4467,130 @@ gcl-mig-diagnose() {
 }
 ```
 
+### 📂 GCP: Compute Engine image lineage (read-only)
+
+
+#### `gcl-image-lineage`
+
+> GCP: Show where every VM and instance template gets its boot image from,
+
+```bash
+#######################################
+# GCP: Show where every VM and instance template gets its boot image from,
+# joining running VMs (their boot disk's source image), instance templates,
+# managed instance groups (the current template versions, canaries included) and
+# the images themselves (family, creation time, deprecation state, image
+# project). Each image is described once, including public and shared ones. An
+# image that can't be read is "unknown", never guessed. Flags: BEFORE (image created
+# before --before), DEPRECATED, OBSOLETE, DELETED, DRIFT (a managed VM whose image is
+# none of the images its MIG's current templates give), NEWER_IN_FAMILY (a template
+# pinned to an image when its family has a newer one) and UNRESOLVED. Read-only.
+# Usage: gcl-image-lineage [-p <project>]... [--all-projects] [--before <YYYY-MM-DD|RFC3339>] [--image <regex>] [--json]
+# Options:
+#   -p, --project <id>   Project to read; repeatable (default: the active gcloud project)
+#   --all-projects       Every project the account can list (cannot be combined with -p)
+#   --before <time>      Flag images created before this date or RFC3339 time
+#   --image <regex>      Keep only rows whose image name matches
+#   --json               Print a JSON array instead of rows
+#   -h, --help           Show this help menu
+# Returns:
+#   0 if everything was read, 1 on bad usage or a failed read,
+#   5 if a read was permission denied (the rest is still printed)
+# Outputs:
+#   "project<TAB>kind<TAB>location<TAB>name<TAB>mig<TAB>template<TAB>image<TAB>family<TAB>image_project<TAB>age_days<TAB>state<TAB>flags"
+#   rows, kind being vm or template; "-" where there is none
+#######################################
+gcl-image-lineage() {
+  local all_projects="" as_json="" before_arg="" image_re=""
+  local -a projects=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -p | --project | --before | --image)
+        if [ -z "${2:-}" ]; then
+          echo "$GCL_IMAGE_LINEAGE_USAGE" >&2
+          return 1
+        fi
+        case "$1" in
+          -p | --project) [[ " ${projects[*]} " == *" $2 "* ]] || projects+=("$2") ;;
+          --before) before_arg="$2" ;;
+          *) image_re="$2" ;;
+        esac
+        shift
+        ;;
+      --all-projects) all_projects="1" ;;
+      --json) as_json="1" ;;
+      *)
+        echo "$GCL_IMAGE_LINEAGE_USAGE" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [ -n "$all_projects" ] && [ "${#projects[@]}" -gt 0 ]; then
+    echo -e "${CB_RED}❌ --all-projects cannot be combined with -p.${C_RESET}" >&2
+    return 1
+  fi
+  local project
+  for project in "${projects[@]}"; do
+    [[ "$project" =~ $GCL_PROJECT_ID_REGEX ]] || {
+      echo -e "${CB_RED}❌ Invalid project.${C_RESET}" >&2
+      return 1
+    }
+  done
+  local before="null"
+  if [ -n "$before_arg" ]; then
+    [[ "$before_arg" =~ $GCL_IMAGE_LINEAGE_DATE_REGEX ]] && before_arg="${before_arg}T00:00:00Z"
+    [[ "$before_arg" =~ $GCL_RFC3339_REGEX ]] && before=$(__mt_gcl_epoch "$before_arg" 2> /dev/null) || before="null"
+    [ "$before" != "null" ] || {
+      echo -e "${CB_RED}❌ --before must be YYYY-MM-DD or an RFC3339 time.${C_RESET}" >&2
+      return 1
+    }
+  fi
+  if ! jq -n --arg re "$image_re" '"" | test($re)' > /dev/null 2>&1; then
+    echo -e "${CB_RED}❌ Invalid --image regex.${C_RESET}" >&2
+    return 1
+  fi
+  __mt_gcl_preflight || return $?
+
+  local rc=0 step_rc=0 resolved work_dir
+  resolved=$(__mt_gcl_resolve_projects "$all_projects" "${projects[@]}") || step_rc=$?
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  projects=()
+  [ -z "$resolved" ] || mapfile -t projects <<< "$resolved"
+  work_dir=$(mktemp -d) || return 1
+  local file
+  for file in instances disks templates migs images families; do
+    : > "${work_dir}/${file}.jsonl"
+  done
+  for project in "${projects[@]}"; do
+    step_rc=0
+    __mt_gcl_image_lineage_collect "$project" "$work_dir" || step_rc=$?
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  done
+  step_rc=0
+  __mt_gcl_image_lineage_resolve "$work_dir" "$before" "$image_re" || step_rc=$?
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+
+  local rows
+  rows=$(__mt_gcl_image_lineage_join rows "$work_dir" "$before" "$image_re") || {
+    rm -rf "$work_dir"
+    return 1
+  }
+  rm -rf "$work_dir"
+  if [ -n "$as_json" ]; then
+    jq '.' <<< "$rows" | __mt_strip_control_chars
+  else
+    jq -r '.[] | [.project, .kind, .location, .name, .mig, .template, .image, .family, .image_project, (.age_days // "-" | tostring), .state, (.flags | if length == 0 then "-" else join(",") end)] | @tsv' <<< "$rows" | __mt_strip_control_chars
+  fi
+  echo -e "${CB_BLUE}ℹ️  $(jq -r 'length' <<< "$rows") rows, $(jq -r '[.[] | select(.flags | length > 0)] | length' <<< "$rows") flagged.${C_RESET}" >&2
+  return "$rc"
+}
+```
+
 ### 📂 GCP: Configuration & Authentication
 
 
@@ -5019,11 +5143,11 @@ gcl-dataflow-inventory() {
   __mt_gcl_preflight || return $?
 
   local rc=0 step_rc=0 work_dir
-  if [ -n "$all_projects" ]; then
-    mapfile -t projects < <(__mt_gcl_read_filtered "listing projects" -r '.[].projectId' -- projects list) || step_rc=$?
-    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
-  fi
-  [ "${#projects[@]}" -gt 0 ] || [ -n "$all_projects" ] || projects=("$(gcl-get-project)")
+  local resolved
+  resolved=$(__mt_gcl_resolve_projects "$all_projects" "${projects[@]}") || step_rc=$?
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  projects=()
+  [ -z "$resolved" ] || mapfile -t projects <<< "$resolved"
   work_dir=$(mktemp -d) || return 1
   : > "${work_dir}/jobs.jsonl"
   : > "${work_dir}/assets.jsonl"
