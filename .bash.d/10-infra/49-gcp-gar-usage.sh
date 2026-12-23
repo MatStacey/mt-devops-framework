@@ -10,6 +10,7 @@ GCL_GAR_USAGE_MAX_USERS=5
 GCL_GAR_USAGE_MAX_INDEX_DEPTH=5
 GCL_GAR_USAGE_INDEX_MEDIA_TYPES='["application/vnd.oci.image.index.v1+json","application/vnd.docker.distribution.manifest.list.v2+json"]'
 GCL_GAR_USAGE_MANIFEST_ACCEPT="application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
+GCL_GAR_USAGE_HOST_REGEX='^[a-z0-9-]+-docker\.pkg\.dev$'
 GCL_GAR_USAGE_LOCATION_REGEX='^[a-z0-9-]+$'
 GCL_GAR_USAGE_REPOSITORY_REGEX='^[a-z0-9][a-z0-9-]*$'
 GCL_GAR_USAGE_IMAGE_PATH_REGEX='^[a-z0-9._/-]+$'
@@ -19,7 +20,6 @@ GCL_GAR_USAGE_USAGE="Usage: gcl-gar-usage [-p <project>]... [--all-projects] [--
 GCL_GAR_USAGE_UNCHECKED_NOTE="Not checked for references: GKE workloads, Cloud Batch, Dataflow, and projects that were not listed."
 GCL_GAR_USAGE_LISTED_SOURCES=(
   "run-service|run services list"
-  "run-revision|run revisions list"
   "run-job|run jobs list"
   "function|functions list --v2"
   "instance-template|compute instance-templates list"
@@ -98,6 +98,28 @@ __mt_gcl_gar_app_versions() {
 }
 
 #######################################
+# GCP: Append the Cloud Run revisions of a project, one explicit region at a
+# time: the regions are those of its services already read into the output file
+# Arguments:
+#   $1 - Project, $2 - Output file holding the project's run-service rows
+# Returns:
+#   0 if every region was read, otherwise the merged failure code
+#######################################
+__mt_gcl_gar_revisions() {
+  local project="$1" out_file="$2" rc=0 step_rc region
+  local -a regions
+  mapfile -t regions < <(jq -r --arg project "$project" 'select(.project == $project and .kind == "run-service" and .location != "-") | .location' "$out_file" | sort -u)
+  for region in "${regions[@]}"; do
+    [[ "$region" =~ $GCL_GAR_USAGE_LOCATION_REGEX ]] || continue
+    step_rc=0
+    __mt_gcl_read_filtered "reading run-revision in ${region} of ${project}" -c --arg source run-revision --arg project "$project" -f "$GCL_GAR_USAGE_REFS_JQ" -- \
+      run revisions list --project="$project" --region="$region" >> "$out_file" || step_rc=$?
+    rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
+  done
+  return "$rc"
+}
+
+#######################################
 # GCP: Append every image reference of a project's deployed workloads
 # Arguments:
 #   $1 - Project, $2 - Output file (one JSON reference per line)
@@ -116,6 +138,9 @@ __mt_gcl_gar_references() {
       "${command_words[@]}" --project="$project" >> "$out_file" || step_rc=$?
     rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
   done
+  step_rc=0
+  __mt_gcl_gar_revisions "$project" "$out_file" || step_rc=$?
+  rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
   step_rc=0
   __mt_gcl_gar_app_versions "$project" "$out_file" || step_rc=$?
   rc=$(__mt_gcl_gar_merge_rc "$rc" "$step_rc")
@@ -139,7 +164,7 @@ __mt_gcl_gar_index_children() {
     while IFS=$'\t' read -r package digest; do
       IFS=/ read -r host project repo _ <<< "$package"
       image="${package#"${host}/${project}/${repo}/"}"
-      if [[ ! "$digest" =~ $GCL_GAR_USAGE_DIGEST_REGEX ]] || [[ ! "$image" =~ $GCL_GAR_USAGE_IMAGE_PATH_REGEX ]]; then
+      if [[ ! "$host" =~ $GCL_GAR_USAGE_HOST_REGEX ]] || [[ ! "$digest" =~ $GCL_GAR_USAGE_DIGEST_REGEX ]] || [[ ! "$image" =~ $GCL_GAR_USAGE_IMAGE_PATH_REGEX ]]; then
         rc=$(__mt_gcl_gar_merge_rc "$rc" 1)
         jq -nc --arg package "$package" --arg parent "$digest" '{package: $package, parent: $parent, fetched: true}' >> "$edges_file"
         continue

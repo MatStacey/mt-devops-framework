@@ -19,10 +19,11 @@ setup() {
   D2="sha256:$(printf 'b%.0s' {1..64})"
   D3="sha256:$(printf 'c%.0s' {1..64})"
   D4="sha256:$(printf 'd%.0s' {1..64})"
+  D5="sha256:$(printf '5%.0s' {1..64})"
   DI="sha256:$(printf 'e%.0s' {1..64})"
   C1="sha256:$(printf '1%.0s' {1..64})"
   C2="sha256:$(printf '2%.0s' {1..64})"
-  export REG D1 D2 D3 D4 DI C1 C2
+  export REG D1 D2 D3 D4 D5 DI C1 C2
 
   cat > "$BATS_TEST_TMPDIR/bin/gcloud" << 'STUB'
 #!/usr/bin/env bash
@@ -42,6 +43,9 @@ image() {
 revision() {
   printf '{"metadata":{"name":"%s","labels":{"cloud.googleapis.com/location":"%s","serving.knative.dev/service":"%s"}},"spec":{"containers":[{"image":"%s"}]}}' "$1" "$2" "$3" "$4"
 }
+service() {
+  printf '{"metadata":{"name":"%s","labels":{"cloud.googleapis.com/location":"%s"}},"spec":{"template":{"spec":{"containers":[{"image":"gcr.io/other/x"}]}}}}' "$1" "$2"
+}
 case "$1 $2 $3" in
   "artifacts repositories list")
     if [ "$project" = proj-a ]; then
@@ -60,6 +64,8 @@ case "$1 $2 $3" in
     echo ,
     image app "$D4" 4 '[]'
     echo ,
+    image app "$D5" 6 '[]'
+    echo ,
     image multi "$DI" 5 '["rel"]' application/vnd.oci.image.index.v1+json
     echo ,
     image multi "$C1" 5 '[]' application/vnd.oci.image.manifest.v1+json
@@ -67,12 +73,28 @@ case "$1 $2 $3" in
     image multi "$C2" 5 '[]' application/vnd.oci.image.manifest.v1+json
     echo "]"
     ;;
-  "run revisions list")
+  "run services list")
     if [ "$project" = proj-a ]; then
-      echo "[$(revision rev-1 us-central1 svc "$REG/app@$D1"),$(revision fn1-00001 us-central1 fn1 "$REG/app@$D4")]"
+      echo "[$(service svc us-central1),$(service fn1 us-central1),$(service svc-eu europe-west1)]"
     else
-      echo "[$(revision rev-b europe-west1 svc-b "$REG/multi@$DI"),$(revision rev-other europe-west1 svc-b "europe-docker.pkg.dev/other/repo/x@$D3")]"
+      echo "[$(service svc-b europe-west1)]"
     fi
+    ;;
+  "run revisions list")
+    region=""
+    for arg in "$@"; do
+      case "$arg" in --region=*) region="${arg#--region=}" ;; esac
+    done
+    if [ -z "$region" ]; then
+      echo "ERROR: (gcloud.run.revisions.list) You must specify a region." >&2
+      exit 1
+    fi
+    case "$project/$region" in
+      proj-a/us-central1) echo "[$(revision rev-1 us-central1 svc "$REG/app@$D1"),$(revision fn1-00001 us-central1 fn1 "$REG/app@$D4")]" ;;
+      proj-a/europe-west1) echo "[$(revision rev-eu europe-west1 svc-eu "$REG/app@$D5")]" ;;
+      proj-b/europe-west1) echo "[$(revision rev-b europe-west1 svc-b "$REG/multi@$DI"),$(revision rev-other europe-west1 svc-b "europe-docker.pkg.dev/other/repo/x@$D3")]" ;;
+      *) echo '[]' ;;
+    esac
     ;;
   "run jobs list")
     [ "$project" = proj-a ] || { echo '[]'; exit 0; }
@@ -230,4 +252,31 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   [ "$status" -eq 1 ]
 
   [ ! -s "$CALLS" ]
+}
+
+@test "revisions are read per region taken from the services, always with an explicit region" {
+  run --separate-stderr gcl-gar-usage -p proj-a
+
+  [ "$status" -eq 0 ]
+  [[ "$(row "$D5")" == *"in-use (1 refs, run-revision)"* ]]
+  grep -q 'run revisions list --project=proj-a --region=us-central1' "$CALLS"
+  grep -q 'run revisions list --project=proj-a --region=europe-west1' "$CALLS"
+  ! grep 'run revisions list' "$CALLS" | grep -qv -- '--region='
+}
+
+@test "a revision region that cannot be read makes unreferenced images unknown" {
+  STUB_DENY="run revisions" run --separate-stderr gcl-gar-usage -p proj-a
+
+  [ "$status" -eq 5 ]
+  [[ "$(row "$D3")" == *$'\tunknown\t'* ]]
+}
+
+@test "a registry host outside pkg.dev gets no manifest request and no token" {
+  __mt_gcl_gar_join() { printf '%s\t%s\n' "evil.example.com/proj-a/repo1/multi" "$D1"; }
+  work="$BATS_TEST_TMPDIR/work"
+  mkdir -p "$work"
+  run __mt_gcl_gar_index_children "$work" "$work/edges.jsonl"
+
+  [ "$status" -eq 1 ]
+  ! grep -q 'mt-http' "$CALLS"
 }
