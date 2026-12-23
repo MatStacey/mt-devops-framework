@@ -96,6 +96,7 @@ gcl-monitoring-inventory
 gcl-network-deps
 gcl-network-survey
 gcl-org-policies
+gcl-peering-preflight
 gcl-projects-list
 gcl-ps-pull
 gcl-ps-subs
