@@ -9,8 +9,11 @@ GCL_GAE_USAGE="Usage: gcl-gae-runtime-audit [-p <project>]... [--all-projects] [
 GCL_GAE_DEFAULT_STALE_DAYS=180
 GCL_GAE_MAX_STALE_DAYS=3650
 GCL_GAE_RUNTIME_ENVIRONMENT="standard"
-GCL_GAE_UNSUPPORTED_STAGES='["END_OF_SUPPORT","DECOMMISSIONED"]'
+GCL_GAE_UNSUPPORTED_STAGES='["END_OF_SUPPORT","DEPRECATED","DECOMMISSIONED"]'
 GCL_GAE_DEPRECATED_STAGES='["DEPRECATED"]'
+GCL_GAE_FLEX_ENVS='["flex","flexible"]'
+GCL_GAE_UNLISTED_STAGE="unlisted"
+GCL_GAE_NO_STAGE="-"
 GCL_GAE_NO_APP_REGEX='NOT_FOUND|does not exist|not found|[[]404[]]'
 GCL_GAE_STATE_OK="ok"
 GCL_GAE_STATE_NO_APP="no-app-engine"
@@ -22,16 +25,20 @@ GCL_GAE_STATE_FAILED="failed"
 # Arguments:
 #   $1 - Project
 # Returns:
-#   0 if it has one, 2 if it has none (or the API is not enabled),
+#   0 if it has one, 2 if it has none (or the API is not enabled in the project),
+#   1 if the API is disabled in the billing quota project instead (reported),
 #   otherwise __mt_gcl_report_failure's result (5 when denied)
 #######################################
 __mt_gcl_gae_has_app() {
-  local project="$1" err_file rc=0
+  local project="$1" err_file rc=0 disabled_rc=0
   err_file=$(mktemp) || return 1
   CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 gcloud app describe --project="$project" --format="value(id)" --quiet > /dev/null 2> "$err_file" || rc=$?
   if [ "$rc" -ne 0 ]; then
-    if grep -qE "$GCL_API_DISABLED_REGEX" "$err_file" || grep -qiE "$GCL_GAE_NO_APP_REGEX" "$err_file"; then
+    __mt_gcl_api_disabled_in_target "$project" "$(cat "$err_file")" || disabled_rc=$?
+    if [ "$disabled_rc" -eq 0 ] || { [ "$disabled_rc" -eq 1 ] && grep -qiE "$GCL_GAE_NO_APP_REGEX" "$err_file"; }; then
       rc=2
+    elif [ "$disabled_rc" -eq 2 ]; then
+      rc=1
     else
       __mt_gcl_report_failure "reading the App Engine app of ${project}" "$(cat "$err_file")"
       rc=$?
@@ -75,17 +82,24 @@ __mt_gcl_gae_collect() {
 }
 
 #######################################
-# GCP: Audit App Engine versions for unsupported, deprecated and stale
-# runtimes, across projects. One row per version: project, service, version,
-# runtime, the runtime's stage (from gcloud app runtimes list: GA, BETA,
-# DEPRECATED, END_OF_SUPPORT ...), environment, serving status, traffic share,
-# created date, age in days and flags (traffic is the percentage of the service's traffic). Flags: UNSUPPORTED (end of support),
-# DEPRECATED, UNKNOWN-RUNTIME (not in the standard runtime list, e.g. flexible),
-# and STALE (a serving version at least --stale-days old: the Admin API doesn't
-# expose the patch level a version runs, so age is the proxy). A project with no
-# App Engine (or its API disabled) shows one row with state no-app-engine; one
-# whose reads were denied shows state denied; the other projects still print.
-# Read-only.
+# GCP: Audit App Engine versions for unsupported and stale runtimes, across
+# projects. One row per version: project, state, service, version, runtime, the
+# runtime's stage (from gcloud app runtimes list), environment, serving status,
+# traffic (the percentage of its service's traffic), created date, age in days
+# and flags. Google's standard runtime lifecycle runs GA, then END_OF_SUPPORT
+# (no new deploys or updates, no security patches), then DEPRECATED, then
+# DECOMMISSIONED, so all three are worse than supported. Flags:
+# UNSUPPORTED (stage END_OF_SUPPORT, DEPRECATED or DECOMMISSIONED, or a standard
+# runtime Google has dropped from the list, shown as stage "unlisted"),
+# DEPRECATED (stage DEPRECATED, an extra flag), and STALE (a SERVING version
+# that receives traffic and is at least --stale-days old: the Admin API doesn't
+# expose the patch level a version runs, so age is the proxy, and a version with
+# no traffic is not flagged). Flexible versions have stage "-" and no runtime
+# flag, since the list covers standard only. A project with no App Engine (or
+# its API disabled in it) shows one row with state no-app-engine; one whose
+# reads were denied shows state denied, and one that failed (including an API
+# disabled in the billing quota project) state failed; an app with no versions
+# shows one state ok row with "-" fields. The other projects still print. Read-only.
 # Usage: gcl-gae-runtime-audit [-p <project>]... [--all-projects] [--stale-days <n>] [--json]
 # Options:
 #   -p, --project <id>   Project to audit; repeatable (default: the active gcloud project)
@@ -162,6 +176,7 @@ gcl-gae-runtime-audit() {
     --slurpfile runtimes "${work_dir}/runtimes.jsonl" --slurpfile states "${work_dir}/states.jsonl" \
     --argjson now "$(date +%s)" --argjson stale_days "$stale_days" \
     --argjson unsupported_stages "$GCL_GAE_UNSUPPORTED_STAGES" --argjson deprecated_stages "$GCL_GAE_DEPRECATED_STAGES" \
+    --argjson flex_envs "$GCL_GAE_FLEX_ENVS" --arg unlisted_stage "$GCL_GAE_UNLISTED_STAGE" --arg no_stage "$GCL_GAE_NO_STAGE" \
     -f "$GCL_GAE_JQ" 2> /dev/null) || {
     rm -rf "$work_dir"
     return 1
