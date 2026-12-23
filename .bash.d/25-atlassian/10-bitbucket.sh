@@ -735,7 +735,13 @@ bb-repo-create() {
     return "$rc"
   fi
   pipelines_json=$(__mt_bb_api "repositories/${source_repo}/pipelines_config" --raw 2> "$err_file") || rc=$?
-  variables=$([ "$rc" -eq 0 ] && __mt_bb_collect "repositories/${source_repo}/pipelines_config/variables" 2>> "$err_file") || rc=$?
+  if [ "$rc" -ne 0 ] && grep -q "HTTP 404" "$err_file"; then
+    pipelines_json='{"enabled":false}'
+    rc=0
+  fi
+  if [ "$rc" -eq 0 ]; then
+    variables=$(__mt_bb_collect "repositories/${source_repo}/pipelines_config/variables" 2>> "$err_file") || rc=$?
+  fi
   if [ "$rc" -ne 0 ]; then
     __mt_strip_control_chars < "$err_file" >&2
     rm -rf "$work_dir"

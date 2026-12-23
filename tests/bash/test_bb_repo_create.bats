@@ -47,7 +47,13 @@ setup() {
     done
     case "$last" in
       */ws/src/pipelines_config/variables*) echo '{"values":[{"key":"PLAIN_A","secured":false,"value":"plain-value-a","uuid":"{1}"},{"key":"SECRET_KEY","secured":true,"uuid":"{2}"},{"key":"PLAIN_B","secured":false,"value":"plain value b","uuid":"{3}"}]}' ;;
-      */ws/src/pipelines_config) echo "{\"enabled\":${STUB_PIPELINES:-true}}" ;;
+      */ws/src/pipelines_config)
+        [ -z "${STUB_PIPELINES_ERR:-}" ] || {
+          echo "🚨 HTTP ${STUB_PIPELINES_ERR}" >&2
+          return 4
+        }
+        echo "{\"enabled\":${STUB_PIPELINES:-true}}"
+        ;;
       */ws/src) echo "{\"scm\":\"git\",\"project\":{\"key\":\"PRJ\"},\"is_private\":${STUB_PRIVATE:-true},\"fork_policy\":\"no_public_forks\",\"description\":\"source text\"}" ;;
       */ws/new/pipelines_config/variables)
         echo x >> "$VAR_POSTS"
@@ -206,4 +212,34 @@ writes() { grep -c -e ' -d @' -e '-X PUT' -e '-X DELETE' "$HTTP_LOG" || true; }
   [[ "$stderr" == *"Pipelines: NOT enabled"* ]]
   [[ "$stderr" == *"Variables: 0 of 2 copied"* ]]
   [ ! -s "$VAR_POSTS" ]
+}
+
+@test "a 404 from pipelines_config means Pipelines off: dry-run succeeds" {
+  STUB_PIPELINES_ERR=404 run --separate-stderr bb-repo-create ws/new --from ws/src --dry-run
+
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"pipelines=off"* ]]
+  [[ "$stderr" == *"2 plain variables to copy: PLAIN_A, PLAIN_B"* ]]
+}
+
+@test "a 404 from pipelines_config still copies the variables and sends no PUT" {
+  STUB_PIPELINES_ERR=404 run --separate-stderr bb-repo-create ws/new --from ws/src --yes
+
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$VAR_POSTS")" -eq 2 ]
+  ! grep -q -e '-X PUT' "$HTTP_LOG"
+}
+
+@test "a 500 from pipelines_config returns the HTTP client's code and writes nothing" {
+  STUB_PIPELINES_ERR=500 run --separate-stderr bb-repo-create ws/new --from ws/src --yes
+
+  [ "$status" -eq 4 ]
+  [ "$(writes)" -eq 0 ]
+}
+
+@test "a null is_private is planned and created as private" {
+  STUB_PRIVATE=null run --separate-stderr bb-repo-create ws/new --from ws/src --yes
+
+  [[ "$stderr" == *"private=true"* ]]
+  grep -q '"is_private":true' "$BODIES"
 }
