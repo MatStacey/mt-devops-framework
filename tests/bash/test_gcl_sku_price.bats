@@ -46,7 +46,7 @@ setup() {
   run --separate-stderr gcl-sku-price "cloud run"
   [ "$status" -eq 0 ]
   grep -q 'services/RUN-1/skus' "$CALLS"
-  ! grep -q 'RUN-2' "$CALLS"
+  run -1 grep -q 'RUN-2' "$CALLS"
 }
 
 @test "an ambiguous substring lists the matches and exits 1 without a SKU call" {
@@ -54,7 +54,7 @@ setup() {
   [ "$status" -eq 1 ]
   [[ "$stderr" == *$'CS-1\tCloud Storage'* ]]
   [[ "$stderr" == *$'CSQ-1\tCloud SQL'* ]]
-  ! grep -q '/skus' "$CALLS"
+  run -1 grep -q '/skus' "$CALLS"
 }
 
 @test "a single substring match is used" {

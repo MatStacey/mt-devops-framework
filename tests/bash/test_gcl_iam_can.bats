@@ -177,7 +177,7 @@ STUB
 
   [ "$status" -eq 0 ]
   [[ "$output" == *$'storage.buckets.list\tyes\troles/viewer\tproject'* ]]
-  ! grep -q 'storage buckets' "$CALLS"
+  run -1 grep -q 'storage buckets' "$CALLS"
 }
 
 @test "--json prints the same answers" {

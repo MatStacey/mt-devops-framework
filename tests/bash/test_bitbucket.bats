@@ -206,14 +206,14 @@ setup() {
   run bb-pr -r ws/r --list
   [ "$status" -eq 0 ]
   grep -q 'pullrequests?state=OPEN&pagelen=50' "$HTTP_LOG"
-  ! grep -q 'pagelen=100' "$HTTP_LOG"
+  run -1 grep -q 'pagelen=100' "$HTTP_LOG"
 }
 
 @test "--list --state merged also requests the pull request page length" {
   run bb-pr -r ws/r --list --state merged
   [ "$status" -eq 0 ]
   grep -q 'state=MERGED&pagelen=50' "$HTTP_LOG"
-  ! grep -q 'pagelen=100' "$HTTP_LOG"
+  run -1 grep -q 'pagelen=100' "$HTTP_LOG"
 }
 
 @test "other collections keep the default page length" {
@@ -226,7 +226,7 @@ setup() {
   run __mt_bb_collect "repositories/ws/r/pullrequests/9/comments" 25
   [ "$status" -eq 0 ]
   grep -q 'comments?pagelen=25' "$HTTP_LOG"
-  ! grep -q 'pagelen=100' "$HTTP_LOG"
+  run -1 grep -q 'pagelen=100' "$HTTP_LOG"
 }
 
 @test "a page larger than the argument size limit is still collected" {
@@ -355,7 +355,7 @@ setup() {
   STUB_PR_STATE=MERGED run bb-pr -r ws/r 9 --set-title "New"
   [ "$status" -eq 1 ]
   [[ "$output" == *"PR #9 is MERGED"* ]]
-  ! grep -q -- '-X PUT' "$HTTP_LOG"
+  run -1 grep -q -- '-X PUT' "$HTTP_LOG"
 }
 
 @test "--merge posts close_source_branch true and no strategy by default" {
@@ -381,7 +381,7 @@ setup() {
 @test "--merge refuses a PR that is not open" {
   STUB_PR_STATE=DECLINED run bb-pr -r ws/r --merge 9 --yes
   [ "$status" -eq 1 ]
-  ! grep -q 'merge$' "$HTTP_LOG"
+  run -1 grep -q 'merge$' "$HTTP_LOG"
 }
 
 @test "--merge refuses when a build status is not successful and lists the statuses" {
@@ -389,13 +389,13 @@ setup() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"b1"*"FAILED"*"Build"* ]]
   [[ "$output" == *"not all successful"* ]]
-  ! grep -q 'merge$' "$HTTP_LOG"
+  run -1 grep -q 'merge$' "$HTTP_LOG"
 }
 
 @test "--merge refuses while a build is in progress" {
   STUB_STATUSES='[{"key":"b1","state":"INPROGRESS","name":"Build"}]' run bb-pr -r ws/r --merge 9 --yes
   [ "$status" -eq 1 ]
-  ! grep -q 'merge$' "$HTTP_LOG"
+  run -1 grep -q 'merge$' "$HTTP_LOG"
 }
 
 @test "--merge with no build statuses warns and merges" {

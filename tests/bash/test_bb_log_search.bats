@@ -68,8 +68,8 @@ fetched_logs() { grep -c '/log$' "$HTTP_LOG"; }
   run --separate-stderr bb-log-search Uploaded -r ws/a -s 'dep*'
 
   [ "$status" -eq 0 ]
-  ! grep -q 'steps/%7Bb%7D/log' "$HTTP_LOG"
-  ! grep -q 'steps/%7Bn%7D/log' "$HTTP_LOG"
+  run ! grep -q 'steps/%7Bb%7D/log' "$HTTP_LOG"
+  run ! grep -q 'steps/%7Bn%7D/log' "$HTTP_LOG"
   [ "$(fetched_logs)" -eq 2 ]
   [[ "$stderr" == *"Searched 2 logs in 2 runs across 1 repos; 2 hits"* ]]
 }

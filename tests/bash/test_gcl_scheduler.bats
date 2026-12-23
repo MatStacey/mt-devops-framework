@@ -6,6 +6,8 @@
 # per-location scheduler jobs; STUB_DENY_ACTION makes pause/resume fail with
 # a permission error.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -87,7 +89,7 @@ STUB
   run gcl-scheduler list -p proj-a -l us-central1
   [ "$status" -eq 0 ]
   grep -q -- '--location=us-central1' "$CALLS"
-  ! grep -q -- '--location=europe-west1' "$CALLS"
+  run -1 grep -q -- '--location=europe-west1' "$CALLS"
   : > "$CALLS"
   run gcl-scheduler list -p proj-a --all-locations
   grep -q 'scheduler locations list --project=proj-a' "$CALLS"

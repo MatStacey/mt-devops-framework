@@ -208,13 +208,13 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   run --separate-stderr gcl-peering-preflight pa/na pb/nb
 
   grep -q 'peerings list-routes to-third --network=na --direction=INCOMING --region=us-central1 --project=pa' "$CALLS"
-  ! grep -q 'list-routes old' "$CALLS"
+  run -1 grep -q 'list-routes old' "$CALLS"
 }
 
 @test "nothing is ever created or changed" {
   run --separate-stderr gcl-peering-preflight pa/na pb/nb
 
-  ! grep -qE ' (create|update|delete|add-peering|remove-peering) ' "$CALLS"
+  run -1 grep -qE ' (create|update|delete|add-peering|remove-peering) ' "$CALLS"
 }
 
 @test "bad usage makes no gcloud call" {

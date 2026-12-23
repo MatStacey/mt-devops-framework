@@ -6,6 +6,8 @@
 # result, job messages and a worker table; STUB_DENY makes the logging and
 # compute reads fail with a permission error.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -69,7 +71,7 @@ STUB
   [[ "$call" == *'resource.labels.job_name="my-job" OR resource.labels.job_id="my-job"'* ]]
   [[ "$call" == *'logName="projects/proj-a/logs/dataflow.googleapis.com%2Fjob-message"'* ]]
   [[ "$call" == *"--order=asc"* ]]
-  ! grep -q 'dataflow jobs describe' "$CALLS"
+  run ! grep -q 'dataflow jobs describe' "$CALLS"
 }
 
 @test "--timeline prints first lines only and marks a job_id change" {
@@ -96,7 +98,7 @@ STUB
   local call
   call="$(grep 'compute instances list' "$CALLS")"
   [[ "$call" == *"--filter=labels.dataflow_job_name=my-job OR labels.dataflow_job_id=my-job"* ]]
-  ! grep -q 'dataflow jobs describe' "$CALLS"
+  run ! grep -q 'dataflow jobs describe' "$CALLS"
 }
 
 @test "--timeline and --workers together print both" {
@@ -116,5 +118,5 @@ STUB
   [ "$status" -eq 1 ]
   run gcl-dataflow-describe 'x" OR 1=1' -p proj-a --workers
   [ "$status" -eq 1 ]
-  ! grep -q 'logging read\|compute instances' "$CALLS" 2> /dev/null
+  run ! grep -q 'logging read\|compute instances' "$CALLS" 2> /dev/null
 }

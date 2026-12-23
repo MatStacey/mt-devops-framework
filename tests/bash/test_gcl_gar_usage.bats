@@ -167,7 +167,7 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   run --separate-stderr gcl-gar-usage -p proj-a
 
   [[ "$(row "$C1")" == *$'\tunreferenced\t'* ]]
-  ! grep -q 'mt-http' "$CALLS"
+  run -1 grep -q 'mt-http' "$CALLS"
 }
 
 @test "references from a project that was not read are not seen" {
@@ -237,8 +237,8 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   run --separate-stderr gcl-gar-usage -p proj-a --consumer-project proj-b
 
   grep -q "images list us-docker.pkg.dev/proj-a/repo1" "$CALLS"
-  ! grep -q 'jars' "$CALLS"
-  ! grep -qiE 'delete|remove|--clean' "$CALLS"
+  run -1 grep -q 'jars' "$CALLS"
+  run -1 grep -qiE 'delete|remove|--clean' "$CALLS"
 }
 
 @test "--all-projects with no projects listed is a failure, not an empty all-clear" {
@@ -268,7 +268,7 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   [[ "$(row "$D5")" == *"in-use (1 refs, run-revision)"* ]]
   grep -q 'run revisions list --project=proj-a --region=us-central1' "$CALLS"
   grep -q 'run revisions list --project=proj-a --region=europe-west1' "$CALLS"
-  ! grep 'run revisions list' "$CALLS" | grep -qv -- '--region='
+  if grep 'run revisions list' "$CALLS" | grep -qv -- '--region='; then false; fi
 }
 
 @test "a revision region that cannot be read makes unreferenced images unknown" {
@@ -285,5 +285,5 @@ row() { grep -F "$1" <<< "$output" | head -1; }
   run __mt_gcl_gar_index_children "$work" "$work/edges.jsonl"
 
   [ "$status" -eq 1 ]
-  ! grep -q 'mt-http' "$CALLS"
+  run -1 grep -q 'mt-http' "$CALLS"
 }

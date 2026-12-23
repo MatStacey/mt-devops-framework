@@ -87,7 +87,7 @@ assert_nothing_leaked() {
   hash=$(printf '%s' "$PLAIN" | __mt_gcl_run_env_sha256)
   hash="${hash%% *}"
   [[ "$output${stderr:-}" != *"$PLAIN"* && "$output${stderr:-}" != *"$hash"* ]] || return 1
-  ! grep -qe "$PLAIN" -e "$hash" "$CALLS"
+  run -1 grep -qe "$PLAIN" -e "$hash" "$CALLS"
 }
 
 deletes() { grep -o 'revisions delete [^ ]*' "$CALLS" | awk '{print $3}' | tr '\n' ' '; }

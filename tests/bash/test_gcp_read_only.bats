@@ -355,7 +355,7 @@ request_log() {
 @test "bq query rejects an invalid --max-bytes before calling bq" {
   run gcl-bq-query --max-bytes lots "SELECT 1"
   [ "$status" -eq 1 ]
-  ! grep -q '^bq ' "$CALLS" 2> /dev/null
+  run ! grep -q '^bq ' "$CALLS" 2> /dev/null
 }
 
 @test "bq query with a denied dry run names the missing permission and returns 5" {

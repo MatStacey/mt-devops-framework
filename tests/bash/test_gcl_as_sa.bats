@@ -6,6 +6,8 @@
 # a stub that records its CLOUDSDK_CONFIG and argv; STUB_ACTIVATE_FAIL makes
 # `auth activate-service-account` fail.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   HOME="$BATS_TEST_TMPDIR/home"
@@ -75,7 +77,7 @@ probe() {
 @test "the key contents are never printed" {
   run gcl-as-sa --key-file "$key_file" -- probe
   [[ "$output" != *FAKE-PRIVATE-MATERIAL* ]]
-  ! grep -q FAKE-PRIVATE-MATERIAL "$CALLS"
+  run -1 grep -q FAKE-PRIVATE-MATERIAL "$CALLS"
 }
 
 @test "the command's exit code is passed through and the temp config is removed on failure" {

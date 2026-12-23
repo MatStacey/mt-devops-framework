@@ -109,10 +109,10 @@ writes() { grep -c -e ' -d @' -e '-X PUT' -e '-X DELETE' "$HTTP_LOG" || true; }
 @test "no variable value reaches a command line or the plan, and secured ones are never read" {
   run --separate-stderr bb-repo-create ws/new --from ws/src --yes
 
-  ! grep -q 'plain-value-a\|plain value b' "$HTTP_LOG"
   [[ "$output$stderr" != *plain-value-a* && "$output$stderr" != *"plain value b"* ]]
-  ! grep -q 'variables/' "$HTTP_LOG"
-  ! grep -q 'SECRET_KEY' "$BODIES"
+  run -1 grep -q 'plain-value-a\|plain value b' "$HTTP_LOG"
+  run -1 grep -q 'variables/' "$HTTP_LOG"
+  run -1 grep -q 'SECRET_KEY' "$BODIES"
 }
 
 @test "a public source gives a public repo, as the plan says" {
@@ -128,7 +128,7 @@ writes() { grep -c -e ' -d @' -e '-X PUT' -e '-X DELETE' "$HTTP_LOG" || true; }
   grep -q '"description":"My new repo"' "$BODIES"
   : > "$BODIES"
   run bb-repo-create ws/new --from ws/src --yes
-  ! grep -q description "$BODIES"
+  run -1 grep -q description "$BODIES"
 }
 
 @test "--dry-run prints the plan and makes reads only" {
@@ -189,7 +189,7 @@ writes() { grep -c -e ' -d @' -e '-X PUT' -e '-X DELETE' "$HTTP_LOG" || true; }
   STUB_PIPELINES=false run --separate-stderr bb-repo-create ws/new --from ws/src --yes
 
   [ "$status" -eq 0 ]
-  ! grep -q -e '-X PUT' "$HTTP_LOG"
+  run -1 grep -q -e '-X PUT' "$HTTP_LOG"
   [[ "$stderr" == *"pipelines=off"* ]]
 }
 
@@ -201,8 +201,8 @@ writes() { grep -c -e ' -d @' -e '-X PUT' -e '-X DELETE' "$HTTP_LOG" || true; }
   [[ "$stderr" == *"Pipelines: enabled"* ]]
   [[ "$stderr" == *"Variables: 1 of 2 copied (stopped at PLAIN_B)"* ]]
   [[ "$stderr" == *"NOT deleted"* ]]
-  ! grep -q -e '-X DELETE' "$HTTP_LOG"
   [ "$output" = "" ]
+  run -1 grep -q -e '-X DELETE' "$HTTP_LOG"
 }
 
 @test "a failed Pipelines request reports the repo as created with no variables copied" {
@@ -227,7 +227,7 @@ writes() { grep -c -e ' -d @' -e '-X PUT' -e '-X DELETE' "$HTTP_LOG" || true; }
 
   [ "$status" -eq 0 ]
   [ "$(wc -l < "$VAR_POSTS")" -eq 2 ]
-  ! grep -q -e '-X PUT' "$HTTP_LOG"
+  run -1 grep -q -e '-X PUT' "$HTTP_LOG"
 }
 
 @test "a 500 from pipelines_config returns the HTTP client's code and writes nothing" {
