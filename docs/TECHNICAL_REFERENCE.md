@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Wed Dec 23 13:12:53 GMT 2026  
+> Generated: Wed Dec 23 16:10:42 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -3821,6 +3821,125 @@ mt-blueprint() {
   __mt_blueprint_route_cicd
 
   mt-log SUCCESS "Blueprint '$target' applied successfully!"
+}
+```
+
+### 📂 GCP: App Engine runtime audit (read-only)
+
+
+#### `gcl-gae-runtime-audit`
+
+> GCP: Audit App Engine versions for unsupported and stale runtimes, across
+
+```bash
+#######################################
+# GCP: Audit App Engine versions for unsupported and stale runtimes, across
+# projects. One row per version: project, state, service, version, runtime, the
+# runtime's stage (from gcloud app runtimes list), environment, serving status,
+# traffic (the percentage of its service's traffic), created date, age in days
+# and flags. Google's standard runtime lifecycle runs GA, then END_OF_SUPPORT
+# (no new deploys or updates, no security patches), then DEPRECATED, then
+# DECOMMISSIONED, so all three are worse than supported. Flags:
+# UNSUPPORTED (stage END_OF_SUPPORT, DEPRECATED or DECOMMISSIONED, or a standard
+# runtime Google has dropped from the list, shown as stage "unlisted"),
+# DEPRECATED (stage DEPRECATED, an extra flag), and STALE (a SERVING version
+# that receives traffic and is at least --stale-days old: the Admin API doesn't
+# expose the patch level a version runs, so age is the proxy, and a version with
+# no traffic is not flagged). Flexible versions have stage "-" and no runtime
+# flag, since the list covers standard only. A project with no App Engine (or
+# its API disabled in it) shows one row with state no-app-engine; one whose
+# reads were denied shows state denied, and one that failed (including an API
+# disabled in the billing quota project) state failed; an app with no versions
+# shows one state ok row with "-" fields. The other projects still print. Read-only.
+# Usage: gcl-gae-runtime-audit [-p <project>]... [--all-projects] [--stale-days <n>] [--json]
+# Options:
+#   -p, --project <id>   Project to audit; repeatable (default: the active gcloud project)
+#   --all-projects       Every project the account can list (cannot be combined with -p)
+#   --stale-days <n>     Age at which a serving version is STALE (default: 180)
+#   --json               Print a JSON array instead of rows
+#   -h, --help           Show this help menu
+# Returns:
+#   0 if everything was read, 1 on bad usage or a failed read,
+#   5 if a read was permission denied (the other projects are still printed)
+# Outputs:
+#   "project<TAB>state<TAB>service<TAB>version<TAB>runtime<TAB>stage<TAB>env<TAB>serving<TAB>traffic<TAB>created<TAB>age_days<TAB>flags" rows
+#######################################
+gcl-gae-runtime-audit() {
+  local all_projects="" as_json="" stale_days="$GCL_GAE_DEFAULT_STALE_DAYS"
+  local -a projects=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -p | --project | --stale-days)
+        if [ -z "${2:-}" ]; then
+          echo "$GCL_GAE_USAGE" >&2
+          return 1
+        fi
+        if [ "$1" = "--stale-days" ]; then stale_days="$2"; else [[ " ${projects[*]} " == *" $2 "* ]] || projects+=("$2"); fi
+        shift
+        ;;
+      --all-projects) all_projects="1" ;;
+      --json) as_json="1" ;;
+      *)
+        echo "$GCL_GAE_USAGE" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [[ ! "$stale_days" =~ ^[0-9]+$ ]] || [ "$stale_days" -lt 1 ] || [ "$stale_days" -gt "$GCL_GAE_MAX_STALE_DAYS" ]; then
+    echo -e "${CB_RED}❌ --stale-days must be a whole number from 1 to ${GCL_GAE_MAX_STALE_DAYS}.${C_RESET}" >&2
+    return 1
+  fi
+  if [ -n "$all_projects" ] && [ "${#projects[@]}" -gt 0 ]; then
+    echo -e "${CB_RED}❌ --all-projects cannot be combined with -p.${C_RESET}" >&2
+    return 1
+  fi
+  local project
+  for project in "${projects[@]}"; do
+    [[ "$project" =~ $GCL_PROJECT_ID_REGEX ]] || {
+      echo -e "${CB_RED}❌ Invalid project.${C_RESET}" >&2
+      return 1
+    }
+  done
+  __mt_gcl_preflight || return $?
+
+  local rc=0 step_rc=0 resolved work_dir file
+  resolved=$(__mt_gcl_resolve_projects "$all_projects" "${projects[@]}") || step_rc=$?
+  rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  projects=()
+  [ -z "$resolved" ] || mapfile -t projects <<< "$resolved"
+  work_dir=$(mktemp -d) || return 1
+  for file in versions runtimes states; do
+    : > "${work_dir}/${file}.jsonl"
+  done
+  for project in "${projects[@]}"; do
+    step_rc=0
+    __mt_gcl_gae_collect "$project" "$work_dir" || step_rc=$?
+    rc=$(__mt_gcl_merge_rc "$rc" "$step_rc")
+  done
+
+  local rows
+  rows=$(jq -nc --arg part rows --slurpfile versions "${work_dir}/versions.jsonl" \
+    --slurpfile runtimes "${work_dir}/runtimes.jsonl" --slurpfile states "${work_dir}/states.jsonl" \
+    --argjson now "$(date +%s)" --argjson stale_days "$stale_days" \
+    --argjson unsupported_stages "$GCL_GAE_UNSUPPORTED_STAGES" --argjson deprecated_stages "$GCL_GAE_DEPRECATED_STAGES" \
+    --argjson flex_envs "$GCL_GAE_FLEX_ENVS" --arg unlisted_stage "$GCL_GAE_UNLISTED_STAGE" --arg no_stage "$GCL_GAE_NO_STAGE" \
+    -f "$GCL_GAE_JQ" 2> /dev/null) || {
+    rm -rf "$work_dir"
+    return 1
+  }
+  rm -rf "$work_dir"
+  if [ -n "$as_json" ]; then
+    jq '.' <<< "$rows" | __mt_strip_control_chars
+  else
+    jq -r '.[] | [.project, .state, .service, .version, .runtime, .stage, .env, .serving, (if .traffic == null then "-" else "\((.traffic * 100) | round)%" end), .created, (.age_days // "-" | tostring), (.flags | if length == 0 then "-" else join(",") end)] | @tsv' <<< "$rows" | __mt_strip_control_chars
+  fi
+  echo -e "${CB_BLUE}ℹ️  $(jq -r '[.[] | select(.state == "ok")] | length' <<< "$rows") versions, $(jq -r '[.[] | select(.flags | length > 0)] | length' <<< "$rows") flagged, $(jq -r '[.[] | select(.state != "ok")] | length' <<< "$rows") projects without data.${C_RESET}" >&2
+  return "$rc"
 }
 ```
 

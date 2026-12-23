@@ -11,6 +11,14 @@ This configuration adheres to DRY principles, relies on native Bash and standalo
 
 ## 🚀 Recent Updates & Enhancements
 
+- Added `gcl-gae-runtime-audit [-p <project>]... [--all-projects] [--stale-days N] [--json]`, which lists every App Engine version across projects with its runtime's support stage and flags the ones to act on. The stages come from `gcloud app runtimes list`, so nothing is hand-maintained.
+  - One row per version: `project<TAB>state<TAB>service<TAB>version<TAB>runtime<TAB>stage<TAB>env<TAB>serving<TAB>traffic<TAB>created<TAB>age_days<TAB>flags`, with traffic as the percentage of its service.
+  - UNSUPPORTED: the runtime is at END_OF_SUPPORT, DEPRECATED or DECOMMISSIONED (Google's lifecycle runs in that order after GA), or is a standard runtime Google has dropped from the list (stage `unlisted`). DEPRECATED is also shown as its own flag.
+  - STALE: a serving version that gets traffic and is at least `--stale-days` old (default 180). App Engine doesn't expose the patch level a version runs, so age is the proxy.
+  - Flexible-environment versions show stage `-` and get no runtime flag, because the list covers the standard environment only.
+  - Every project gets a row. A project without App Engine shows `no-app-engine`, a denied read `denied` (exit 5) and any other failure `failed`, including an API disabled in your gcloud quota project. The other projects still print.
+
+  Read-only, and a version's environment variables are never read out or printed. In `mt-menu` under Compute Engine.
 - Fixed the read-only `gcl-*` commands silently skipping projects when gcloud bills API calls to a quota project (`billing/quota_project` or `CLOUDSDK_BILLING_QUOTA_PROJECT`) that doesn't have the API enabled. Google's "API not enabled" error then names the quota project, not the project being read, but it was treated as the API being off in that project, so the project was dropped with exit 0.
   - Such a read now fails with exit 1 and a message naming the API, the quota project and the project being read. Setting `CLOUDSDK_BILLING_QUOTA_PROJECT=CURRENT_PROJECT` bills each project itself.
   - An API that is really off in the project being read is still skipped quietly, as before.

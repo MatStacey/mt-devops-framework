@@ -244,6 +244,11 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `mt-blueprint` | Framework: Scaffold a new repository using standardized DevOps blueprints |
 
+### GCP: App Engine runtime audit (read-only)
+| Command | Description |
+|---|---|
+| `gcl-gae-runtime-audit` | GCP: Audit App Engine versions for unsupported and stale runtimes, across |
+
 ### GCP: Artifact Registry image usage (read-only)
 | Command | Description |
 |---|---|
