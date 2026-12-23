@@ -11,6 +11,14 @@ This configuration adheres to DRY principles, relies on native Bash and standalo
 
 ## 🚀 Recent Updates & Enhancements
 
+- Added `mt-win-screenshot <title-glob> [-o <out.png>] [--list] [--index <n>]`, which saves a PNG of one Windows desktop window from WSL. It never captures the whole desktop.
+  - The title glob matches case-insensitively with `*` and `?`. Exactly one match is captured. When several match, they are listed and `--index <n>` picks one.
+  - `--list` prints each matching window's handle, title, bounds and state (`normal` or `minimised`), then the screen bounds, and captures nothing.
+  - A minimised window is refused, because it can't be drawn. An all-black capture is still saved, with a warning.
+  - The image is written to a temporary folder under Windows' `%TEMP%`, copied to the output path, and the folder is always removed, including after a failure or Ctrl-C. Nothing is left in your shell after it runs.
+  - Not on WSL, a missing Windows tool or a missing PowerShell helper is a clear error with exit 1. Window titles are never run as PowerShell code.
+
+  In `mt-menu` under General Utilities > Inspection & History.
 - Added `gcl-credential-audit [-p <project>]... [--all-projects] [--days N] [--json]`, which finds user-managed service account keys and API keys that haven't been used, across projects, from Cloud Monitoring. It works even when Policy Analyzer is disabled.
   - Service account key usage comes from `iam.googleapis.com/service_account/key/authn_events_count`, per key ID.
   - API key usage comes from `serviceruntime.googleapis.com/api/request_count` on `consumed_api`, per `apikey:<uid>` credential.

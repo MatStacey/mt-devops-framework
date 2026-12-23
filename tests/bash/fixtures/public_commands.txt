@@ -279,6 +279,7 @@ mt-toggle-update-confirm
 mt-top-files
 mt-uninstall
 mt-vcs-audit
+mt-win-screenshot
 mt-wizard-ai
 mt-wizard-cicd
 mt-wizard-docker
