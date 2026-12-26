@@ -52,12 +52,20 @@ setup() {
           echo "🚨 HTTP 403" >&2
           return 4
         fi
+        if [ -n "${STUB_ENV_MISSING:-}" ]; then
+          echo "🚨 HTTP 404" >&2
+          return 4
+        fi
         echo '{"values":[{"uuid":"{e1}","name":"Prod"}]}'
         ;;
       */deployments_config/environments/%7Be1%7D/variables\?*)
         echo '{"values":[{"key":"ENV_VAR","value":"'"$PLANTED_VALUE"'"},{"key":"ENV_UNUSED"}]}'
         ;;
       */repositories/ws/repo)
+        if [ -n "${STUB_REPO_DENIED:-}" ]; then
+          echo "🚨 HTTP 403" >&2
+          return 4
+        fi
         echo '{"mainbranch":{"name":"main"}}'
         ;;
       *)
@@ -165,6 +173,32 @@ setup() {
 
   [ "$status" -eq 1 ]
   [[ "$stderr" == *"Could not fetch"* ]]
+  [ -z "$output" ]
+}
+
+@test "a missing origin/<default> ref is an error with no classification" {
+  command git update-ref -d refs/remotes/origin/main
+
+  run --separate-stderr bb-var-usage --no-fetch
+
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"No origin/main ref"* ]]
+  [ -z "$output" ]
+}
+
+@test "a 404 on the environments is reported and exits 1" {
+  STUB_ENV_MISSING=1 run --separate-stderr bb-var-usage --no-fetch
+
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"Not found: the environments"* ]]
+}
+
+@test "a denied repository read exits 5 with no classification" {
+  STUB_REPO_DENIED=1 run --separate-stderr bb-var-usage --no-fetch
+
+  [ "$status" -eq 5 ]
+  [[ "$stderr" == *"Permission denied reading the repository"* ]]
+  [ -z "$output" ]
 }
 
 @test "--branch-glob and --max-branches limit the other branches searched" {

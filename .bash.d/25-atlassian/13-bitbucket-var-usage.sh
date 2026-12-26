@@ -25,12 +25,14 @@ BITBUCKET_VAR_USAGE_EXIT_DENIED=5
 # Bitbucket: Read one Bitbucket collection or object into a file, telling a
 # denied read (403) and a missing one (404) apart from other failures
 # Arguments:
-#   $1 - Output file, $2 - What is being read, $3 - collect|get, $4 - API path
+#   $1 - Output file, $2 - What is being read, $3 - collect|get, $4 - API path,
+#   $5 - Optional "allow-missing": return 2 silently on 404 instead of failing
 # Returns:
-#   0 on success, BITBUCKET_VAR_USAGE_EXIT_DENIED on 403, 2 on 404, otherwise mt-http's code
+#   0 on success, BITBUCKET_VAR_USAGE_EXIT_DENIED on 403, 2 on 404 with allow-missing,
+#   otherwise 1 (404 without allow-missing) or mt-http's code
 #######################################
 __mt_bb_var_usage_read() {
-  local out_file="$1" context="$2" mode="$3" path="$4" rc=0 err_file
+  local out_file="$1" context="$2" mode="$3" path="$4" allow_missing="${5:-}" rc=0 err_file
   err_file="${out_file}.err"
   if [ "$mode" = "collect" ]; then
     __mt_bb_collect "$path" > "$out_file" 2> "$err_file" || rc=$?
@@ -42,7 +44,12 @@ __mt_bb_var_usage_read() {
       printf '%b🚫 Permission denied reading %s.%b\n' "$CB_RED" "$context" "$C_RESET" >&2
       rc="$BITBUCKET_VAR_USAGE_EXIT_DENIED"
     elif grep -q "HTTP 404" "$err_file"; then
-      rc=2
+      if [ "$allow_missing" = allow-missing ]; then
+        rc=2
+      else
+        printf '%b🚨 Not found: %s.%b\n' "$CB_RED" "$context" "$C_RESET" >&2
+        rc=1
+      fi
     else
       __mt_strip_control_chars < "$err_file" >&2
       printf '%b🚨 Could not read %s.%b\n' "$CB_RED" "$context" "$C_RESET" >&2
@@ -164,11 +171,14 @@ __mt_bb_var_usage_environments() {
 # Arguments:
 #   $1 - Directory, $2 - workspace/repo
 # Outputs:
-#   The branch name, or nothing when it cannot be read
+#   The branch name
+# Returns:
+#   0 on success, otherwise __mt_bb_var_usage_read's code
 #######################################
 __mt_bb_var_usage_default_branch() {
-  local file="${1}/repository.json"
-  __mt_bb_var_usage_read "$file" "the repository ${2}" get "repositories/${2}" || return 0
+  local file="${1}/repository.json" rc=0
+  __mt_bb_var_usage_read "$file" "the repository ${2}" get "repositories/${2}" || rc=$?
+  [ "$rc" -eq 0 ] || return "$rc"
   jq -r --arg part mainbranch -f "$BITBUCKET_VAR_USAGE_JQ" "$file" | __mt_strip_control_chars
 }
 
@@ -229,9 +239,10 @@ __mt_bb_var_usage_search() {
 #   --json                  Print a JSON array instead of rows
 #   -h, --help              Show this help menu
 # Returns:
-#   0 on success (also when the repository has no Pipelines), 1 on bad usage, a failed read or
-#   not being in a clone of the repository, 5 if a Bitbucket read was permission denied
-#   (what could be read is still printed)
+#   0 on success (also when the repository has no Pipelines), 1 on bad usage, a failed or
+#   not-found read, a failed search (nothing is printed then) or not being in a clone of the
+#   repository, 5 if a Bitbucket read was permission denied (the variable lists are still
+#   printed unless the repository or the search itself could not be read)
 # Outputs:
 #   "scope<TAB>name<TAB>class<TAB>branches" rows: scope is repository or env:<name>, class is
 #   default-branch, other-branches or unused, branches lists the other branches for other-branches.
@@ -286,7 +297,7 @@ bb-var-usage() {
   local work_dir rc=0 step_rc state_file
   work_dir=$(mktemp -d) || return 1
   state_file="${work_dir}/pipelines.json"
-  __mt_bb_var_usage_read "$state_file" "the Pipelines settings of ${repo}" get "repositories/${repo}/pipelines_config" || step_rc=$?
+  __mt_bb_var_usage_read "$state_file" "the Pipelines settings of ${repo}" get "repositories/${repo}/pipelines_config" allow-missing || step_rc=$?
   step_rc="${step_rc:-0}"
   if [ "$step_rc" -eq 2 ] || { [ "$step_rc" -eq 0 ] && [ "$(jq -r --arg part enabled -f "$BITBUCKET_VAR_USAGE_JQ" "$state_file")" != "true" ]; }; then
     __mt_bb_var_usage_print_state "$as_json" "$BITBUCKET_VAR_USAGE_STATE_NO_PIPELINES"
@@ -307,15 +318,17 @@ bb-var-usage() {
   rc=$(__mt_bb_var_usage_merge_rc "$rc" "$step_rc")
 
   local default_branch
-  default_branch=$(__mt_bb_var_usage_default_branch "$work_dir" "$repo")
-  if [ -z "$default_branch" ]; then
-    echo -e "${CB_RED}❌ Could not find the default branch of ${repo}.${C_RESET}" >&2
+  step_rc=0
+  default_branch=$(__mt_bb_var_usage_default_branch "$work_dir" "$repo") || step_rc=$?
+  if [ "$step_rc" -ne 0 ] || [ -z "$default_branch" ]; then
+    [ "$step_rc" -ne 0 ] || echo -e "${CB_RED}❌ Could not find the default branch of ${repo}.${C_RESET}" >&2
+    rm -rf "$work_dir"
+    return "$(__mt_bb_var_usage_merge_rc 1 "$step_rc")"
+  fi
+  if ! __mt_bb_var_usage_search "$work_dir" "$default_branch" "$glob" "$max_branches" "$fetch"; then
     rm -rf "$work_dir"
     return 1
   fi
-  step_rc=0
-  __mt_bb_var_usage_search "$work_dir" "$default_branch" "$glob" "$max_branches" "$fetch" || step_rc=$?
-  rc=$(__mt_bb_var_usage_merge_rc "$rc" "$step_rc")
 
   local rows
   rows=$(jq -c --arg part rows --slurpfile variables "${work_dir}/variables.jsonl" --slurpfile reads "${work_dir}/reads.jsonl" \
