@@ -11,6 +11,10 @@ This configuration adheres to DRY principles, relies on native Bash and standalo
 
 ## 🚀 Recent Updates & Enhancements
 
+- `bb-pipelines --wait` and `bb-pipeline-run --wait` now tell you when a step is halted because another run holds its deployment environment. Bitbucket never resumes such a step when the holder finishes, so before this a wait could sit showing only IN_PROGRESS until it timed out.
+  - The notice is printed once per halt, on stderr: the step, the environment and the holder's build number. If the holder has already finished, it gives the `bb-pipelines <n> --run-step '<step>' --yes` command to resume the step.
+  - New `--stop-at-halt` (with `--wait`): return at such a halt, printing `#<build> HALTED <step> <holder build>`, with exit code 11.
+  - Without it, `--wait` keeps waiting as before. `--stop-at-pause` and its exit code 10 are unchanged, and the steps are only read while the run shows HALTED, so a normal wait makes no extra API calls.
 - Added `bb-var-usage [-r <workspace/repo>] [--branch-glob <glob>] [--max-branches N] [--no-fetch] [--json]`, which shows which of a Bitbucket repository's pipeline variables are still read, before you remove old ones. Run it inside a clone of the repository.
   - One row per repository or deployment-environment variable: `scope<TAB>name<TAB>class<TAB>branches`, where class is `default-branch`, `other-branches` (with the branches listed) or `unused`.
   - "Read" means the name appears as a whole word in any tracked file of `origin/<branch>`, `bitbucket-pipelines.yml` included. It is a text search, so a name built at runtime looks unused.
