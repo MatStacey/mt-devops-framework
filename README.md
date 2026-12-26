@@ -11,6 +11,13 @@ This configuration adheres to DRY principles, relies on native Bash and standalo
 
 ## 🚀 Recent Updates & Enhancements
 
+- Added `bb-var-usage [-r <workspace/repo>] [--branch-glob <glob>] [--max-branches N] [--no-fetch] [--json]`, which shows which of a Bitbucket repository's pipeline variables are still read, before you remove old ones. Run it inside a clone of the repository.
+  - One row per repository or deployment-environment variable: `scope<TAB>name<TAB>class<TAB>branches`, where class is `default-branch`, `other-branches` (with the branches listed) or `unused`.
+  - "Read" means the name appears as a whole word in any tracked file of `origin/<branch>`, `bitbucket-pipelines.yml` included. It is a text search, so a name built at runtime looks unused.
+  - It runs `git fetch --prune origin` first (remote-tracking refs only, never your branches or working tree) unless `--no-fetch` is given. It searches at most `--max-branches` branches (default 50), the default branch first and always; `--branch-glob` limits the others.
+  - If the search can't be done (failed fetch, missing default-branch ref), nothing is printed and it exits 1, so nothing is ever wrongly shown as unused. A denied read exits 5, and a repository without Pipelines prints one `no-pipelines` row.
+
+  Names only: the listings ask Bitbucket for variable keys, never values. Read-only on Bitbucket. In `mt-menu` under Branches & Repos.
 - Added `gcl-gae-runtime-audit [-p <project>]... [--all-projects] [--stale-days N] [--json]`, which lists every App Engine version across projects with its runtime's support stage and flags the ones to act on. The stages come from `gcloud app runtimes list`, so nothing is hand-maintained.
   - One row per version: `project<TAB>state<TAB>service<TAB>version<TAB>runtime<TAB>stage<TAB>env<TAB>serving<TAB>traffic<TAB>created<TAB>age_days<TAB>flags`, with traffic as the percentage of its service.
   - UNSUPPORTED: the runtime is at END_OF_SUPPORT, DEPRECATED or DECOMMISSIONED (Google's lifecycle runs in that order after GA), or is a standard runtime Google has dropped from the list (stage `unlisted`). DEPRECATED is also shown as its own flag.

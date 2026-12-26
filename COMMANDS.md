@@ -681,6 +681,11 @@ Complex bash functions, framework utilities, and automated workflows.
 |---|---|
 | `bb-repo-show` | Bitbucket: Show a repository's settings in one read-only view: main branch, |
 
+### Version Control: Bitbucket variable usage across branches
+| Command | Description |
+|---|---|
+| `bb-var-usage` | Bitbucket: Sort every repository and deployment-environment pipeline variable |
+
 ### Version Control: Confluence Cloud Read and Write Helpers
 | Command | Description |
 |---|---|
