@@ -112,8 +112,8 @@ setup() {
         n=$(wc -l < "$POLLS")
         echo poll >> "$POLLS"
         local current="${states[$((n < ${#states[@]} ? n : ${#states[@]} - 1))]}"
-        if [ "$current" = PAUSED ]; then
-          echo '{"state":{"name":"IN_PROGRESS","stage":{"name":"PAUSED"}}}'
+        if [ "$current" = PAUSED ] || [ "$current" = HALTED ]; then
+          echo '{"state":{"name":"IN_PROGRESS","type":"pipeline_state_in_progress","stage":{"name":"'"$current"'"}}}'
           return 0
         fi
         jq -nc --arg s "${current%%/*}" --arg r "${current#*/}" '{state: ({name: $s} + (if $r != $s then {result: {name: $r}} else {} end))}'
@@ -263,6 +263,7 @@ setup() {
   STUB_STATES="IN_PROGRESS" run bb-pipelines -r ws/r 42 --wait --timeout 1
   [ "$status" -eq 124 ]
   [[ "$output" != *"Build"* ]]
+  run -1 grep -q 'steps/' "$HTTP_LOG"
 }
 
 @test "bb-pipelines --wait passes through the API code when polls keep failing" {
@@ -471,36 +472,36 @@ posts() { grep -c '^{' "$HTTP_LOG"; }
 }
 
 @test "--wait prints the halt once with the environment and holder, and keeps waiting" {
-  STUB_HALT=1 STUB_STATES="IN_PROGRESS IN_PROGRESS IN_PROGRESS COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
+  STUB_HALT=1 STUB_STATES="HALTED HALTED HALTED COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"#42 SUCCESSFUL"* ]]
-  [[ "$stderr" == *"#42 is halted on step Deploy\\ prod: Production is held by #17"* ]]
+  [[ "$stderr" == *"#42 is halted on step 'Deploy prod': Production is held by #17"* ]]
   [ "$(grep -c 'is halted on step' <<< "$stderr")" -eq 1 ]
 }
 
 @test "a halt whose holder has finished suggests the --run-step command" {
-  STUB_HALT=1 STUB_STATES="IN_PROGRESS COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
+  STUB_HALT=1 STUB_STATES="HALTED COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
 
   [[ "$stderr" == *"The holder has finished: bb-pipelines 42 --run-step Deploy\\ prod --yes"* ]]
 }
 
 @test "a halt whose holder is still running does not suggest the command yet" {
-  STUB_HALT=1 STUB_HOLDER_STATE=IN_PROGRESS STUB_STATES="IN_PROGRESS COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
+  STUB_HALT=1 STUB_HOLDER_STATE=IN_PROGRESS STUB_STATES="HALTED COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
 
   [[ "$stderr" == *"It can be resumed with bb-pipelines 42 --run-step once #17 finishes."* ]]
   [[ "$stderr" != *"The holder has finished"* ]]
 }
 
 @test "a halt without the embedded holder pipeline says another run holds it, with no lookup" {
-  STUB_HALT=1 STUB_HOLDER_MISSING=1 STUB_STATES="IN_PROGRESS COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
+  STUB_HALT=1 STUB_HOLDER_MISSING=1 STUB_STATES="HALTED COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
 
   [[ "$stderr" == *"Production is held by another run"* ]]
   run -1 grep -q '%7Bp-17%7D' "$HTTP_LOG"
 }
 
 @test "--stop-at-halt returns 11 with the step and holder build" {
-  STUB_HALT=1 STUB_STATES="IN_PROGRESS" run --separate-stderr bb-pipelines -r ws/r 42 --wait --stop-at-halt
+  STUB_HALT=1 STUB_STATES="HALTED" run --separate-stderr bb-pipelines -r ws/r 42 --wait --stop-at-halt
 
   [ "$status" -eq 11 ]
   [[ "$output" == *"#42 HALTED Deploy prod 17"* ]]
@@ -508,27 +509,27 @@ posts() { grep -c '^{' "$HTTP_LOG"; }
 }
 
 @test "bb-pipeline-run --stop-at-halt returns 11 on a halted run" {
-  STUB_HALT=1 STUB_STATES="IN_PROGRESS" run --separate-stderr bb-pipeline-run -r ws/r --branch x --wait --stop-at-halt --yes
+  STUB_HALT=1 STUB_STATES="HALTED" run --separate-stderr bb-pipeline-run -r ws/r --branch x --wait --stop-at-halt --yes
 
   [ "$status" -eq 11 ]
   [[ "$output" == *"HALTED Deploy prod 17"* ]]
 }
 
 @test "--stop-at-pause does not stop at a halt" {
-  STUB_HALT=1 STUB_STATES="IN_PROGRESS COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait --stop-at-pause
+  STUB_HALT=1 STUB_STATES="HALTED COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait --stop-at-pause
 
   [ "$status" -eq 0 ]
 }
 
 @test "a step halted for another reason is not reported as a concurrent-deployment halt" {
-  STUB_HALT=1 STUB_HALT_REASON=pipeline_step_halted_reason_other STUB_STATES="IN_PROGRESS COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
+  STUB_HALT=1 STUB_HALT_REASON=pipeline_step_halted_reason_other STUB_STATES="HALTED COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
 
   [ "$status" -eq 0 ]
   [[ "$stderr" != *"is halted"* ]]
 }
 
 @test "API text in a halt notice has control characters stripped" {
-  STUB_HALT=1 STUB_HALT_ENV=$'Prod\e[31m\\n' STUB_STATES="IN_PROGRESS COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
+  STUB_HALT=1 STUB_HALT_ENV=$'Prod\e[31m\\n' STUB_STATES="HALTED COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
 
   [[ "$stderr" != *$'\e'* ]]
 }
@@ -539,4 +540,15 @@ posts() { grep -c '^{' "$HTTP_LOG"; }
 
   run --separate-stderr bb-pipeline-run -r ws/r --branch x --stop-at-halt --yes
   [ "$status" -eq 1 ]
+}
+
+@test "a HALTED run triggers exactly one steps read across many polls, and a RUNNING run none" {
+  STUB_HALT=1 STUB_STATES="HALTED" run --separate-stderr bb-pipelines -r ws/r 42 --wait --timeout 1
+  [ "$status" -eq 124 ]
+  [ "$(grep -c 'steps/' "$HTTP_LOG")" -eq 1 ]
+  [ "$(wc -l < "$POLLS")" -gt 2 ]
+
+  : > "$HTTP_LOG"
+  STUB_HALT=1 STUB_STATES="IN_PROGRESS" run --separate-stderr bb-pipelines -r ws/r 42 --wait --timeout 1
+  run -1 grep -q 'steps/' "$HTTP_LOG"
 }

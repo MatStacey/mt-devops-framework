@@ -208,7 +208,7 @@ __mt_bb_halted_step() {
 __mt_bb_report_halt() {
   local label="$1" step_name="$2" env_name="$3" holder="$4" holder_state="$5" stops="$6" holder_text="another run"
   [ "$holder" != "-" ] && holder_text="#${holder}"
-  printf '🔒 #%s is halted on step %q: %s is held by %s. Bitbucket does not resume it when the holder finishes.\n' \
+  printf "🔒 #%s is halted on step '%s': %s is held by %s. Bitbucket does not resume it when the holder finishes.\n" \
     "$label" "$step_name" "$([ "$env_name" = "-" ] && echo "its deployment environment" || echo "$env_name")" "$holder_text" >&2
   if [ "$holder_state" = "$BITBUCKET_HOLDER_DONE_STATE" ]; then
     printf '   The holder has finished: bb-pipelines %s --run-step %q --yes\n' "$label" "$step_name" >&2
@@ -274,23 +274,25 @@ __mt_bb_wait_pipeline() {
         return $?
       fi
       stage_name=$(jq -r '.state.stage.name // empty' <<< "$response")
-      if [ "$stage_name" != "PAUSED" ]; then
-        noticed_step=""
-        # Bitbucket does not show a concurrent-deployment halt on the run, so the steps are read each poll
+      if [ "$stage_name" != "$BITBUCKET_HALTED_STAGE" ]; then
+        noticed_halt=""
+      elif [ -z "$noticed_halt" ]; then
+        # Looked up once per halt: a run held for a long time adds no API calls
         halted=$(__mt_bb_halted_step "$repo" "$encoded_uuid") || halted=""
-        if [ -z "$halted" ]; then
-          noticed_halt=""
-        else
-          IFS=$'\t' read -r halt_step halt_name halt_env halt_holder halt_holder_state <<< "$halted"
-          if [ "$stop_at_halt" = 1 ] && [ "$halt_step" != "$noticed_halt" ]; then
+        halt_step="" halt_name="" halt_env="" halt_holder="" halt_holder_state=""
+        [ -z "$halted" ] || IFS=$'\t' read -r halt_step halt_name halt_env halt_holder halt_holder_state <<< "$halted"
+        noticed_halt="${halt_step:--}"
+        if [ -n "$halt_step" ]; then
+          if [ -n "$stop_at_halt" ]; then
             echo "#${label} HALTED ${halt_name} ${halt_holder}"
             __mt_bb_report_halt "$label" "$halt_name" "$halt_env" "$halt_holder" "$halt_holder_state" 1
             return "$BITBUCKET_EXIT_WAIT_HALTED"
-          elif [ "$halt_step" != "$noticed_halt" ]; then
-            __mt_bb_report_halt "$label" "$halt_name" "$halt_env" "$halt_holder" "$halt_holder_state" ""
-            noticed_halt="$halt_step"
           fi
+          __mt_bb_report_halt "$label" "$halt_name" "$halt_env" "$halt_holder" "$halt_holder_state" ""
         fi
+      fi
+      if [ "$stage_name" != "PAUSED" ]; then
+        noticed_step=""
       elif [ -z "$noticed_step" ]; then
         # Looked up once per pause, so a long wait for approval adds no API calls
         found=$(__mt_bb_paused_step "$repo" "$encoded_uuid") || found=""
