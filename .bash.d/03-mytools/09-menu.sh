@@ -523,6 +523,7 @@ __mt_menu_gcl_iam_can() {
 __mt_menu_bb_env() { bb-env list; }
 __mt_menu_bb_deployments() { bb-deployments; }
 __mt_menu_bb_var() { bb-var list; }
+__mt_menu_bb_var_usage() { bb-var-usage; }
 __mt_menu_bb_pr() { __mt_menu_prompt_arg "Bitbucket PR number" bb-pr; }
 __mt_menu_bb_pr_checks_number() { bb-pr --checks "$1"; }
 __mt_menu_bb_pr_checks() { __mt_menu_prompt_arg "Bitbucket PR number" __mt_menu_bb_pr_checks_number; }
@@ -1048,6 +1049,7 @@ __mt_menu_git_repos() {
     "List Bitbucket Environments (bb-env)" __mt_menu_bb_env \
     "List Bitbucket Deployments (bb-deployments)" __mt_menu_bb_deployments \
     "List Bitbucket Variables (bb-var)" __mt_menu_bb_var \
+    "Find Unused Bitbucket Variables (bb-var-usage)" __mt_menu_bb_var_usage \
     "Create Repo From Existing (bb-repo-create)" __mt_menu_bb_repo_create \
     "Show Repository Settings (bb-repo-show)" __mt_menu_bb_repo_show \
     "Read Confluence Page (conf-get)" __mt_menu_conf_get \

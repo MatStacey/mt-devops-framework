@@ -15,6 +15,7 @@ bb-pr
 bb-repo-create
 bb-repo-show
 bb-var
+bb-var-usage
 boot-run
 bootstrap
 bq-ls
