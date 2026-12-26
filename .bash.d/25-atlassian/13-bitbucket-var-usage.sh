@@ -39,13 +39,13 @@ __mt_bb_var_usage_read() {
   fi
   if [ "$rc" -ne 0 ]; then
     if grep -q "HTTP 403" "$err_file"; then
-      echo -e "${CB_RED}🚫 Permission denied reading ${context}.${C_RESET}" >&2
+      printf '%b🚫 Permission denied reading %s.%b\n' "$CB_RED" "$context" "$C_RESET" >&2
       rc="$BITBUCKET_VAR_USAGE_EXIT_DENIED"
     elif grep -q "HTTP 404" "$err_file"; then
       rc=2
     else
       __mt_strip_control_chars < "$err_file" >&2
-      echo -e "${CB_RED}🚨 Could not read ${context}.${C_RESET}" >&2
+      printf '%b🚨 Could not read %s.%b\n' "$CB_RED" "$context" "$C_RESET" >&2
     fi
   fi
   rm -f "$err_file"
