@@ -10,6 +10,11 @@ BITBUCKET_PIPELINE_POLL_SECONDS=10
 BITBUCKET_PIPELINE_WAIT_TIMEOUT=1800
 BITBUCKET_EXIT_WAIT_TIMEOUT=124
 BITBUCKET_EXIT_WAIT_PAUSED=10
+BITBUCKET_EXIT_WAIT_HALTED=11
+BITBUCKET_HALTED_STAGE="HALTED"
+BITBUCKET_HALT_REASON_CONCURRENT="pipeline_step_halted_reason_concurrent_deployment"
+BITBUCKET_HOLDER_DONE_STATE="COMPLETED"
+BITBUCKET_HALTED_STEP_JQ="$HOME/.bash.d/lib/jq/bb_halted_step.jq"
 BITBUCKET_POLL_MAX_FAILURES=5
 BITBUCKET_POLL_BACKOFF_MAX_SECONDS=60
 BITBUCKET_BRANCH_REGEX='^[A-Za-z0-9._/@+-]+$'
@@ -36,7 +41,7 @@ BITBUCKET_LOG_SEARCH_DEFAULT_RUNS=20
 BITBUCKET_LOG_SEARCH_MAX_RUNS=200
 BITBUCKET_LOG_SEARCH_STEPS_JQ="$HOME/.bash.d/lib/jq/bb_log_search_steps.jq"
 BITBUCKET_LOG_SEARCH_USAGE="Usage: bb-log-search <regex> [-r <workspace/repo>]... [-s <step-name-glob>] [--selector <pattern>] [-n <runs-per-repo>] [-C <lines>]"
-BITBUCKET_WRITE_USAGE="Usage: bb-pipelines [-r <w/r>] <build#|uuid> (--stop | --run-step [<step#|uuid|name>]) [--yes] [--wait [--timeout <s>] [--stop-at-pause]]"
+BITBUCKET_WRITE_USAGE="Usage: bb-pipelines [-r <w/r>] <build#|uuid> (--stop | --run-step [<step#|uuid|name>]) [--yes] [--wait [--timeout <s>] [--stop-at-pause] [--stop-at-halt]]"
 
 #######################################
 # Bitbucket: Fetch a pipeline object by build number or UUID, in one GET
@@ -177,6 +182,43 @@ __mt_bb_paused_step() {
 }
 
 #######################################
+# Bitbucket: Find the step a run is halted on because another run holds its deployment environment
+# Arguments:
+#   $1 - workspace/repo, $2 - Percent-encoded pipeline UUID
+# Returns:
+#   0 once the steps are read, 1 if they can't be
+# Outputs:
+#   "uuid<TAB>name<TAB>environment<TAB>holder build<TAB>holder state" ("-" for whatever is missing);
+#   nothing when no step is halted that way
+#######################################
+__mt_bb_halted_step() {
+  local steps
+  steps=$(__mt_bb_collect "repositories/${1}/pipelines/${2}/steps/" 2> /dev/null) || return 1
+  jq -r --arg stage "$BITBUCKET_HALTED_STAGE" --arg reason_type "$BITBUCKET_HALT_REASON_CONCURRENT" \
+    -f "$BITBUCKET_HALTED_STEP_JQ" <<< "$steps" | __mt_strip_control_chars
+}
+
+#######################################
+# Bitbucket: Say that a run is halted by a concurrent deployment, and when it can be resumed
+# Arguments:
+#   $1 - Build label, $2 - Step name, $3 - Environment, $4 - Holder build, $5 - Holder state, $6 - 1 if the wait returns here
+# Outputs:
+#   Notice on stderr; every value is API text, so it goes through printf
+#######################################
+__mt_bb_report_halt() {
+  local label="$1" step_name="$2" env_name="$3" holder="$4" holder_state="$5" stops="$6" holder_text="another run"
+  [ "$holder" != "-" ] && holder_text="#${holder}"
+  printf '🔒 #%s is halted on step %q: %s is held by %s. Bitbucket does not resume it when the holder finishes.\n' \
+    "$label" "$step_name" "$([ "$env_name" = "-" ] && echo "its deployment environment" || echo "$env_name")" "$holder_text" >&2
+  if [ "$holder_state" = "$BITBUCKET_HOLDER_DONE_STATE" ]; then
+    printf '   The holder has finished: bb-pipelines %s --run-step %q --yes\n' "$label" "$step_name" >&2
+  else
+    printf '   It can be resumed with bb-pipelines %s --run-step once %s finishes.\n' "$label" "$holder_text" >&2
+  fi
+  [ -n "$stops" ] || printf '   (--stop-at-halt returns here)\n' >&2
+}
+
+#######################################
 # Bitbucket: Poll a pipeline until it completes or the timeout passes. Prints
 # state changes on stderr, a notice there each time the run pauses at a manual step, and
 # "#<label> <RESULT>" on stdout once completed. A failed status check is
@@ -187,22 +229,24 @@ __mt_bb_paused_step() {
 #   $3 - Label used in messages (the build number)
 #   $4 - Timeout in seconds
 #   $5 - "1" to stop at a manual step, printing "#<label> PAUSED <step>" (optional)
-#   $6 - UUID of a step just resumed: a pause on it is stale and ignored until
-#   the run leaves PAUSED (optional)
+#   $6 - UUID of a step just resumed: a pause or halt on it is stale and ignored (optional)
+#   $7 - "1" to stop at a step halted by a concurrent deployment, printing
+#   "#<label> HALTED <step> <holder build>" (optional)
 # Globals:
 #   BITBUCKET_PIPELINE_POLL_SECONDS, BITBUCKET_POLL_MAX_FAILURES,
 #   BITBUCKET_POLL_BACKOFF_MAX_SECONDS, BITBUCKET_EXIT_WAIT_TIMEOUT,
-#   BITBUCKET_EXIT_WAIT_PAUSED
+#   BITBUCKET_EXIT_WAIT_PAUSED, BITBUCKET_EXIT_WAIT_HALTED
 # Returns:
 #   0 if the pipeline completed SUCCESSFUL, 1 for any other result,
 #   BITBUCKET_EXIT_WAIT_PAUSED if asked to stop at a manual step and it did,
+#   BITBUCKET_EXIT_WAIT_HALTED if asked to stop at a concurrent-deployment halt and it did,
 #   BITBUCKET_EXIT_WAIT_TIMEOUT on timeout, mt-http's code after
 #   BITBUCKET_POLL_MAX_FAILURES failed status checks in a row
 #######################################
 __mt_bb_wait_pipeline() {
-  local repo="$1" encoded_uuid="$2" label="$3" timeout="$4" stop_at_pause="${5:-}" noticed_step="${6:-}"
+  local repo="$1" encoded_uuid="$2" label="$3" timeout="$4" stop_at_pause="${5:-}" noticed_step="${6:-}" stop_at_halt="${7:-}"
   local started="$SECONDS" state last_state="" result poll_rc failures=0 delay response
-  local found step_id step_name
+  local found step_id step_name noticed_halt="${6:-}" halted halt_step halt_name halt_env halt_holder halt_holder_state stage_name
   while true; do
     poll_rc=0
     response=$(__mt_bb_api "repositories/${repo}/pipelines/${encoded_uuid}" --raw) || poll_rc=$?
@@ -229,8 +273,24 @@ __mt_bb_wait_pipeline() {
         [ "$result" = "SUCCESSFUL" ]
         return $?
       fi
-      if [ "$(jq -r '.state.stage.name // empty' <<< "$response")" != "PAUSED" ]; then
+      stage_name=$(jq -r '.state.stage.name // empty' <<< "$response")
+      if [ "$stage_name" != "PAUSED" ]; then
         noticed_step=""
+        # Bitbucket does not show a concurrent-deployment halt on the run, so the steps are read each poll
+        halted=$(__mt_bb_halted_step "$repo" "$encoded_uuid") || halted=""
+        if [ -z "$halted" ]; then
+          noticed_halt=""
+        else
+          IFS=$'\t' read -r halt_step halt_name halt_env halt_holder halt_holder_state <<< "$halted"
+          if [ "$stop_at_halt" = 1 ] && [ "$halt_step" != "$noticed_halt" ]; then
+            echo "#${label} HALTED ${halt_name} ${halt_holder}"
+            __mt_bb_report_halt "$label" "$halt_name" "$halt_env" "$halt_holder" "$halt_holder_state" 1
+            return "$BITBUCKET_EXIT_WAIT_HALTED"
+          elif [ "$halt_step" != "$noticed_halt" ]; then
+            __mt_bb_report_halt "$label" "$halt_name" "$halt_env" "$halt_holder" "$halt_holder_state" ""
+            noticed_halt="$halt_step"
+          fi
+        fi
       elif [ -z "$noticed_step" ]; then
         # Looked up once per pause, so a long wait for approval adds no API calls
         found=$(__mt_bb_paused_step "$repo" "$encoded_uuid") || found=""
@@ -312,16 +372,17 @@ __mt_bb_find_pipeline_by_commit() {
 #   $3 - Commit SHA (empty when waiting by ref)
 #   $4 - Timeout in seconds
 #   $5 - "1" to stop at a manual step (optional)
-#   $6 - UUID of a step just resumed, whose pause is stale (optional)
+#   $6 - UUID of a step just resumed, whose pause or halt is stale (optional)
+#   $7 - "1" to stop at a concurrent-deployment halt (optional)
 # Returns:
 #   0 if the pipeline succeeded, 1 if it did not, BITBUCKET_EXIT_WAIT_PAUSED if
-#   stopped at a manual step, BITBUCKET_EXIT_WAIT_TIMEOUT on timeout,
+#   stopped at a manual step, BITBUCKET_EXIT_WAIT_HALTED if stopped at a concurrent-deployment halt, BITBUCKET_EXIT_WAIT_TIMEOUT on timeout,
 #   mt-http's code on API failure (no step table in those last two cases)
 # Outputs:
-#   "#<build> <RESULT>" or "#<build> PAUSED <step>", then the step table on stdout
+#   "#<build> <RESULT>", "#<build> PAUSED <step>" or "#<build> HALTED <step> <holder build>", then the step table on stdout
 #######################################
 __mt_bb_wait_existing_pipeline() {
-  local repo="$1" ref="$2" commit="$3" timeout="$4" stop_at_pause="${5:-}" resumed_step="${6:-}" started="$SECONDS"
+  local repo="$1" ref="$2" commit="$3" timeout="$4" stop_at_pause="${5:-}" resumed_step="${6:-}" stop_at_halt="${7:-}" started="$SECONDS"
   local pipeline_uuid found steps wait_rc=0 steps_rc=0
   if [ -n "$commit" ]; then
     found=$(__mt_bb_find_pipeline_by_commit "$repo" "$commit" "$timeout") || return $?
@@ -333,12 +394,12 @@ __mt_bb_wait_existing_pipeline() {
     pipeline_uuid=$(__mt_bb_resolve_pipeline "$repo" "$ref") || return $?
   fi
 
-  __mt_bb_wait_pipeline "$repo" "$pipeline_uuid" "$ref" "$timeout" "$stop_at_pause" "$resumed_step" || wait_rc=$?
-  [ "$wait_rc" -gt 1 ] && [ "$wait_rc" -ne "$BITBUCKET_EXIT_WAIT_PAUSED" ] && return "$wait_rc"
+  __mt_bb_wait_pipeline "$repo" "$pipeline_uuid" "$ref" "$timeout" "$stop_at_pause" "$resumed_step" "$stop_at_halt" || wait_rc=$?
+  [ "$wait_rc" -gt 1 ] && [ "$wait_rc" -ne "$BITBUCKET_EXIT_WAIT_PAUSED" ] && [ "$wait_rc" -ne "$BITBUCKET_EXIT_WAIT_HALTED" ] && return "$wait_rc"
   steps=$(__mt_bb_collect "repositories/${repo}/pipelines/${pipeline_uuid}/steps/") || steps_rc=$?
   if [ "$steps_rc" -ne 0 ]; then
-    # A pause is the more useful thing to tell the caller than a failed table
-    [ "$wait_rc" -eq "$BITBUCKET_EXIT_WAIT_PAUSED" ] && return "$wait_rc"
+    # A pause or halt is the more useful thing to tell the caller than a failed table
+    [ "$wait_rc" -eq "$BITBUCKET_EXIT_WAIT_PAUSED" ] || [ "$wait_rc" -eq "$BITBUCKET_EXIT_WAIT_HALTED" ] && return "$wait_rc"
     return "$steps_rc"
   fi
   jq -r -f "$BITBUCKET_JQ_DIR/bb_pipeline_steps.jq" <<< "$steps" | __mt_strip_control_chars
@@ -510,9 +571,9 @@ __mt_bb_run_step() {
 # step's log tail with credentials redacted
 # Usage: bb-pipelines [-r <workspace/repo>] [-n <count>] [--selector <pattern>] [<build#|uuid> [--log <step#|uuid>] [--tail <lines>]]
 # Usage: bb-pipelines [-r <w/r>] [-n <count>] [--selector <pattern>] --by-selector
-# Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>] [--stop-at-pause]
+# Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>] [--stop-at-pause] [--stop-at-halt]
 # Usage: bb-pipelines [-r <w/r>] <build#|uuid> --stop [--yes] [--wait [--timeout <s>]]
-# Usage: bb-pipelines [-r <w/r>] <build#|uuid> --run-step [<step#|uuid|name>] [--yes] [--wait [--timeout <s>] [--stop-at-pause]]
+# Usage: bb-pipelines [-r <w/r>] <build#|uuid> --run-step [<step#|uuid|name>] [--yes] [--wait [--timeout <s>] [--stop-at-pause] [--stop-at-halt]]
 # Arguments:
 #   <build#|uuid>        Pipeline build number or UUID (omit to list recent runs)
 # Options:
@@ -536,6 +597,8 @@ __mt_bb_run_step() {
 #                        confirmed with y
 #   --wait               Wait for the run to finish, then print its step table
 #   --stop-at-pause      With --wait: also return when the run pauses at a manual step
+#   --stop-at-halt       With --wait: also return when a step is halted because another run holds its
+#                        deployment environment (Bitbucket never resumes such a step by itself)
 #   --commit <sha>       With --wait: wait for the run triggered by this commit (7-40 hex
 #                        characters), which may not exist yet; replaces <build#|uuid>
 #   --timeout <seconds>  With --wait, give up after this long (default: 1800)
@@ -543,7 +606,8 @@ __mt_bb_run_step() {
 # Returns:
 #   0 on success (with --wait: the pipeline succeeded), 1 on bad usage, a failed/stopped/errored
 #   pipeline, missing credentials, or for --stop/--run-step a declined or refused action, no terminal
-#   without --yes, or a stop that did not settle, 10 if --stop-at-pause stopped at a manual step, 124 if
+#   without --yes, or a stop that did not settle, 10 if --stop-at-pause stopped at a manual step, 11 if
+#   --stop-at-halt stopped at a concurrent-deployment halt, 124 if
 #   --wait timed out, mt-http's code on API failure (with --wait, after 5 failed polls in a row)
 # Outputs:
 #   Runs as "#build<TAB>state<TAB>duration<TAB>branch<TAB>creator<TAB>created<TAB>selector"
@@ -554,7 +618,8 @@ __mt_bb_run_step() {
 #   lines (- when not yet set); logs as redacted text; --by-selector as
 #   "selector<TAB>#build<TAB>state<TAB>created" lines, with a warning on stderr when
 #   older runs exist beyond the scan; with --wait, state changes on stderr, then
-#   "#build RESULT" (with --stop-at-pause, possibly "#build PAUSED <step>") and the step
+#   "#build RESULT" (with --stop-at-pause, possibly "#build PAUSED <step>"; with --stop-at-halt, possibly
+#   "#build HALTED <step> <holder build>") and the step
 #   table on stdout; --stop prints "#build RESULT" once the run shows COMPLETED, --run-step
 #   "step <n> '<name>': <state>"
 # Example: bb-pipelines --commit "$(git rev-parse HEAD)" --wait --timeout 900
@@ -563,7 +628,7 @@ __mt_bb_run_step() {
 bb-pipelines() {
   local repo="" count="$BITBUCKET_PIPELINES_DEFAULT_COUNT" count_set="" ref="" log_step="" tail_lines="$BITBUCKET_LOG_DEFAULT_TAIL"
   local wait_for="" commit="" timeout="$BITBUCKET_PIPELINE_WAIT_TIMEOUT" timeout_set="" selector="" by_selector=""
-  local stop_at_pause="" stop_run="" run_step="" step_pick="" assume_yes=""
+  local stop_at_pause="" stop_at_halt="" stop_run="" run_step="" step_pick="" assume_yes=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h | --help)
@@ -594,6 +659,7 @@ bb-pipelines() {
         ;;
       --wait) wait_for="1" ;;
       --stop-at-pause) stop_at_pause="1" ;;
+      --stop-at-halt) stop_at_halt="1" ;;
       --stop) stop_run="1" ;;
       --yes) assume_yes="1" ;;
       --run-step)
@@ -627,7 +693,7 @@ bb-pipelines() {
   if [ -n "$stop_run" ] || [ -n "$run_step" ] || [ -n "$assume_yes" ]; then
     if { [ -n "$stop_run" ] && [ -n "$run_step" ]; } || { [ -z "$stop_run" ] && [ -z "$run_step" ]; } || [ -z "$ref" ] ||
       [ -n "$log_step" ] || [ -n "$by_selector" ] || [ -n "$selector" ] || [ -n "$commit" ] ||
-      { [ -n "$stop_run" ] && [ -n "$stop_at_pause" ]; }; then
+      { [ -n "$stop_run" ] && { [ -n "$stop_at_pause" ] || [ -n "$stop_at_halt" ]; }; }; then
       echo "$BITBUCKET_WRITE_USAGE" >&2
       return 1
     fi
@@ -636,13 +702,13 @@ bb-pipelines() {
     echo "Usage: bb-pipelines [-r <w/r>] <build#|uuid> --log <step#|uuid>" >&2
     return 1
   fi
-  if [ -z "$wait_for" ] && { [ -n "$commit" ] || [ -n "$timeout_set" ] || [ -n "$stop_at_pause" ]; }; then
-    echo "Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>] [--stop-at-pause]" >&2
+  if [ -z "$wait_for" ] && { [ -n "$commit" ] || [ -n "$timeout_set" ] || [ -n "$stop_at_pause" ] || [ -n "$stop_at_halt" ]; }; then
+    echo "Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>] [--stop-at-pause] [--stop-at-halt]" >&2
     return 1
   fi
   if [ -n "$wait_for" ]; then
     if { [ -z "$ref" ] && [ -z "$commit" ]; } || { [ -n "$ref" ] && [ -n "$commit" ]; } || [ -n "$log_step" ]; then
-      echo "Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>] [--stop-at-pause]" >&2
+      echo "Usage: bb-pipelines [-r <w/r>] (<build#|uuid> | --commit <sha>) --wait [--timeout <s>] [--stop-at-pause] [--stop-at-halt]" >&2
       return 1
     fi
     if [ -n "$commit" ] && [[ ! "$commit" =~ $BITBUCKET_COMMIT_REGEX ]]; then
@@ -683,12 +749,12 @@ bb-pipelines() {
     __mt_bb_run_step "$repo" "$target_pipeline" "$step_pick" "$assume_yes" || return $?
     if [ -n "$wait_for" ]; then
       __mt_bb_wait_existing_pipeline "$repo" "$(jq -r '.build_number' <<< "$target_pipeline")" "" "$timeout" "$stop_at_pause" \
-        "$RESUMED_STEP_UUID" || write_rc=$?
+        "$RESUMED_STEP_UUID" "$stop_at_halt" || write_rc=$?
     fi
     return "$write_rc"
   fi
   if [ -n "$wait_for" ]; then
-    __mt_bb_wait_existing_pipeline "$repo" "$ref" "$commit" "$timeout" "$stop_at_pause"
+    __mt_bb_wait_existing_pipeline "$repo" "$ref" "$commit" "$timeout" "$stop_at_pause" "" "$stop_at_halt"
     return $?
   fi
 
@@ -858,7 +924,7 @@ __mt_bb_resolve_pr_target() {
 # pipeline can deploy, so it asks for confirmation (or --yes, required without
 # a terminal). Variable values are never printed; use
 # --secured-var for secrets so they come from the environment, not the command line.
-# Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha> | --pr <id>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause]] [--yes]
+# Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha> | --pr <id>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause] [--stop-at-halt]] [--yes]
 # Options:
 #   -r, --repo <w/r>         Repository (default: the current directory's Bitbucket remote)
 #   --branch <name>          Run on this branch
@@ -872,12 +938,14 @@ __mt_bb_resolve_pr_target() {
 #   --secured-var <K>        Secured variable whose value is read from the environment variable K
 #   --wait                   Poll until the pipeline completes; exit 0 only if it succeeded
 #   --stop-at-pause          With --wait: also return when the run pauses at a manual step
+#   --stop-at-halt           With --wait: also return when a step is halted because another run holds
+#                            its deployment environment
 #   --timeout <seconds>      With --wait, give up after this long (default: 1800)
 #   --yes                    Skip the confirmation
 #   -h, --help               Show this help menu
 # Returns:
 #   0 on success (with --wait: the pipeline succeeded), 1 on failure, bad usage or a failed pipeline,
-#   10 if --stop-at-pause stopped at a manual step, 124 if --wait timed out, mt-http's code on API failure (with --wait, after 5 failed status
+#   10 if --stop-at-pause stopped at a manual step, 11 if --stop-at-halt stopped at a concurrent-deployment halt, 124 if --wait timed out, mt-http's code on API failure (with --wait, after 5 failed status
 #   checks in a row; a single failed check is retried with backoff)
 # Outputs:
 #   The new pipeline's build number and UUID; with --wait, state changes on stderr and the final result
@@ -885,7 +953,7 @@ __mt_bb_resolve_pr_target() {
 bb-pipeline-run() {
   local repo="" branch="" commit="" pattern="" wait_for="" timeout="$BITBUCKET_PIPELINE_WAIT_TIMEOUT" assume_yes=""
   local -a var_args=() secured_keys=()
-  local stop_at_pause="" pr_id="" pr_given=""
+  local stop_at_pause="" stop_at_halt="" pr_id="" pr_given=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h | --help)
@@ -923,6 +991,7 @@ bb-pipeline-run() {
         ;;
       --wait) wait_for="1" ;;
       --stop-at-pause) stop_at_pause="1" ;;
+      --stop-at-halt) stop_at_halt="1" ;;
       --timeout)
         timeout="${2:-}"
         shift
@@ -936,12 +1005,12 @@ bb-pipeline-run() {
     shift
   done
 
-  local usage="Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha> | --pr <id>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause]] [--yes]"
+  local usage="Usage: bb-pipeline-run [-r <w/r>] (--branch <name> | --commit <sha> | --pr <id>) [--pattern <name>] [--var K=V]... [--secured-var K]... [--wait [--timeout <s>] [--stop-at-pause] [--stop-at-halt]] [--yes]"
   local targets=0 given
   for given in "$branch" "$commit" "$pr_given"; do
     [ -n "$given" ] && targets=$((targets + 1))
   done
-  if [ "$targets" -ne 1 ] || { [ -n "$stop_at_pause" ] && [ -z "$wait_for" ]; } ||
+  if [ "$targets" -ne 1 ] || { { [ -n "$stop_at_pause" ] || [ -n "$stop_at_halt" ]; } && [ -z "$wait_for" ]; } ||
     { [ -n "$pr_given" ] && [[ ! "$pr_id" =~ $BITBUCKET_PR_ID_REGEX ]]; }; then
     echo "$usage" >&2
     return 1
@@ -1029,7 +1098,7 @@ bb-pipeline-run() {
   echo -e "${CB_GREEN}✅ Triggered pipeline #${build} ${uuid}${C_RESET}"
   [ -z "$wait_for" ] && return 0
 
-  __mt_bb_wait_pipeline "$repo" "$(__mt_bb_encode_uuid "$uuid")" "$build" "$timeout" "$stop_at_pause"
+  __mt_bb_wait_pipeline "$repo" "$(__mt_bb_encode_uuid "$uuid")" "$build" "$timeout" "$stop_at_pause" "" "$stop_at_halt"
   return $?
 }
 
