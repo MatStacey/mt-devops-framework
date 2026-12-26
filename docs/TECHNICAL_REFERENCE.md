@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Wed Dec 23 16:10:42 GMT 2026  
+> Generated: Sat Dec 26 22:29:26 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -17974,6 +17974,141 @@ bb-repo-show() {
     fi
   fi
   [ "$unreadable" -gt 0 ] && rc="$BITBUCKET_EXIT_UNREADABLE"
+  return "$rc"
+}
+```
+
+### 📂 Version Control: Bitbucket variable usage across branches
+
+
+#### `bb-var-usage`
+
+> Bitbucket: Sort every repository and deployment-environment pipeline variable
+
+```bash
+#######################################
+# Bitbucket: Sort every repository and deployment-environment pipeline variable
+# of a repository into: read by the default branch, read only by other
+# branches (and which), or read by nothing. Names only: variable values are
+# never requested (the listings ask for the key field only) and are dropped
+# if returned. "Read" means a whole-word text match of the name (git grep -w:
+# word characters are letters, digits and _) in any tracked file of a remote
+# branch, bitbucket-pipelines.yml included. It is a text search, so a name built
+# at runtime ("${PREFIX}_KEY") or read through another file looks unused.
+# Run it inside a clone of the repository: it fetches the remote branches
+# (git fetch --prune origin, which only updates remote-tracking refs, never
+# your working tree or branches) unless --no-fetch is given, then searches
+# origin/<branch> with git grep. Read-only on Bitbucket.
+# Usage: bb-var-usage [-r <workspace/repo>] [--branch-glob <glob>] [--max-branches <n>] [--no-fetch] [--json]
+# Options:
+#   -r, --repo <w/r>        Repository; must be the clone you are in (default: its Bitbucket remote)
+#   --branch-glob <glob>    Only search other branches matching this glob (the default branch is always searched)
+#   --max-branches <n>      Most branches to search, default branch first (default: 50, max: 500)
+#   --no-fetch              Search the remote-tracking refs as they are, without fetching
+#   --json                  Print a JSON array instead of rows
+#   -h, --help              Show this help menu
+# Returns:
+#   0 on success (also when the repository has no Pipelines), 1 on bad usage, a failed or
+#   not-found read, a failed search (nothing is printed then) or not being in a clone of the
+#   repository, 5 if a Bitbucket read was permission denied (the variable lists are still
+#   printed unless the repository or the search itself could not be read)
+# Outputs:
+#   "scope<TAB>name<TAB>class<TAB>branches" rows: scope is repository or env:<name>, class is
+#   default-branch, other-branches or unused, branches lists the other branches for other-branches.
+#   A repository without Pipelines prints one row with class no-pipelines.
+#######################################
+bb-var-usage() {
+  local repo="" glob="" max_branches="$BITBUCKET_VAR_USAGE_MAX_BRANCHES" fetch=true as_json=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -h | --help)
+        mt-help "${FUNCNAME[0]}"
+        return 0
+        ;;
+      -r | --repo | --branch-glob | --max-branches)
+        if [ -z "${2:-}" ]; then
+          echo "$BITBUCKET_VAR_USAGE_USAGE" >&2
+          return 1
+        fi
+        case "$1" in
+          -r | --repo) repo="$2" ;;
+          --branch-glob) glob="$2" ;;
+          *) max_branches="$2" ;;
+        esac
+        shift
+        ;;
+      --no-fetch) fetch=false ;;
+      --json) as_json=1 ;;
+      *)
+        echo "$BITBUCKET_VAR_USAGE_USAGE" >&2
+        return 1
+        ;;
+    esac
+    shift
+  done
+  if [[ ! "$max_branches" =~ ^[1-9][0-9]*$ ]] || [ "$max_branches" -gt "$BITBUCKET_VAR_USAGE_MAX_BRANCHES_LIMIT" ]; then
+    echo -e "${CB_RED}❌ --max-branches must be a whole number from 1 to ${BITBUCKET_VAR_USAGE_MAX_BRANCHES_LIMIT}.${C_RESET}" >&2
+    return 1
+  fi
+  if [ -n "$glob" ] && [[ ! "$glob" =~ $BITBUCKET_VAR_USAGE_GLOB_REGEX ]]; then
+    echo -e "${CB_RED}❌ --branch-glob may only hold letters, digits, . _ / @ + - and the wildcards * ?.${C_RESET}" >&2
+    return 1
+  fi
+  local clone_repo
+  clone_repo=$(__mt_bb_resolve_repo "") || return 1
+  [ -n "$repo" ] || repo="$clone_repo"
+  repo=$(__mt_bb_resolve_repo "$repo") || return 1
+  if [ "${repo,,}" != "${clone_repo,,}" ]; then
+    echo -e "${CB_RED}❌ Run this inside a clone of ${repo}; the current directory is a clone of ${clone_repo}.${C_RESET}" >&2
+    return 1
+  fi
+
+  local work_dir rc=0 step_rc state_file
+  work_dir=$(mktemp -d) || return 1
+  state_file="${work_dir}/pipelines.json"
+  __mt_bb_var_usage_read "$state_file" "the Pipelines settings of ${repo}" get "repositories/${repo}/pipelines_config" allow-missing || step_rc=$?
+  step_rc="${step_rc:-0}"
+  if [ "$step_rc" -eq 2 ] || { [ "$step_rc" -eq 0 ] && [ "$(jq -r --arg part enabled -f "$BITBUCKET_VAR_USAGE_JQ" "$state_file")" != "true" ]; }; then
+    __mt_bb_var_usage_print_state "$as_json" "$BITBUCKET_VAR_USAGE_STATE_NO_PIPELINES"
+    rm -rf "$work_dir"
+    return 0
+  elif [ "$step_rc" -ne 0 ]; then
+    rm -rf "$work_dir"
+    return "$step_rc"
+  fi
+
+  : > "${work_dir}/variables.jsonl"
+  : > "${work_dir}/reads.jsonl"
+  step_rc=0
+  __mt_bb_var_usage_names "$work_dir" "$BITBUCKET_VAR_USAGE_SCOPE_REPOSITORY" "repositories/${repo}/pipelines_config/variables" || step_rc=$?
+  rc=$(__mt_bb_var_usage_merge_rc "$rc" "$step_rc")
+  step_rc=0
+  __mt_bb_var_usage_environments "$work_dir" "$repo" || step_rc=$?
+  rc=$(__mt_bb_var_usage_merge_rc "$rc" "$step_rc")
+
+  local default_branch
+  step_rc=0
+  default_branch=$(__mt_bb_var_usage_default_branch "$work_dir" "$repo") || step_rc=$?
+  if [ "$step_rc" -ne 0 ] || [ -z "$default_branch" ]; then
+    [ "$step_rc" -ne 0 ] || echo -e "${CB_RED}❌ Could not find the default branch of ${repo}.${C_RESET}" >&2
+    rm -rf "$work_dir"
+    return "$(__mt_bb_var_usage_merge_rc 1 "$step_rc")"
+  fi
+  if ! __mt_bb_var_usage_search "$work_dir" "$default_branch" "$glob" "$max_branches" "$fetch"; then
+    rm -rf "$work_dir"
+    return 1
+  fi
+
+  local rows
+  rows=$(jq -c --arg part rows --slurpfile variables "${work_dir}/variables.jsonl" --slurpfile reads "${work_dir}/reads.jsonl" \
+    --arg default_branch "$default_branch" --arg class_default "$BITBUCKET_VAR_USAGE_CLASS_DEFAULT" \
+    --arg class_other "$BITBUCKET_VAR_USAGE_CLASS_OTHER" --arg class_unused "$BITBUCKET_VAR_USAGE_CLASS_UNUSED" \
+    -n -f "$BITBUCKET_VAR_USAGE_JQ") || {
+    rm -rf "$work_dir"
+    return 1
+  }
+  rm -rf "$work_dir"
+  __mt_bb_var_usage_print "$as_json" "$rows"
   return "$rc"
 }
 ```
