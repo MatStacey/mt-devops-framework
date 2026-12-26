@@ -543,10 +543,11 @@ posts() { grep -c '^{' "$HTTP_LOG"; }
 }
 
 @test "a HALTED run triggers exactly one steps read across many polls, and a RUNNING run none" {
-  STUB_HALT=1 STUB_STATES="HALTED" run --separate-stderr bb-pipelines -r ws/r 42 --wait --timeout 1
-  [ "$status" -eq 124 ]
-  [ "$(grep -c 'steps/' "$HTTP_LOG")" -eq 1 ]
-  [ "$(wc -l < "$POLLS")" -gt 2 ]
+  STUB_HALT=1 STUB_STATES="HALTED HALTED HALTED HALTED COMPLETED/SUCCESSFUL" run --separate-stderr bb-pipelines -r ws/r 42 --wait
+  [ "$status" -eq 0 ]
+  # one read for the halt, one for the final step table
+  [ "$(grep -c 'steps/' "$HTTP_LOG")" -eq 2 ]
+  [ "$(wc -l < "$POLLS")" -eq 5 ]
 
   : > "$HTTP_LOG"
   STUB_HALT=1 STUB_STATES="IN_PROGRESS" run --separate-stderr bb-pipelines -r ws/r 42 --wait --timeout 1
