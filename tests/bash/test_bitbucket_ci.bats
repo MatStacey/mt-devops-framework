@@ -364,7 +364,10 @@ raise_pr_full_setup() {
 @test "git-raise-pr -d passes draft to the Bitbucket PR, and omits it otherwise" {
   raise_pr_full_setup
   # shellcheck disable=SC2317
-  __mt_bb_create_pull_request() { echo "${7:-unset}" > "$close_log"; echo "https://bitbucket.org/ws/r/pull-requests/6"; }
+  __mt_bb_create_pull_request() {
+    echo "${7:-unset}" > "$close_log"
+    echo "https://bitbucket.org/ws/r/pull-requests/6"
+  }
   run git-raise-pr -d -t T -m B
   [ "$status" -eq 0 ]
   [ "$(cat "$close_log")" = "true" ]
