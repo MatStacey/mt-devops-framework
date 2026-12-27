@@ -679,14 +679,16 @@ __git_raise_pr_confirm_open_browser() {
 # preserved as the first line of the PR body.
 # Globals (read, set by git-raise-pr):
 #   is_github, target_branch, pr_title, pr_body, origin_url, current_branch,
-#   pr_close_source (Bitbucket only: "true" or "false"; empty = BITBUCKET_PR_CLOSE_SOURCE_DEFAULT)
+#   pr_close_source (Bitbucket only: "true" or "false"; empty = BITBUCKET_PR_CLOSE_SOURCE_DEFAULT),
+#   pr_draft ("true" opens the PR as a draft; GitHub and Bitbucket API only)
 #######################################
 __git_raise_pr_create_or_open() {
   if [ "$is_github" = true ] && command -v gh > /dev/null 2>&1; then
     echo -e "${CB_BLUE}🛠️  Creating Pull Request via GitHub CLI...${C_RESET}"
 
-    local repo_flag=()
+    local repo_flag=() draft_flag=()
     [ -n "$UPSTREAM_REPO_PATH" ] && repo_flag=("--repo" "$UPSTREAM_REPO_PATH")
+    [ "$pr_draft" = true ] && draft_flag=("--draft")
 
     # Check whether an open PR already exists for this branch.
     # This can happen when mt-push-update is run again after the PR has
@@ -725,12 +727,14 @@ ${pr_body}"
       pr_url=$(gh pr create \
         --base "$target_branch" \
         "${repo_flag[@]}" \
+        "${draft_flag[@]}" \
         --title "$pr_title" \
         --body "$pr_body") || pr_success=1
     else
       pr_url=$(gh pr create \
         --base "$target_branch" \
         "${repo_flag[@]}" \
+        "${draft_flag[@]}" \
         --fill) || pr_success=1
     fi
 
@@ -748,7 +752,7 @@ ${pr_body}"
       local bitbucket_repo bitbucket_pr_url
       echo -e "${CB_BLUE}🛠️  Creating Pull Request via Bitbucket API...${C_RESET}"
       bitbucket_repo=$(__mt_bb_resolve_repo)
-      if bitbucket_pr_url=$(__mt_bb_create_pull_request "$bitbucket_repo" "$current_branch" "$target_branch" "$pr_title" "$pr_body" "$pr_close_source") && [ -n "$bitbucket_pr_url" ]; then
+      if bitbucket_pr_url=$(__mt_bb_create_pull_request "$bitbucket_repo" "$current_branch" "$target_branch" "$pr_title" "$pr_body" "$pr_close_source" "$pr_draft") && [ -n "$bitbucket_pr_url" ]; then
         echo -e "${CB_GREEN}✅ Pull Request ready:${C_RESET}"
         echo "$bitbucket_pr_url"
         __git_raise_pr_confirm_open_browser && __open_url "$bitbucket_pr_url"
@@ -757,6 +761,7 @@ ${pr_body}"
       echo -e "${CB_YELLOW}⚠️  Bitbucket API request failed. Falling back to the browser...${C_RESET}"
     fi
     echo -e "${CB_YELLOW}⚠️  'gh' CLI not found or using non-GitHub repository. Opening browser to create PR manually...${C_RESET}"
+    [ "$pr_draft" = true ] && echo -e "${CB_YELLOW}⚠️  -d cannot be applied from the browser; mark the PR as a draft there.${C_RESET}"
 
     local web_url="$origin_url"
 
@@ -787,13 +792,15 @@ ${pr_body}"
 # GitHub uses the gh CLI; Bitbucket uses the API when credentials are set
 # (reusing an already-open PR for the branch); everything else opens the browser.
 # The target branch is merged into the current one before pushing (see -n).
-# Usage: git-raise-pr [-b target_branch] [-t pr_title] [-m pr_body] [-k] [-n]
+# Usage: git-raise-pr [-b target_branch] [-t pr_title] [-m pr_body] [-k] [-d] [-n]
 # Options:
 #   -b <branch>   Target branch to merge into (defaults to default branch)
 #   -t <title>    Pull Request title
 #   -m <message>  Pull Request body or description
 #   -k            Bitbucket only: keep the source branch after merge (default: close it).
 #                 Ignored on GitHub, where branch deletion is a repository setting
+#   -d            Open the Pull Request as a draft (GitHub and the Bitbucket API; with the browser
+#                 fallback, or when an open PR for the branch already exists, it is not applied)
 #   -n            Do not fetch or merge the target; push the branch as it is
 # Returns:
 #   0 on success, 1 on bad usage, a failed merge or a failed push
@@ -806,18 +813,19 @@ git-raise-pr() {
     return 0
   fi
 
-  local target_branch="" pr_title="" pr_body="" pr_close_source=true skip_sync=false
+  local target_branch="" pr_title="" pr_body="" pr_close_source=true pr_draft=false skip_sync=false
 
   local OPTIND opt
-  while getopts "b:t:m:kn" opt; do
+  while getopts "b:t:m:kdn" opt; do
     case ${opt} in
       b) target_branch="$OPTARG" ;;
       t) pr_title="$OPTARG" ;;
       m) pr_body="$OPTARG" ;;
       k) pr_close_source=false ;;
+      d) pr_draft=true ;;
       n) skip_sync=true ;;
       \?)
-        echo "Usage: git-raise-pr [-b <target_branch>] [-t <pr_title>] [-m <pr_body>] [-k] [-n]" >&2
+        echo "Usage: git-raise-pr [-b <target_branch>] [-t <pr_title>] [-m <pr_body>] [-k] [-d] [-n]" >&2
         return 1
         ;;
     esac

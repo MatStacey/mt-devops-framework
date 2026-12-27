@@ -273,6 +273,24 @@ setup() {
   [ "$status" -eq 1 ]
 }
 
+@test "PR creation posts no draft field by default and draft true when asked" {
+  run __mt_bb_create_pull_request ws/r feat main "T" "B"
+  [ "$status" -eq 0 ]
+  run -1 grep -q '"draft"' "$HTTP_LOG"
+
+  : > "$HTTP_LOG"
+  run __mt_bb_create_pull_request ws/r feat main "T" "B" true true
+  [ "$status" -eq 0 ]
+  grep -q '"draft":true' "$HTTP_LOG"
+}
+
+@test "PR creation rejects a draft that is not true or false without a request" {
+  run __mt_bb_create_pull_request ws/r feat main "T" "B" true yes
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"draft must be true or false"* ]]
+  [ ! -f "$HTTP_LOG" ]
+}
+
 @test "PR creation failure returns 1 so git-raise-pr can fall back" {
   STUB_FAIL=1 run __mt_bb_create_pull_request ws/r feat main "T" "B"
   [ "$status" -eq 1 ]
@@ -341,6 +359,48 @@ raise_pr_full_setup() {
   run git-raise-pr -k -t T -m B
   [ "$status" -eq 0 ]
   [ "$(cat "$close_log")" = "false" ]
+}
+
+@test "git-raise-pr -d passes draft to the Bitbucket PR, and omits it otherwise" {
+  raise_pr_full_setup
+  # shellcheck disable=SC2317
+  __mt_bb_create_pull_request() { echo "${7:-unset}" > "$close_log"; echo "https://bitbucket.org/ws/r/pull-requests/6"; }
+  run git-raise-pr -d -t T -m B
+  [ "$status" -eq 0 ]
+  [ "$(cat "$close_log")" = "true" ]
+
+  run git-raise-pr -t T -m B
+  [ "$(cat "$close_log")" = "false" ]
+}
+
+@test "git-raise-pr -d adds --draft to gh pr create, and nothing by default" {
+  raise_pr_full_setup
+  gh_log="$BATS_TEST_TMPDIR/gh.log"
+  # shellcheck disable=SC2317
+  gh() {
+    echo "$*" >> "$gh_log"
+    [ "$1 $2" = "pr create" ] && echo "https://github.com/me/r/pull/1"
+    return 0
+  }
+  # shellcheck disable=SC2317,SC2034
+  __git_raise_pr_handle_dead_pr() { is_github=true origin_url="git@github.com:me/r.git"; }
+  run git-raise-pr -d -t T -m B
+  [ "$status" -eq 0 ]
+  grep -q '^pr create .*--draft' "$gh_log"
+
+  : > "$gh_log"
+  run git-raise-pr -t T -m B
+  grep -q '^pr create' "$gh_log"
+  run -1 grep -q -- '--draft' "$gh_log"
+}
+
+@test "git-raise-pr -d warns when the browser fallback cannot make a draft" {
+  raise_pr_setup
+  pr_draft=true
+  # shellcheck disable=SC2317
+  __mt_bb_create_pull_request() { return 1; }
+  run __git_raise_pr_create_or_open
+  [[ "$output" == *"-d cannot be applied from the browser"* ]]
 }
 
 @test "git-raise-pr rejects an unknown option" {
