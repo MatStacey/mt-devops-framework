@@ -710,6 +710,7 @@ __git_raise_pr_create_or_open() {
 
     if [ -n "$existing_pr_url" ]; then
       echo -e "${CB_GREEN}✅ Open Pull Request found. Latest changes have been pushed to the existing PR.${C_RESET}"
+      [ "$pr_draft" = true ] && echo -e "${CB_YELLOW}⚠️  -d not applied: an open PR for this branch already exists; mark it as a draft there.${C_RESET}"
       __git_raise_pr_confirm_open_browser && __open_url "$existing_pr_url"
       return 0
     fi

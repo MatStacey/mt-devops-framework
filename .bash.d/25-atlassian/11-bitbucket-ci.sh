@@ -1244,6 +1244,7 @@ __mt_bb_create_pull_request() {
     -q "q=source.branch.name=\"${source}\" AND destination.branch.name=\"${dest}\" AND state=\"OPEN\"") || return 1
   url=$(jq -r '.values[0].links.html.href // empty' <<< "$existing")
   if [ -n "$url" ]; then
+    [ "$draft" = true ] && echo -e "${CB_YELLOW}⚠️  draft not applied: an open PR for this branch already exists; mark it as a draft there.${C_RESET}" >&2
     echo "$url"
     return 0
   fi

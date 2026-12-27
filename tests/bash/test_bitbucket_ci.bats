@@ -394,6 +394,34 @@ raise_pr_full_setup() {
   run -1 grep -q -- '--draft' "$gh_log"
 }
 
+@test "a reused open Bitbucket PR warns on stderr when draft was asked, and not otherwise" {
+  STUB_EXISTING_PR=1 run --separate-stderr __mt_bb_create_pull_request ws/r feat main "T" "B" true true
+  [ "$status" -eq 0 ]
+  [ "$output" = "https://bitbucket.org/ws/r/pull-requests/5" ]
+  [[ "$stderr" == *"draft not applied"* ]]
+
+  STUB_EXISTING_PR=1 run --separate-stderr __mt_bb_create_pull_request ws/r feat main "T" "B" true false
+  [ -z "$stderr" ]
+}
+
+@test "git-raise-pr -d warns when an open GitHub PR is reused, and not otherwise" {
+  raise_pr_setup
+  is_github=true UPSTREAM_REPO_PATH=me/r pr_draft=true
+  # shellcheck disable=SC2317
+  gh() {
+    [ "$1" = api ] && [ "$2" = user ] && echo me
+    [ "$1" = api ] && [ "$2" != user ] && echo "https://github.com/me/r/pull/9"
+    return 0
+  }
+  run __git_raise_pr_create_or_open
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"-d not applied: an open PR for this branch already exists"* ]]
+
+  pr_draft=false
+  run __git_raise_pr_create_or_open
+  [[ "$output" != *"-d not applied"* ]]
+}
+
 @test "git-raise-pr -d warns when the browser fallback cannot make a draft" {
   raise_pr_setup
   pr_draft=true
