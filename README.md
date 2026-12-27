@@ -11,6 +11,8 @@ This configuration adheres to DRY principles, relies on native Bash and standalo
 
 ## 🚀 Recent Updates & Enhancements
 
+- `git-raise-pr -d` opens the pull request as a draft: on GitHub through `gh pr create --draft`, on Bitbucket through the API's `draft` field. Without `-d` nothing changes.
+  - It can't make a draft from the browser fallback, or when an open pull request for the branch already exists and is reused. In both cases it warns, so you can mark it as a draft yourself.
 - `bb-pipelines --wait` and `bb-pipeline-run --wait` now tell you when a step is halted because another run holds its deployment environment. Bitbucket never resumes such a step when the holder finishes, so before this a wait could sit showing only IN_PROGRESS until it timed out.
   - The notice is printed once per halt, on stderr: the step, the environment and the holder's build number. If the holder has already finished, it gives the `bb-pipelines <n> --run-step '<step>' --yes` command to resume the step.
   - New `--stop-at-halt` (with `--wait`): return at such a halt, printing `#<build> HALTED <step> <holder build>`, with exit code 11.
