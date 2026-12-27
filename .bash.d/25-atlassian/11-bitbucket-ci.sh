@@ -1290,6 +1290,7 @@ bb-var() {
 #   $4 - title (empty = last commit subject), $5 - description
 #   $6 - close_source: "true" deletes the source branch on merge, "false"
 #        keeps it (default BITBUCKET_PR_CLOSE_SOURCE_DEFAULT)
+#   $7 - draft: "true" opens it as a draft (an existing open PR is not changed)
 # Returns:
 #   0 and the PR URL on stdout when created or already open, 1 on an invalid
 #   close_source (no request is made) or any failure (callers fall back to
@@ -1297,9 +1298,13 @@ bb-var() {
 #######################################
 __mt_bb_create_pull_request() {
   local repo="$1" source="$2" dest="$3" title="$4" description="$5"
-  local close_source="${6:-$BITBUCKET_PR_CLOSE_SOURCE_DEFAULT}"
+  local close_source="${6:-$BITBUCKET_PR_CLOSE_SOURCE_DEFAULT}" draft="${7:-false}"
   if [ "$close_source" != true ] && [ "$close_source" != false ]; then
     echo -e "${CB_RED}❌ close_source must be true or false, got '${close_source}'.${C_RESET}" >&2
+    return 1
+  fi
+  if [ "$draft" != true ] && [ "$draft" != false ]; then
+    echo -e "${CB_RED}❌ draft must be true or false, got '${draft}'.${C_RESET}" >&2
     return 1
   fi
   [ -z "$title" ] && title=$(git log -1 --format=%s)
@@ -1310,13 +1315,15 @@ __mt_bb_create_pull_request() {
     -q "q=source.branch.name=\"${source}\" AND destination.branch.name=\"${dest}\" AND state=\"OPEN\"") || return 1
   url=$(jq -r '.values[0].links.html.href // empty' <<< "$existing")
   if [ -n "$url" ]; then
+    [ "$draft" = true ] && echo -e "${CB_YELLOW}⚠️  draft not applied: an open PR for this branch already exists; mark it as a draft there.${C_RESET}" >&2
     echo "$url"
     return 0
   fi
 
   local body body_file created rc=0
-  body=$(jq -nc --arg title "$title" --arg desc "$description" --arg src "$source" --arg dst "$dest" --argjson close "$close_source" \
-    '{title: $title, description: $desc, source: {branch: {name: $src}}, destination: {branch: {name: $dst}}, close_source_branch: $close}')
+  body=$(jq -nc --arg title "$title" --arg desc "$description" --arg src "$source" --arg dst "$dest" --argjson close "$close_source" --argjson draft "$draft" \
+    '{title: $title, description: $desc, source: {branch: {name: $src}}, destination: {branch: {name: $dst}}, close_source_branch: $close}
+      + (if $draft then {draft: true} else {} end)')
   body_file=$(__mt_bb_body_file "$body") || return 1
   created=$(__mt_bb_api "repositories/${repo}/pullrequests" -H "Content-Type: application/json" -d "@${body_file}" --raw) || rc=$?
   rm -rf "$(dirname "$body_file")"

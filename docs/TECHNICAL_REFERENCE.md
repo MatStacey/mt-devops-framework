@@ -1,7 +1,7 @@
 # 🛠️ MT DevOps Framework - Technical Command Reference
 
 > **Auto-generated Reference Document**  
-> Generated: Sat Dec 26 23:14:50 GMT 2026  
+> Generated: Sun Dec 27 00:11:33 GMT 2026  
 > Environment: Linux (x86_64)
 
 ---
@@ -15204,13 +15204,15 @@ git-push-all() {
 # GitHub uses the gh CLI; Bitbucket uses the API when credentials are set
 # (reusing an already-open PR for the branch); everything else opens the browser.
 # The target branch is merged into the current one before pushing (see -n).
-# Usage: git-raise-pr [-b target_branch] [-t pr_title] [-m pr_body] [-k] [-n]
+# Usage: git-raise-pr [-b target_branch] [-t pr_title] [-m pr_body] [-k] [-d] [-n]
 # Options:
 #   -b <branch>   Target branch to merge into (defaults to default branch)
 #   -t <title>    Pull Request title
 #   -m <message>  Pull Request body or description
 #   -k            Bitbucket only: keep the source branch after merge (default: close it).
 #                 Ignored on GitHub, where branch deletion is a repository setting
+#   -d            Open the Pull Request as a draft (GitHub and the Bitbucket API; with the browser
+#                 fallback, or when an open PR for the branch already exists, it is not applied)
 #   -n            Do not fetch or merge the target; push the branch as it is
 # Returns:
 #   0 on success, 1 on bad usage, a failed merge or a failed push
@@ -15223,18 +15225,19 @@ git-raise-pr() {
     return 0
   fi
 
-  local target_branch="" pr_title="" pr_body="" pr_close_source=true skip_sync=false
+  local target_branch="" pr_title="" pr_body="" pr_close_source=true pr_draft=false skip_sync=false
 
   local OPTIND opt
-  while getopts "b:t:m:kn" opt; do
+  while getopts "b:t:m:kdn" opt; do
     case ${opt} in
       b) target_branch="$OPTARG" ;;
       t) pr_title="$OPTARG" ;;
       m) pr_body="$OPTARG" ;;
       k) pr_close_source=false ;;
+      d) pr_draft=true ;;
       n) skip_sync=true ;;
       \?)
-        echo "Usage: git-raise-pr [-b <target_branch>] [-t <pr_title>] [-m <pr_body>] [-k] [-n]" >&2
+        echo "Usage: git-raise-pr [-b <target_branch>] [-t <pr_title>] [-m <pr_body>] [-k] [-d] [-n]" >&2
         return 1
         ;;
     esac
